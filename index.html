@@ -336,7 +336,10 @@ const EN_PHRASES = [
  ["Raddoppio permanente", "Permanent doubling"], ["Tutte le macchine producono il doppio, per sempre, in ogni foglio. Anche il Mulino.", "All machines produce double, forever, on every sheet. Windmill included."],
  ["✓ Già tuo", "✓ Already yours"], ["Nell'app dello Store", "In the Store app"], ["Compra", "Buy"],
  ["Il pagamento passa dal Microsoft Store. Gli sblocchi restano tuoi anche se reinstalli il gioco.", "Payment goes through the Microsoft Store. Unlocks stay yours even if you reinstall the game."],
- ["Gli sblocchi si comprano nella versione del gioco scaricata dal Microsoft Store.", "Unlocks can be bought in the version of the game downloaded from the Microsoft Store."], ["Grazie! Sblocco attivo:", "Thank you! Unlock active:"], ["Acquisto non completato.", "Purchase not completed."],
+ ["Gli sblocchi si comprano nella versione del gioco scaricata dal Microsoft Store.", "Unlocks can be bought in the version of the game downloaded from the Microsoft Store."],
+ ["Il pagamento passa da Google Play. Gli sblocchi restano tuoi anche se reinstalli il gioco.", "Payment goes through Google Play. Unlocks stay yours even if you reinstall the game."],
+ ["Gli sblocchi si comprano nella versione del gioco scaricata da Google Play o dal Microsoft Store.", "Unlocks can be bought in the version of the game downloaded from Google Play or the Microsoft Store."],
+ ["↻ Ripristina acquisti", "↻ Restore purchases"], ["Acquisti ripristinati.", "Purchases restored."], ["Nessun acquisto da ripristinare.", "No purchases to restore."], ["Grazie! Sblocco attivo:", "Thank you! Unlock active:"], ["Acquisto non completato.", "Purchase not completed."],
  ["🌐 English", "🌐 Italiano"]
 ].sort((a, b) => b[0].length - a[0].length);
 const TR_RE = new RegExp(EN_PHRASES.map(p => "(?<![\\p{L}])" + p[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}])").join("|"), "gu");
@@ -1469,12 +1472,23 @@ function startIntro(hasSave) {
 // Nella versione Store l'acquisto passa dallo Store (Digital Goods API + Payment Request). Nella versione web semplice il
 // pulsante spiega dove comprarli. Lo sblocco resta in META.premium e viene ripristinato dallo Store a ogni avvio.
 const STORE_BILLING = "https://store.microsoft.com/billing";
+const PLAY_BILLING = "https://play.google.com/billing"; // app Android (Trusted Web Activity) scaricata da Google Play
+let storeUrl = "";
 const PRODUCTS = [{ id: "raddoppio_permanente", name: "Raddoppio permanente", desc: "Tutte le macchine producono il doppio, per sempre, in ogni foglio. Anche il Mulino." }];
 let storeSvc = null;
 async function storeInit() {
   if (BOT || !("getDigitalGoodsService" in window)) return;
-  try { storeSvc = await window.getDigitalGoodsService(STORE_BILLING); } catch (e) { storeSvc = null; return; }
-  try { const owned = await storeSvc.listPurchases(); META.premium ||= {}; owned.forEach(p => { META.premium[p.itemId] = true; }); saveMeta(); } catch (e) {}
+  // prima Google Play (app Android), poi Microsoft Store (app Windows): i due pagamenti restano separati
+  for (const url of [PLAY_BILLING, STORE_BILLING]) {
+    try { const s = await window.getDigitalGoodsService(url); if (s) { storeSvc = s; storeUrl = url; break; } } catch (e) {}
+  }
+  if (storeSvc) await restorePurchases();
+}
+// ripristino: lo Store dice quali sblocchi permanenti sono gia' del giocatore (anche dopo una reinstallazione)
+async function restorePurchases() {
+  if (!storeSvc) return 0;
+  try { const owned = await storeSvc.listPurchases(); META.premium ||= {}; let n = 0;
+    owned.forEach(p => { if (PRODUCTS.some(x => x.id === p.itemId)) { META.premium[p.itemId] = true; n++; } }); saveMeta(); return n; } catch (e) { return 0; }
 }
 async function renderShop() {
   const box = $("shop-list"); box.innerHTML = ""; let det = {};
@@ -1487,12 +1501,19 @@ async function renderShop() {
     el.querySelector("button").onclick = () => buy(p.id);
     box.appendChild(el);
   }
-  $("shop-note").textContent = storeSvc ? "Il pagamento passa dal Microsoft Store. Gli sblocchi restano tuoi anche se reinstalli il gioco." : "Gli sblocchi si comprano nella versione del gioco scaricata dal Microsoft Store.";
+  if (storeSvc) { const r = document.createElement("button"); r.textContent = "↻ Ripristina acquisti";
+    r.onclick = async () => { const n = await restorePurchases(); flash(n ? "Acquisti ripristinati." : "Nessun acquisto da ripristinare."); renderShop(); }; box.appendChild(r); }
+  $("shop-note").textContent = !storeSvc ? "Gli sblocchi si comprano nella versione del gioco scaricata da Google Play o dal Microsoft Store."
+    : storeUrl === PLAY_BILLING ? "Il pagamento passa da Google Play. Gli sblocchi restano tuoi anche se reinstalli il gioco."
+    : "Il pagamento passa dal Microsoft Store. Gli sblocchi restano tuoi anche se reinstalli il gioco.";
 }
 async function buy(id) {
   if (!storeSvc) return;
   try {
-    const req = new PaymentRequest([{ supportedMethods: STORE_BILLING, data: { sku: id } }]);
+    // Google Play vuole un totale ma usa il prezzo di Play Console; la conferma (acknowledge) la fa l'app Android
+    const req = storeUrl === PLAY_BILLING
+      ? new PaymentRequest([{ supportedMethods: PLAY_BILLING, data: { sku: id } }], { total: { label: "Total", amount: { currency: "EUR", value: "0" } } })
+      : new PaymentRequest([{ supportedMethods: STORE_BILLING, data: { sku: id } }]);
     const res = await req.show(); await res.complete("success");
     META.premium ||= {}; META.premium[id] = true; saveMeta(); flash("Grazie! Sblocco attivo: " + PRODUCTS.find(p => p.id === id).name + ".");
   } catch (e) { flash("Acquisto non completato."); }
