@@ -1659,6 +1659,7 @@ async function fbAuth() {
     if (a && a.refresh) {
       const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FB.key}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(a.refresh) });
       if (r.ok) { const j = await r.json(); a = { uid: j.user_id, token: j.id_token, refresh: j.refresh_token, exp: Date.now() + (+j.expires_in) * 1000 }; lsSet(AUTH_KEY, a); return a; }
+      if (r.status !== 400) return null; // rete instabile: riprova piu' tardi con lo stesso giocatore, senza crearne uno nuovo
     }
     const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FB.key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ returnSecureToken: true }) });
     if (!r.ok) return null; const j = await r.json();
