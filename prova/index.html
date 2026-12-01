@@ -230,6 +230,7 @@ body.verso #dock { background: #2e2123; } body.verso .card { background: rgba(58
     </section>
     <section class="card" data-k="arca" data-name="Arca"><header><h3>L'Arca</h3><button class="x">✕</button></header>
       <canvas id="ark-mini" aria-label="L'Arca disegnata a linee sottili, ruota"></canvas><div class="ark-cap" id="ark-cap"></div>
+      <div class="meter" aria-hidden="true" title="Pezzo d'Arca in costruzione"><b id="ark-bar"></b></div>
       <div class="grid"><button id="b-ark">Guarda l'Arca</button></div>
     </section>
   </div>
@@ -263,7 +264,8 @@ body.verso #dock { background: #2e2123; } body.verso .card { background: rgba(58
   <h2 id="rb-title">Rinascita del foglio</h2>
   <p class="rb-lead">Brucia questo foglio e ricomincia dal Mulino. Il foglio nuovo è più grande, le macchine più complesse: costano di più ma producono molto di più. Restano i <b>Semi di Spirito</b>, i <b>Doni</b> e il tuo <b>Grado</b>.</p>
   <div class="rb-row"><span>Merito di questo foglio</span><b id="rb-merit"></b></div>
-  <div class="rb-row"><span>Grado dopo la rinascita</span><b id="rb-grade"></b></div>
+  <div class="rb-row"><span>Pezzo dell'Arca che porti con te</span><b id="rb-grade"></b></div>
+  <div class="meter" aria-hidden="true"><b id="rb-bar"></b></div>
   <div class="rb-row"><span>Semi di Spirito</span><b id="rb-seeds"></b></div>
   <div class="rb-row"><span>Se rinasci ora ricevi</span><b id="rb-gain"></b></div>
   <p class="rb-note" id="rb-note"></p>
@@ -385,7 +387,13 @@ const EN_PHRASES = [
  ["La tua posizione", "Your position"], ["Aggiornata alle", "Updated at"], ["tu", "you"],
  ["🎉 Eventi · SOON", "🎉 Events · SOON"], ["⚔ Sfide · SOON", "⚔ Challenges · SOON"], ["🎉 Eventi · EVENTO ATTIVO", "🎉 Events · EVENT LIVE"], ["⚔ Sfide · SFIDA ATTIVA", "⚔ Challenges · CHALLENGE LIVE"],
  ["Eventi", "Events"], ["Sfide", "Challenges"], ["Nessun evento attivo in questo momento. Arriverà presto!", "No event live right now. Coming soon!"],
- ["Nessuna sfida attiva in questo momento. Arriverà presto!", "No challenge live right now. Coming soon!"], ["Finisce il", "Ends on"], ["Merito", "Merit"], ["Prossimo:", "Next:"], ["comincia il", "starts on"]
+ ["Nessuna sfida attiva in questo momento. Arriverà presto!", "No challenge live right now. Coming soon!"], ["Finisce il", "Ends on"], ["Merito", "Merit"], ["Pezzo dell'Arca che porti con te", "Ark piece you carry with you"], ["Completa almeno il primo obiettivo per rinascere.", "Complete at least the first objective to be reborn."],
+ ["Puoi rinascere anche ora: porti con te il", "You can be reborn now too: you carry"], ["di un pezzo dell'Arca, ma i Semi di Spirito arrivano solo dal 10° obiettivo.", "of an Ark piece, but Spirit Seeds only come from the 10th objective."],
+ ["Rinascendo al 100° porti un pezzo intero dell'Arca; ogni 10 pezzi sali di grado. Ogni rinascita: +8% di produzione per sempre.", "Reborn at the 100th you carry a whole Ark piece; every 10 pieces you rise in rank. Each rebirth: +8% production forever."],
+ ["✦ Rinascita ·", "✦ Rebirth ·"], ["% del pezzo", "% of the piece"], ["Arca", "Ark"], ["pezzi", "pieces"], ["mancano", "missing"], ["Pezzo", "Piece"], ["costruito", "built"], ["se rinasci ora", "if reborn now"], ["Arca al", "Ark at"],
+ ["ha aggiunto il", "added"], ["di un pezzo:", "of a piece:"], ["Sei salito di grado:", "You rose in rank:"], ["Arca compiuta: Illuminatus Lumenarca 100. Ogni nuovo foglio accende altre stelle intorno a lei.", "Ark complete: Illuminatus Lumenarca 100. Every new sheet lights more stars around her."],
+ ["novizio del carbone", "novice of coal"], ["artigiano delle ruote", "artisan of wheels"], ["meccanico dei venti", "mechanic of winds"], ["ingegnere delle macchine", "engineer of machines"], ["maestro scienziato", "master scientist"], ["alchimista dell'etere", "alchemist of the aether"], ["filosofo del tempo", "philosopher of time"], ["illuminato", "enlightened"],
+ ["Le vele del vento", "The wind sails"], ["Il primo anello abitato", "The first inhabited ring"], ["Il secondo anello", "The second ring"], ["I motori", "The engines"], ["Gli ingranaggi del Tempo", "The gears of Time"], ["Il nucleo di antimateria", "The antimatter core"], ["La prua e l'alone", "The bow and the halo"], ["La grande orbita", "The great orbit"], ["La chiglia", "The keel"], ["Le costole", "The ribs"], ["Prossimo:", "Next:"], ["comincia il", "starts on"]
 ].sort((a, b) => b[0].length - a[0].length);
 const TR_RE = new RegExp(EN_PHRASES.map(p => "(?<![\\p{L}])" + p[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}])").join("|"), "gu");
 const TR_MAP = new Map(EN_PHRASES), TR_CACHE = new Map();
@@ -418,6 +426,9 @@ const PROTO_ERA = 3; // il prototipo sblocca le prime tre Ere
 const META_KEY = "anima_machinae_meta_v1";
 const META = (() => { const d = { seeds: 0, rebirths: 0, gifts: { mano: 0, vento: 0, memoria: 0 }, bestStep: 0, grade: 0, bestMerit: 0, playTime: 0, senior: 0 };
   try { const o = JSON.parse(localStorage.getItem(META_KEY) || "null"); if (o) return { ...d, ...o, gifts: { ...d.gifts, ...(o.gifts || {}) } }; } catch (e) {} return d; })();
+// CONVERSIONE dei salvataggi di prima (24 gradi, 10 tappe d'Arca): ogni foglio gia' bruciato vale la percentuale
+// d'Arca che aveva costruito (META.ark[k], 0..100). Niente va perso: semi, doni, rinascite, premium e partita restano.
+if (META.arkP == null) { let p = 0; for (let k = 0; k < META.rebirths; k++) p += Math.min(100, (META.ark && META.ark[k] != null) ? META.ark[k] : 100); META.arkP = Math.min(8000, p); }
 function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(META)); } catch (e) {} }
 const GIFTS = {
   mano:    { name: "Mano", base: 10, desc: "Tutte le macchine producono +25% per livello del dono", fx: n => "×" + Math.pow(1.25, n).toFixed(2) + " produzione" },
@@ -437,25 +448,33 @@ function ageTick(dt) {
   if (nx && META.playTime >= nx[0] * 3600) { META.senior++; META.seeds += nx[2]; saveMeta(); metaSaveT = 0; Snd.era(); flash(`Anzianità: ${nx[0]} ${nx[0] === 1 ? "ora" : "ore"} di gioco. Titolo ${nx[1]}, +${nx[2]} Semi di Spirito e +2% di produzione per sempre.`); }
   if (metaSaveT > 15) { metaSaveT = 0; saveMeta(); }
 }
-const manoMult = () => Math.pow(1.25, META.gifts.mano) * (META.premium && META.premium.raddoppio_permanente ? 2 : 1), ventoMult = () => Math.pow(1.25, META.gifts.vento);
-// ---- GRADI: otto ordini, tre gradi ciascuno. Si sale solo se il Merito di UN foglio supera la soglia ----
+// MEMORIA DELLE RINASCITE (logica incrementale): ogni rinascita +8% di produzione per sempre, cosi' i primi obiettivi
+// di ogni foglio nuovo si fanno sempre piu' in fretta.
+const rebirthMult = () => 1 + 0.08 * META.rebirths;
+const manoMult = () => Math.pow(1.25, META.gifts.mano) * rebirthMult() * (META.premium && META.premium.raddoppio_permanente ? 2 : 1), ventoMult = () => Math.pow(1.25, META.gifts.vento);
+// ---- GRADI: otto ordini, ognuno di 100 livelli. Il livello e' l'obiettivo raggiunto nel foglio ("Novizius Carbonis 53").
+// Si passa all'ordine successivo ogni 10 pezzi d'Arca: l'Arca ha 80 pezzi, compiuta solo a Illuminatus Lumenarca 100. ----
 const ORDERS = [
   ["Novizius Carbonis", "novizio del carbone"], ["Artefix Rotarum", "artigiano delle ruote"], ["Mechanicus Ventorum", "meccanico dei venti"],
   ["Ingegneriotronis", "ingegnere delle macchine"], ["Mastescientist", "maestro scienziato"], ["Alchimagister Aetheris", "alchimista dell'etere"],
   ["Filosofarca Temporis", "filosofo del tempo"], ["Illuminatus Lumenarca", "illuminato"]];
 const GRADE_MIN = [0, 400, 800, 1400, 2200, 3200, 4600, 6500, 9000, 12000, 16000, 21000, 27000, 34000, 42000, 52000, 64000, 78000, 95000, 115000, 140000, 170000, 200000, 225000];
-const gradeName = g => ORDERS[Math.floor(g / 3)][0] + " " + ["I", "II", "III"][g % 3];
-const gradeDesc = g => ORDERS[Math.floor(g / 3)][1] + ", " + ["primo", "secondo", "terzo"][g % 3] + " grado";
+const ARK_PIECES = 80, PER_ORDER = 10;
+// META.arkP: Arca costruita in centesimi di pezzo (0..8000). Rinascere all'obiettivo k aggiunge k centesimi (k% di un pezzo).
+const orderOf = p => Math.min(ORDERS.length - 1, Math.floor(p / (100 * PER_ORDER)));
+const levelName = (p, lvl) => ORDERS[orderOf(p)][0] + " " + Math.max(1, Math.min(100, lvl));
+const myLevelName = () => levelName(META.arkP, S.step);
+const arkLive = () => Math.min(ARK_PIECES * 100, META.arkP + S.step); // Arca con il foglio in corso
+const rankScore = () => arkLive(); // in classifica: pezzi d'Arca (in centesimi) piu' il foglio in corso
 const gradeFor = merit => { let g = 0; GRADE_MIN.forEach((t, i) => { if (merit >= t) g = i; }); return g; };
 // al massimo un grado in piu' per rinascita: per Illuminatus III servono almeno 23 rinascite (una partita lunga, decine di ore)
-const gradeAfterRebirth = merit => Math.max(META.grade, Math.min(gradeFor(merit), META.grade + 1));
 // ---- ogni foglio nuovo: macchine piu' complesse, piu' care, molto piu' produttive; obiettivi piu' grandi ----
 const TIER = () => Math.min(12, META.rebirths);
 // RITMO (30/11, richiesta utente): stessa identica struttura, ma TUTTA la produzione (energia, estrazione, cottura,
 // raffinazione, nastri, rendita di parti, usura) scorre 10 volte piu' lenta. Le stelle hanno tempi 10 volte piu' lunghi.
 const SLOW = 10;
 const K_PROD = 1.5, K_COST = 1.6, K_GOAL = 1.4, K_GROW = 1.15; // K_GROW: ogni copia della stessa macchina costa il 15% in piu'
-const tierProd = () => Math.pow(K_PROD, TIER()), tierCost = () => Math.pow(K_COST, TIER()), tierGoal = () => Math.pow(K_GOAL, TIER());
+const tierProd = () => Math.pow(K_PROD, TIER()), tierCost = () => Math.pow(K_COST, TIER()), tierGoal = () => Math.pow(1.55, TIER() * (0.25 + 0.75 * Math.min(1, S.step / 100))); // primi obiettivi sempre piu' facili, ultimi sempre piu' esigenti
 // il foglio: un quadrato di raggio R celle; si srotola di una cella ogni 4 obiettivi e di due a ogni rinascita
 const sheetR = () => Math.min(30, 5 + 2 * TIER() + Math.floor(S.step / 4));
 const inSheet = (x, y) => Math.max(Math.abs(x), Math.abs(y)) <= sheetR();
@@ -464,7 +483,8 @@ const inSheet = (x, y) => Math.max(Math.abs(x), Math.abs(y)) <= sheetR();
 const parTime = k => (15 + 3 * k) * SLOW; // secondi di gioco: entro il tempo 3 stelle, entro il doppio 2, oltre 1
 const starsFor = (k, t) => t <= parTime(k) ? 3 : t <= 2 * parTime(k) ? 2 : 1;
 function meritNow() { let m = 0; (S.stars || []).forEach((st, i) => m += 10 * (i + 1) * st); m += Math.round(50 * (S.psiMax || 0)); return Math.round(S.step >= PROG.steps.length ? m * 1.5 : m); }
-const canReborn = () => S.step >= 10; // la rinascita si apre ogni 10 obiettivi (10, 20, ... 100)
+const canReborn = () => S.step >= 10; // i Semi arrivano dal 10° obiettivo
+const canRebirthNow = () => S.step >= 1 && META.arkP < ARK_PIECES * 100; // si puo' rinascere quando si vuole: dell'Arca resta la percentuale
 // semi: radice quadrata del Merito (rendimenti decrescenti, come nei classici incrementali); doppi a foglio compiuto
 const seedGain = () => !canReborn() ? 0 : Math.floor(Math.sqrt(meritNow()) / 5) * (S.step >= PROG.steps.length ? 2 : 1);
 
@@ -1216,10 +1236,11 @@ function updateHud() {
   $("pools").innerHTML = parts.join("");
   $("era").textContent = "Era " + roman(S.era) + " " + ERAS[S.era] + " · foglio " + (2 * sheetR() + 1) + "×" + (2 * sheetR() + 1);
   updateSheet();
-  $("grade").innerHTML = gradeName(META.grade) + "<small>" + gradeDesc(META.grade) + " · Merito del foglio " + meritNow() + (META.grade < GRADE_MIN.length - 1 ? " · per " + gradeName(META.grade + 1) + " servono " + GRADE_MIN[META.grade + 1] + " in un solo foglio" : "") + "</small>";
+  { const o = orderOf(META.arkP), toNext = (o + 1) * PER_ORDER * 100 - META.arkP;
+    $("grade").innerHTML = myLevelName() + "<small>" + ORDERS[o][1] + " · Merito del foglio " + meritNow() + " · Arca " + (arkLive() / 100).toFixed(2) + "/" + ARK_PIECES + " pezzi" + (o < ORDERS.length - 1 ? " · per " + ORDERS[o + 1][0] + " mancano " + (toNext / 100).toFixed(2) + " pezzi" : "") + "</small>"; }
   { const nx = SENIOR[META.senior], cur = SENIOR[META.senior - 1];
     $("grade").innerHTML += `<small>Anzianità ${hm(META.playTime)}${cur ? " · " + cur[1] : ""}${nx ? " · prossimo premio a " + nx[0] + " h: " + nx[1] + ", +" + nx[2] + " semi, +2% produzione" : ""}</small>`; }
-  $("b-reborn").classList.toggle("ready", canReborn()); $("b-reborn").textContent = canReborn() ? "✦ Rinascita aperta" : "✦ Rinascita al " + 10 + "° obiettivo";
+  $("b-reborn").classList.toggle("ready", canReborn()); $("b-reborn").textContent = "✦ Rinascita · " + Math.min(100, S.step) + "% del pezzo";
   updatePalette();
   $("meter").style.width = Math.min(100, S.step / PROG.steps.length * 100) + "%";
   const vi = S.view, past = vi !== null && vi !== undefined && vi < S.step;
@@ -1270,12 +1291,13 @@ $("b-fix").onclick = () => { const m = S.machines.get(S.selected); if (!m || S.p
 $("b-del").onclick = () => { const m = S.machines.get(S.selected); if (!m) return; S.pools.parti += Math.floor(baseCost(m.type) * tierCost() / 2); S.machines.delete(m.uid); S.links = S.links.filter(l => l.from !== m.uid && l.to !== m.uid); showPanel(null); psiTimer = 99; };
 $("b-auto").onclick = () => { const m = S.machines.get(S.selected); if (assignAutoma(m)) { Snd.era(); flash("Un Automa lavora nella macchina: produzione +50% finché c'è Cibo."); } };
 function renderReborn() {
-  const gain = seedGain(), merit = meritNow(), ng = gradeAfterRebirth(merit);
-  $("rb-merit").textContent = merit; $("rb-grade").textContent = gradeName(ng) + (ng > META.grade ? " ▲" : "");
+  const gain = seedGain(), merit = meritNow(), pc = Math.min(100, S.step), after = Math.min(ARK_PIECES * 100, META.arkP + pc);
+  $("rb-merit").textContent = merit; $("rb-grade").textContent = pc + "% · " + levelName(after, 1).replace(/ 1$/, "") + (orderOf(after) > orderOf(META.arkP) ? " ▲" : "");
+  $("rb-bar").style.width = pc + "%";
   $("rb-seeds").textContent = META.seeds; $("rb-gain").textContent = "+" + gain;
-  $("rb-note").textContent = !canReborn() ? "La rinascita si apre al 10° obiettivo, poi al 20°, al 30° e così via fino al 100°." :
+  $("rb-note").textContent = !canRebirthNow() ? "Completa almeno il primo obiettivo per rinascere." : !canReborn() ? `Puoi rinascere anche ora: porti con te il ${pc}% di un pezzo dell'Arca, ma i Semi di Spirito arrivano solo dal 10° obiettivo.` :
     `Merito = per ogni obiettivo k, 10·k per ogni stella (★ veloce, ★★ entro il doppio, ★★★ entro il tempo), + 50 × Ψ massimo (${(S.psiMax || 0).toFixed(1)})` + (S.step >= PROG.steps.length ? ", × 1,5 perché il foglio è compiuto" : "") + `. Semi = √Merito ÷ 5` + (S.step >= PROG.steps.length ? " × 2." : ".") +
-    (ng > META.grade ? "" : ` Per salire a ${gradeName(META.grade + 1)} serve un foglio con Merito ${GRADE_MIN[META.grade + 1]} (al massimo un grado in più per rinascita).`) + ` Il prossimo foglio: ${2 * (5 + 2 * Math.min(12, META.rebirths + 1)) + 1} celle di lato all'inizio, macchine ×${K_PROD} produzione e ×${K_COST} costo.`;
+ ` Rinascendo al 100° porti un pezzo intero dell'Arca; ogni 10 pezzi sali di grado. Ogni rinascita: +8% di produzione per sempre.` + ` Il prossimo foglio: ${2 * (5 + 2 * Math.min(12, META.rebirths + 1)) + 1} celle di lato all'inizio, macchine ×${K_PROD} produzione e ×${K_COST} costo.`;
   const box = $("rb-gifts"); box.innerHTML = "";
   for (const id in GIFTS) {
     const gdef = GIFTS[id], n = META.gifts[id], cost = giftCost(id), d = document.createElement("div"); d.className = "gift";
@@ -1284,11 +1306,12 @@ function renderReborn() {
     btn.onclick = () => { if (META.seeds < giftCost(id)) return; META.seeds -= giftCost(id); META.gifts[id]++; saveMeta(); Snd.era(); renderReborn(); flash("Dono preso: " + gdef.name + " " + roman(META.gifts[id]) + "."); };
     box.appendChild(d);
   }
-  $("rb-go").disabled = gain <= 0;
+  $("rb-go").disabled = !canRebirthNow();
 }
 function rebirth() {
-  const gain = seedGain(); if (gain <= 0) return;
-  const merit = meritNow(), old = META.grade; META.grade = gradeAfterRebirth(merit); META.bestMerit = Math.max(META.bestMerit, merit); setTimeout(() => pushScore(true), 500);
+  if (!canRebirthNow()) return; const gain = seedGain();
+  const merit = meritNow(), oldO = orderOf(META.arkP), pc = Math.min(100, S.step), piece = Math.floor(META.arkP / 100);
+  META.arkP = Math.min(ARK_PIECES * 100, META.arkP + pc); META.bestMerit = Math.max(META.bestMerit, merit); setTimeout(() => pushScore(true), 500);
   META.seeds += gain; META.rebirths++; META.bestStep = Math.max(META.bestStep, S.step); saveMeta();
   // il foglio brucia: si ricomincia dal Mulino
   S.machines.clear(); S.links = []; S.tears = []; S.shadows.clear();
@@ -1298,11 +1321,11 @@ function rebirth() {
   document.body.classList.remove("verso"); showPanel(null); cam.x = 0; cam.y = 0; cam.z = W < 640 ? 0.6 : 1;
   updateSheet(); buildPalette(); applyUi(); updateHud(); Snd.era();
   saveGame(false); const done = META.rebirths - 1;
-  if (done < ARK_NAMES.length) showArk("L'Arca cresce", `Il foglio ${roman(done + 1)} ha montato ${ARK_NAMES[done].toLowerCase()} (${META.ark[done] || 0}/100). Ora il foglio ${roman(META.rebirths + 1)}: ${META.rebirths < ARK_NAMES.length ? ARK_NAMES[META.rebirths].toLowerCase() : "le stelle"}.`, 35);
-  flash(`Foglio ${roman(META.rebirths + 1)}: +${gain} Semi di Spirito.` + (META.grade > old ? ` Sei salito di grado: ${gradeName(META.grade)}!` : ` Grado: ${gradeName(META.grade)}.`) + " Usa i Doni per il nuovo foglio.");
+  showArk("L'Arca cresce", `Il foglio ${roman(done + 1)} ha aggiunto il ${pc}% di un pezzo: ${arkPieceName(piece)}. Arca: ${(META.arkP / 100).toFixed(2)}/${ARK_PIECES} pezzi.`, 35);
+  flash(`Foglio ${roman(META.rebirths + 1)}: +${gain} Semi di Spirito.` + (orderOf(META.arkP) > oldO ? ` Sei salito di grado: ${ORDERS[orderOf(META.arkP)][0]}!` : "") + " Usa i Doni per il nuovo foglio.");
 }
 function updateSheet() { // due contatori: grado (grande, guadagnato) e foglio/obiettivo (piccolo, riparte a ogni rinascita)
-  const r = gradeName(META.grade), t = "Foglio " + roman(META.rebirths + 1) + " · Obiettivo " + Math.min(S.step + 1, PROG.steps.length) + "/" + PROG.steps.length + (META.rebirths ? " · semi " + META.seeds : "");
+  const r = myLevelName(), t = "Foglio " + roman(META.rebirths + 1) + " · Obiettivo " + Math.min(S.step + 1, PROG.steps.length) + "/" + PROG.steps.length + (META.rebirths ? " · semi " + META.seeds : "");
   if ($("lvl-rank").textContent !== r) $("lvl-rank").textContent = r; if ($("sheet").textContent !== t) $("sheet").textContent = t; }
 function scaleStart() { S.pools.parti = Math.round(S.pools.parti * tierCost()) + startParti(META.gifts.memoria); S.pools.energia = Math.round(S.pools.energia * tierProd()); }
 // scorrere gli obiettivi: indietro fra quelli superati, avanti solo fino all'attuale
@@ -1471,33 +1494,39 @@ const ARK = (() => {
   const stars = []; { const r = rng(77); for (let i = 0; i < 400; i++) { const u = r() * 2 - 1, a = r() * T, d = 14 + r() * 10, q = Math.sqrt(1 - u * u); stars.push([Math.cos(a) * q * d, u * d, Math.sin(a) * q * d]); } }
   const rot = (p, ax, c, w) => { if (!w) return p; const cs = Math.cos(w), sn = Math.sin(w), x = p[0] - c[0], y = p[1] - c[1], z = p[2] - c[2];
     return ax === "x" ? [p[0], c[1] + y * cs - z * sn, c[2] + y * sn + z * cs] : ax === "y" ? [c[0] + x * cs + z * sn, p[1], c[2] - x * sn + z * cs] : [c[0] + x * cs - y * sn, c[1] + x * sn + y * cs, p[2]]; };
-  // frazione costruita di ogni tappa: META.ark[k] = obiettivo massimo raggiunto nel foglio k (0..100)
-  const frac = k => k < META.rebirths ? Math.max(0.1, (META.ark[k] ?? 10) / 100) : k === META.rebirths ? S.step / PROG.steps.length : 0;
+  // 80 pezzi: l'ordine 0 sono le 10 tappe originali; ogni ordine dopo ne aggiunge una versione piu' grande e ruotata,
+  // con un traliccio di linee in piu' (l'Arca diventa sempre piu' fitta). Le linee si accendono con la percentuale.
+  const base = st.slice(), lattice = o => { const P = [], R = 2.4 + o * 0.3, n = 8 + o * 2; for (let i = 0; i < n; i++) { const a = i / n * T + o * 0.3; P.push([[-6.2, Math.cos(a) * R * 0.35, Math.sin(a) * R * 0.35], [0, Math.cos(a + 0.4) * R, Math.sin(a + 0.4) * R], [6.4, Math.cos(a + 0.8) * R * 0.3, Math.sin(a + 0.8) * R * 0.3]]); } P.push(circ(0, R, 64)); return P; };
+  for (let o = 1; o < 8; o++) { const s = 1 + o * 0.085, sx = 1 + o * 0.025, tw = o * Math.PI / 16, ca = Math.cos(tw), sa = Math.sin(tw), tf = p => [p[0] * sx, (p[1] * ca - p[2] * sa) * s, (p[1] * sa + p[2] * ca) * s];
+    base.forEach((stage, i) => { const gr = stage.map(g => ({ polys: g.polys.map(pl => pl.map(tf)), spin: g.spin ? [g.spin[0], tf(g.spin[1]), g.spin[2] * (o % 2 ? -1 : 1)] : null }));
+      if (i === 9) gr.push({ polys: lattice(o), spin: ["x", [0, 0, 0], 0.05 * (o % 2 ? 1 : -1)] }); st.push(gr); }); }
+  const frac = k => Math.max(0, Math.min(1, arkLive() / 100 - k));
   function draw(cv, t, big) {
     const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; const dpr = Math.min(2, devicePixelRatio || 1);
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-    const yaw = t * 0.25 + 0.6, pit = 0.32, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit), sc = Math.min(w / 15, h / 9.5), D = 22;
+    const yaw = t * 0.25 + 0.6, pit = 0.32, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit), sc = Math.min(w / 15, h / 9.5) / (1 + 0.07 * orderOf(arkLive())), D = 22;
     const pr = p => { const x = p[0] * cy + p[2] * sy, z0 = -p[0] * sy + p[2] * cy, y = p[1] * cp - z0 * sp, z = p[1] * sp + z0 * cp, k = D / (D + z); return [w / 2 + x * sc * k, h / 2 - y * sc * k]; };
     const ink = document.body.classList.contains("verso") ? "240,220,196" : "154,58,32", line = (pl) => { g.beginPath(); pl.forEach((p, i) => { const [x, y] = pr(p); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); };
     g.lineJoin = "round"; let all = 0;
-    for (let k = 0; k < st.length; k++) { const f = frac(k); let n = 0; const tot = st[k].reduce((a, gr) => a + gr.polys.length, 0), on = Math.round(f * tot); all += f;
+    const cur = Math.floor(arkLive() / 100), lastShown = Math.min(st.length - 1, (orderOf(arkLive()) + 1) * PER_ORDER - 1); // i gusci futuri non si disegnano (leggerezza su telefono)
+    for (let k = 0; k <= lastShown; k++) { const f = frac(k); let n = 0; const tot = st[k].reduce((a, gr) => a + gr.polys.length, 0), on = Math.round(f * tot); all += f;
       for (const gr of st[k]) for (const pl of gr.polys) { const q = gr.spin ? pl.map(p => rot(p, gr.spin[0], gr.spin[1], t * gr.spin[2])) : pl, built = n++ < on;
-        g.setLineDash(built ? [] : [3, 4]); g.strokeStyle = `rgba(${ink},${built ? (k === META.rebirths ? 0.95 : 0.8) : 0.13})`; g.lineWidth = built ? (big ? 1.2 : 0.9) : 0.6; line(q); } }
-    g.setLineDash([]); const ns = META.rebirths >= 10 ? Math.min(stars.length, 60 + (META.rebirths - 9) * 40) : 0; g.fillStyle = `rgba(${ink},0.55)`;
+        g.setLineDash(built ? [] : [3, 4]); const old = k < orderOf(arkLive()) * PER_ORDER; g.strokeStyle = `rgba(${ink},${built ? (k === cur ? 0.95 : old ? 0.32 : 0.75) : 0.13})`; g.lineWidth = built ? (old ? 0.5 : big ? 1.1 : 0.85) : 0.6; line(q); } }
+    g.setLineDash([]); const ns = arkLive() >= ARK_PIECES * 100 ? Math.min(stars.length, 60 + Math.max(0, META.rebirths - 80) * 20) : 0; g.fillStyle = `rgba(${ink},0.55)`;
     for (let i = 0; i < ns; i++) { const [x, y] = pr(stars[i]); g.fillRect(x, y, 1.6, 1.6); }
     return all;
   }
   return { draw, frac, count: st.length };
 })();
-META.ark ||= []; for (let k = 0; k < META.rebirths; k++) if (META.ark[k] == null) META.ark[k] = Math.max(10, k < META.rebirths - 1 ? 100 : META.bestStep || 10);
-function arkCaption() { const k = Math.min(META.rebirths, ARK_NAMES.length - 1); let tot = 0; for (let i = 0; i < ARK.count; i++) tot += ARK.frac(i);
-  return META.rebirths < ARK_NAMES.length ? `Foglio ${roman(META.rebirths + 1)} costruisce: ${ARK_NAMES[k]} (${Math.round(ARK.frac(META.rebirths) * 100)}%) · Arca al ${Math.round(tot / ARK.count * 100)}%` : `Arca compiuta: ogni nuovo foglio accende altre stelle intorno a lei (${roman(META.rebirths + 1)}).`; }
+function arkPieceName(k) { k = Math.min(ARK_PIECES - 1, k); return ARK_NAMES[k % 10] + " " + roman(Math.floor(k / 10) + 1); }
+function arkCaption() { const live = arkLive(), k = Math.floor(META.arkP / 100);
+  return live < ARK_PIECES * 100 ? `Pezzo ${k + 1}/${ARK_PIECES}: ${arkPieceName(k)} · ${META.arkP % 100}% costruito, +${Math.min(100, S.step)}% se rinasci ora · Arca al ${(live / ARK_PIECES).toFixed(1)}%` : `Arca compiuta: Illuminatus Lumenarca 100. Ogni nuovo foglio accende altre stelle intorno a lei.`; }
 let arkOpen = false;
 function showArk(title, text, sec) { $("av-title").textContent = title || "L'Arca"; $("av-text").textContent = text || arkCaption(); $("arkview").hidden = false; arkOpen = true; Music.play(sec || 35); }
 $("b-ark").onclick = () => showArk();
 $("av-close").onclick = () => { $("arkview").hidden = true; arkOpen = false; Music.fade(5); }; // si torna a giocare: la musica sfuma
-function arkFrame(now) { const t = now / 1000; if (arkOpen) ARK.draw($("ark-big"), t, true); else { const c = $("ark-mini"); if (c.offsetParent && !UIST.dockOff) ARK.draw(c, t, false); } if (!arkOpen) $("ark-cap").textContent = arkCaption(); }
+function arkFrame(now) { const t = now / 1000; if (arkOpen) ARK.draw($("ark-big"), t, true); else { const c = $("ark-mini"); if (c.offsetParent && !UIST.dockOff) ARK.draw(c, t, false); } if (!arkOpen) { $("ark-cap").textContent = arkCaption(); $("ark-bar").style.width = Math.min(100, META.arkP % 100 + S.step) + "%"; } }
 
 // ---------------- INTRO ----------------
 const INTRO = ["Sei stato reclutato.", "Non per combattere: per pensare.", "La specie deve evolvere, e l'evoluzione passa da te. Ogni schema che risolvi accende un poco di più la tua intelligenza.", "Con il vento, il carbone, il Tempo e lo Spirito costruirai le macchine. Foglio dopo foglio monterai l'Arca che ci porterà oltre questo mondo.", "Non tutto ti sarà spiegato. In certi momenti nessuno ti indicherà la strada: dovrai trovarla da solo.", "Il papiro è pronto. La missione comincia."];
@@ -1582,12 +1611,28 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 let AV = lsGet(AV_KEY, { name: "", pub: true });
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // filtro nomi: lunghezza, caratteri ammessi, parole offensive comuni (it/en), niente nomi da Automa
-const BAD = ["cazz", "merd", "stronz", "puttan", "troia", "vaffan", "fanculo", "coglion", "minchi", "figa", "frocio", "ricchion", "negro", "nigg", "fuck", "shit", "bitch", "cunt", "dick", "pussy", "whore", "slut", "porn", "sex", "nazi", "hitler", "duce", "rape", "stupr", "pedo", "admin", "moderat", "vibraniam"];
+const BAD = [
+  // italiano
+  "cazz", "merd", "stronz", "puttan", "troia", "vaffan", "fanculo", "coglion", "minchi", "figa", "frocio", "ricchion", "negro", "bastard", "zoccol", "porco", "porca", "dio", "madonna", "culatton", "finocch", "mignott", "sborr", "pompin", "inculat",
+  // english
+  "nigg", "fuck", "shit", "bitch", "cunt", "dick", "cock", "pussy", "whore", "slut", "porn", "sex", "rape", "faggot", "retard", "asshole", "bastard", "wank", "twat", "kkk",
+  // español / português
+  "puta", "puto", "mierda", "cabron", "coño", "pendej", "joder", "verga", "maric", "chinga", "culero", "caralh", "porra", "viado", "buceta", "foder", "merda", "cuzao",
+  // français
+  "putain", "merde", "connard", "connasse", "salope", "encule", "pute", "batard", "bite", "couille",
+  // deutsch
+  "scheiss", "scheis", "fotze", "arschloch", "hurensohn", "wichser", "schlampe", "missgeburt", "schwuchtel",
+  // nederlands, polski, русский (latino e cirillico), türkçe, română
+  "kanker", "klootzak", "kurwa", "pierdol", "chuj", "jebac", "suka", "blyat", "blyad", "pizd", "huy", "hui", "ebat", "сука", "бля", "хуй", "пизд", "ебат", "орospu", "orospu", "sikik", "amk", "pula", "muie",
+  // odio e ruoli finti
+  "nazi", "hitler", "mussolini", "duce", "isis", "terror", "stupr", "pedo", "admin", "moderat", "vibraniam", "staff"];
 function nameProblem(n) {
   if (n.length < 2 || n.length > 20) return "Il nome deve avere da 2 a 20 caratteri.";
   if (!/^[\p{L}\p{N} ._-]+$/u.test(n)) return "Usa solo lettere, numeri, spazi, punto, trattino o trattino basso.";
   const flat = n.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "").replace(/0/g, "o").replace(/1/g, "i").replace(/3/g, "e").replace(/4/g, "a").replace(/5/g, "s").replace(/7/g, "t");
-  if (BAD.some(b => flat.includes(b))) return "Questo nome non è permesso. Scegline un altro.";
+  const raw = n.toLowerCase(), soft = ["puta", "puto", "dio", "porco", "porca", "madonna", "pula", "amk", "hui", "huy", "suka", "bite", "pute"];
+  if (BAD.some(b => soft.includes(b) ? false : flat.includes(b) || raw.includes(b))) return "Questo nome non è permesso. Scegline un altro.";
+  if (/(porc[oa]|mannaggia).*(dio|madonna)/.test(flat) || raw.split(/[^\p{L}]+/u).some(w => soft.includes(w))) return "Questo nome non è permesso. Scegline un altro.";
   if (/^automa/i.test(n.trim())) return "I nomi che iniziano con \"Automa\" sono riservati agli Automi rivali.";
   return "";
 }
@@ -1626,7 +1671,7 @@ async function pushScore(force) {
   const a = await fbAuth(); if (!a) return;
   const doc = `${FB_DOCS}/giocatori/${a.uid}`;
   if (AV.pub === false) { if (lastSent !== "off") { try { await fetch(doc + `?key=${FB.key}`, { method: "DELETE", headers: { Authorization: "Bearer " + a.token } }); lastSent = "off"; } catch (e) {} } return; }
-  const v = { nome: AV.name, grado: META.grade, merito: myMerit(), rinascite: META.rebirths, obiettivo: Math.min(100, S.step), piattaforma: PLATFORM, paese: COUNTRY };
+  const v = { nome: AV.name, grado: rankScore(), merito: myMerit(), rinascite: META.rebirths, obiettivo: Math.min(100, S.step), piattaforma: PLATFORM, paese: COUNTRY };
   const sig = JSON.stringify(v); if (!force && (sig === lastSent || Date.now() - lastPush < 5 * 60000)) return;
   const F = {}; for (const [k, x] of Object.entries(v)) F[k] = typeof x === "number" ? { integerValue: String(Math.round(x)) } : { stringValue: x };
   try {
@@ -1636,10 +1681,11 @@ async function pushScore(force) {
   } catch (e) {}
 }
 // AUTOMI RIVALI: avversari del gioco, sempre dichiarati come tali. Salgono piano, giorno dopo giorno, dal 1 dicembre 2026.
-const RIVALS = [["Automa Ferrovento", 0.9], ["Automa Clessidra", 0.62], ["Automa Mantice", 0.45], ["Automa Pendolo", 0.33], ["Automa Bobina", 0.25], ["Automa Bronzeo", 0.18], ["Automa Vapore", 0.12], ["Automa Ruotadentata", 0.07]];
+const RIVALS = [["Automa Ferrovento", 0.9], ["Automa Clessidra", 0.6], ["Automa Mantice", 0.42], ["Automa Pendolo", 0.3], ["Automa Bobina", 0.21], ["Automa Bronzeo", 0.14], ["Automa Vapore", 0.09], ["Automa Ruotadentata", 0.05]];
 function rivals() { const days = Math.max(0, (Date.now() - Date.UTC(2026, 11, 1)) / 864e5);
-  return RIVALS.map(([n, sp], i) => { const g = Math.min(GRADE_MIN.length - 1, Math.floor(days * sp / 3)); const next = GRADE_MIN[g + 1] || GRADE_MIN[g] * 1.2;
-    return { nome: n, grado: g, merito: Math.round(GRADE_MIN[g] + (next - GRADE_MIN[g]) * ((days * sp / 3) % 1) * 0.9) + 37 * (RIVALS.length - i), bot: true }; }); }
+  // un Automa rivale costruisce circa sp pezzi d'Arca al giorno (il piu' veloce finisce l'Arca in circa 3 mesi)
+  return RIVALS.map(([n, sp], i) => { const g = Math.min(ARK_PIECES * 100, Math.round(days * sp * 100) + 5 * (RIVALS.length - i)), lv = 1 + (Math.floor(days * 24 * sp * 7 + i * 13) % 100);
+    return { nome: n, grado: g, obiettivo: lv, merito: Math.round(Math.sqrt(g + 1) * 40 + lv * 10), bot: true }; }); }
 const rd = d => { const f = d.fields || {}, o = { id: (d.name || "").split("/").pop() }; for (const [k, x] of Object.entries(f)) o[k] = x.integerValue !== undefined ? +x.integerValue : x.stringValue ?? x.timestampValue ?? x.booleanValue; return o; };
 let RANK = lsGet(RANK_KEY, { list: [], at: 0 }), rankLive = false, rankBusy = false, rankAt = 0, myPos = 0;
 async function fetchRank() {
@@ -1653,7 +1699,7 @@ async function fetchRank() {
     const me = lsGet(AUTH_KEY, null);
     if (me && AV.pub !== false && AV.name && !RANK.list.some(x => x.id === me.uid)) {
       const c = await fetch(`${FB_DOCS}:runAggregationQuery?key=${FB.key}`, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ structuredAggregationQuery: { structuredQuery: { from: [{ collectionId: "giocatori" }], where: { fieldFilter: { field: { fieldPath: "grado" }, op: "GREATER_THAN", value: { integerValue: String(META.grade) } } } }, aggregations: [{ alias: "n", count: {} }] } }) });
+        body: JSON.stringify({ structuredAggregationQuery: { structuredQuery: { from: [{ collectionId: "giocatori" }], where: { fieldFilter: { field: { fieldPath: "grado" }, op: "GREATER_THAN", value: { integerValue: String(rankScore()) } } } }, aggregations: [{ alias: "n", count: {} }] } }) });
       if (c.ok) { const j = await c.json(); myPos = +((j[0] && j[0].result && j[0].result.aggregateFields.n.integerValue) || 0) + 1; }
     }
   } catch (e) { rankLive = false; }
@@ -1663,10 +1709,10 @@ function renderRank() {
   const me = lsGet(AUTH_KEY, null), uid = me && me.uid;
   let rows = RANK.list.filter(x => x.nome).map(x => ({ ...x, me: x.id === uid }));
   // il mio punteggio sempre aggiornato in tempo reale (anche offline)
-  if (AV.name && AV.pub !== false) { const mine = { nome: AV.name, grado: META.grade, merito: myMerit(), piattaforma: PLATFORM, paese: COUNTRY, obiettivo: S.step, me: true };
+  if (AV.name && AV.pub !== false) { const mine = { nome: AV.name, grado: rankScore(), merito: myMerit(), piattaforma: PLATFORM, paese: COUNTRY, obiettivo: S.step, me: true };
     const i = rows.findIndex(x => x.me); if (i >= 0) rows[i] = { ...rows[i], ...mine }; else if (!myPos || myPos <= 30) rows.push(mine); }
   rows = rows.concat(rivals()).sort((a, b) => b.grado - a.grado || b.merito - a.merito).slice(0, 30);
-  $("rank").innerHTML = rows.map((x, i) => `<li class="${x.me ? "me" : ""}${x.bot ? " bot" : ""}"><span>${i + 1}.</span><span class="n">${x.bot ? "" : flagOf(x.paese) + " "}${esc(x.nome)}${x.me ? " (" + TR("tu") + ")" : ""}<small>${x.bot ? TR("🤖 Automa rivale") : esc(PLAT_ICON[x.piattaforma] || "") + (x.obiettivo ? " · " + TR("Obiettivo") + " " + x.obiettivo : "")}</small></span><span class="g">${esc(TR(gradeName(x.grado)))}<small>${TR("Merito")} ${x.merito}</small></span></li>`).join("");
+  $("rank").innerHTML = rows.map((x, i) => `<li class="${x.me ? "me" : ""}${x.bot ? " bot" : ""}"><span>${i + 1}.</span><span class="n">${x.bot ? "" : flagOf(x.paese) + " "}${esc(x.nome)}${x.me ? " (" + TR("tu") + ")" : ""}<small>${x.bot ? TR("🤖 Automa rivale") : esc(PLAT_ICON[x.piattaforma] || "") + (x.obiettivo ? " · " + TR("Obiettivo") + " " + x.obiettivo : "")}</small></span><span class="g">${esc(levelName(x.grado, x.bot ? x.obiettivo : x.obiettivo || 1))}<small>${TR("Merito")} ${x.merito}</small></span></li>`).join("");
   const inList = rows.some(x => x.me);
   $("rank-me").textContent = AV.pub === false ? TR("Non sei nella classifica online (scelta tua). Puoi cambiarlo da Nome avatar.")
     : !inList && myPos ? TR("La tua posizione") + ": " + myPos + " · " + AV.name : "";
