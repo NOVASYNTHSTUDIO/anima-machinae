@@ -389,7 +389,7 @@ const EN_PHRASES = [
  ["Eventi", "Events"], ["Sfide", "Challenges"], ["Nessun evento attivo in questo momento. Arriverà presto!", "No event live right now. Coming soon!"],
  ["Nessuna sfida attiva in questo momento. Arriverà presto!", "No challenge live right now. Coming soon!"], ["Finisce il", "Ends on"], ["Merito", "Merit"], ["Pezzo dell'Arca che porti con te", "Ark piece you carry with you"], ["Completa almeno il primo obiettivo per rinascere.", "Complete at least the first objective to be reborn."],
  ["Puoi rinascere anche ora: porti con te il", "You can be reborn now too: you carry"], ["di un pezzo dell'Arca, ma i Semi di Spirito arrivano solo dal 10° obiettivo.", "of an Ark piece, but Spirit Seeds only come from the 10th objective."],
- ["Rinascendo al 100° porti un pezzo intero dell'Arca; ogni 10 pezzi sali di grado. Ogni rinascita: +8% di produzione per sempre.", "Reborn at the 100th you carry a whole Ark piece; every 10 pieces you rise in rank. Each rebirth: +8% production forever."],
+ ["Rinascendo al 100° porti un pezzo intero dell'Arca; ogni 10 pezzi sali di grado.", "Reborn at the 100th you carry a whole Ark piece; every 10 pieces you rise in rank."], ["Rinascendo ora:", "Reborn now:"], ["di produzione per sempre (al 100° sarebbe +60%). Ora hai", "production forever (at the 100th it would be +60%). You now have"],
  ["✦ Rinascita ·", "✦ Rebirth ·"], ["% del pezzo", "% of the piece"], ["Arca", "Ark"], ["pezzi", "pieces"], ["mancano", "missing"], ["Pezzo", "Piece"], ["costruito", "built"], ["se rinasci ora", "if reborn now"], ["Arca al", "Ark at"],
  ["ha aggiunto il", "added"], ["di un pezzo:", "of a piece:"], ["Sei salito di grado:", "You rose in rank:"], ["Arca compiuta: Illuminatus Lumenarca 100. Ogni nuovo foglio accende altre stelle intorno a lei.", "Ark complete: Illuminatus Lumenarca 100. Every new sheet lights more stars around her."],
  ["novizio del carbone", "novice of coal"], ["artigiano delle ruote", "artisan of wheels"], ["meccanico dei venti", "mechanic of winds"], ["ingegnere delle macchine", "engineer of machines"], ["maestro scienziato", "master scientist"], ["alchimista dell'etere", "alchemist of the aether"], ["filosofo del tempo", "philosopher of time"], ["illuminato", "enlightened"],
@@ -428,6 +428,7 @@ const META = (() => { const d = { seeds: 0, rebirths: 0, gifts: { mano: 0, vento
   try { const o = JSON.parse(localStorage.getItem(META_KEY) || "null"); if (o) return { ...d, ...o, gifts: { ...d.gifts, ...(o.gifts || {}) } }; } catch (e) {} return d; })();
 // CONVERSIONE dei salvataggi di prima (24 gradi, 10 tappe d'Arca): ogni foglio gia' bruciato vale la percentuale
 // d'Arca che aveva costruito (META.ark[k], 0..100). Niente va perso: semi, doni, rinascite, premium e partita restano.
+if (META.rbBonus == null) { META.rbBonus = 0; for (let k = 0; k < META.rebirths; k++) META.rbBonus += rebirthBonus((META.ark && META.ark[k] != null) ? META.ark[k] : 100); }
 if (META.arkP == null) { let p = 0; for (let k = 0; k < META.rebirths; k++) p += Math.min(100, (META.ark && META.ark[k] != null) ? META.ark[k] : 100); META.arkP = Math.min(8000, p); }
 function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(META)); } catch (e) {} }
 const GIFTS = {
@@ -448,9 +449,10 @@ function ageTick(dt) {
   if (nx && META.playTime >= nx[0] * 3600) { META.senior++; META.seeds += nx[2]; saveMeta(); metaSaveT = 0; Snd.era(); flash(`Anzianità: ${nx[0]} ${nx[0] === 1 ? "ora" : "ore"} di gioco. Titolo ${nx[1]}, +${nx[2]} Semi di Spirito e +2% di produzione per sempre.`); }
   if (metaSaveT > 15) { metaSaveT = 0; saveMeta(); }
 }
-// MEMORIA DELLE RINASCITE (logica incrementale): ogni rinascita +8% di produzione per sempre, cosi' i primi obiettivi
-// di ogni foglio nuovo si fanno sempre piu' in fretta.
-const rebirthMult = () => 1 + 0.08 * META.rebirths;
+// MEMORIA DELLE RINASCITE (logica incrementale): ogni rinascita lascia un bonus di produzione PER SEMPRE che cresce
+// molto con il compito raggiunto: +0,6·(k/100)^2,5 -> rinascendo al 20 circa +1%, al 50 +11%, all'80 +34%, al 100 +60%.
+function rebirthBonus(k) { return 0.6 * Math.pow(Math.min(100, k) / 100, 2.5); }
+const rebirthMult = () => 1 + (META.rbBonus || 0);
 const manoMult = () => Math.pow(1.25, META.gifts.mano) * rebirthMult() * (META.premium && META.premium.raddoppio_permanente ? 2 : 1), ventoMult = () => Math.pow(1.25, META.gifts.vento);
 // ---- GRADI: otto ordini, ognuno di 100 livelli. Il livello e' l'obiettivo raggiunto nel foglio ("Novizius Carbonis 53").
 // Si passa all'ordine successivo ogni 10 pezzi d'Arca: l'Arca ha 80 pezzi, compiuta solo a Illuminatus Lumenarca 100. ----
@@ -1297,7 +1299,7 @@ function renderReborn() {
   $("rb-seeds").textContent = META.seeds; $("rb-gain").textContent = "+" + gain;
   $("rb-note").textContent = !canRebirthNow() ? "Completa almeno il primo obiettivo per rinascere." : !canReborn() ? `Puoi rinascere anche ora: porti con te il ${pc}% di un pezzo dell'Arca, ma i Semi di Spirito arrivano solo dal 10° obiettivo.` :
     `Merito = per ogni obiettivo k, 10·k per ogni stella (★ veloce, ★★ entro il doppio, ★★★ entro il tempo), + 50 × Ψ massimo (${(S.psiMax || 0).toFixed(1)})` + (S.step >= PROG.steps.length ? ", × 1,5 perché il foglio è compiuto" : "") + `. Semi = √Merito ÷ 5` + (S.step >= PROG.steps.length ? " × 2." : ".") +
- ` Rinascendo al 100° porti un pezzo intero dell'Arca; ogni 10 pezzi sali di grado. Ogni rinascita: +8% di produzione per sempre.` + ` Il prossimo foglio: ${2 * (5 + 2 * Math.min(12, META.rebirths + 1)) + 1} celle di lato all'inizio, macchine ×${K_PROD} produzione e ×${K_COST} costo.`;
+ ` Rinascendo al 100° porti un pezzo intero dell'Arca; ogni 10 pezzi sali di grado. Rinascendo ora: +${Math.round(rebirthBonus(pc) * 100)}% di produzione per sempre (al 100° sarebbe +60%). Ora hai +${Math.round((META.rbBonus || 0) * 100)}%.` + ` Il prossimo foglio: ${2 * (5 + 2 * Math.min(12, META.rebirths + 1)) + 1} celle di lato all'inizio, macchine ×${K_PROD} produzione e ×${K_COST} costo.`;
   const box = $("rb-gifts"); box.innerHTML = "";
   for (const id in GIFTS) {
     const gdef = GIFTS[id], n = META.gifts[id], cost = giftCost(id), d = document.createElement("div"); d.className = "gift";
@@ -1311,7 +1313,7 @@ function renderReborn() {
 function rebirth() {
   if (!canRebirthNow()) return; const gain = seedGain();
   const merit = meritNow(), oldO = orderOf(META.arkP), pc = Math.min(100, S.step), piece = Math.floor(META.arkP / 100);
-  META.arkP = Math.min(ARK_PIECES * 100, META.arkP + pc); META.bestMerit = Math.max(META.bestMerit, merit); setTimeout(() => pushScore(true), 500);
+  META.arkP = Math.min(ARK_PIECES * 100, META.arkP + pc); META.rbBonus = (META.rbBonus || 0) + rebirthBonus(pc); META.bestMerit = Math.max(META.bestMerit, merit); setTimeout(() => pushScore(true), 500);
   META.seeds += gain; META.rebirths++; META.bestStep = Math.max(META.bestStep, S.step); saveMeta();
   // il foglio brucia: si ricomincia dal Mulino
   S.machines.clear(); S.links = []; S.tears = []; S.shadows.clear();
