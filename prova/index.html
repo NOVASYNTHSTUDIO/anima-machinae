@@ -140,6 +140,7 @@ button .f { font-style: italic; opacity: 0.75; margin-left: 6px; font-size: 0.85
 #in-text p { margin: 0 0 10px; opacity: 0; animation: inFade 1.6s forwards; } #in-text p.lead { opacity: 1; animation: none; font-style: italic; }
 #in-go { font-size: 1.35rem; font-weight: 600; padding: 12px 26px; } #in-go.later { opacity: 0; animation: inFade 1s 6s forwards; }
 @keyframes inFade { to { opacity: 1; } }
+#in-legal { margin: 0; font-size: 0.9rem; opacity: 0.85; } #in-legal a { color: #8a2d16; }
 @media (prefers-reduced-motion: reduce) { #in-text p, #in-go.later { animation-duration: 0.01s; animation-delay: 0s !important; } }
 #reborn h2, #shop h2 { margin: 0; font-family: var(--display); font-size: 1.6rem; }
 #reborn .rb-lead, #reborn .rb-note, #shop .rb-note { margin: 0; font-size: 0.95rem; line-height: 1.4; }
@@ -221,6 +222,7 @@ body.verso #dock { background: #2e2123; } body.verso .card { background: rgba(58
         <button id="b-shop">★ Premium</button>
         <button id="b-lang">🌐 English</button>
         <button id="b-avatar">👤 Nome avatar</button>
+        <button id="b-legal">📜 Termini e privacy</button>
       </div>
     </section>
     <section class="card" data-k="rank" data-name="Classifica"><header><h3>Classifica</h3><span class="hb"><button class="zoom">⤢ Ingrandisci</button><button class="x">✕</button></span></header>
@@ -242,7 +244,7 @@ body.verso #dock { background: #2e2123; } body.verso .card { background: rgba(58
   <div class="av-cap"><h2 id="av-title">L'Arca</h2><p id="av-text"></p><button id="av-close" class="pill">Torna al foglio</button></div></div>
 <div id="intro" role="dialog" aria-label="Introduzione"><div class="in-box">
   <h1>VIBRANIAM<span>ANIMA MACHINAE</span></h1><div id="in-text"><p class="lead">Una missione per l'evoluzione della specie.</p></div>
-  <button id="in-go" class="pill">▶ Tocca per iniziare</button></div></div>
+  <button id="in-go" class="pill">▶ Tocca per iniziare</button><p id="in-legal"></p></div></div>
 <div id="shop" class="dlg" hidden role="dialog" aria-labelledby="shop-title">
   <h2 id="shop-title">★ Premium</h2>
   <div id="shop-list"></div><p class="rb-note" id="shop-note"></p>
@@ -374,7 +376,7 @@ const EN_PHRASES = [
  ["Il pagamento passa da Google Play. Gli sblocchi restano tuoi anche se reinstalli il gioco.", "Payment goes through Google Play. Unlocks stay yours even if you reinstall the game."],
  ["Gli sblocchi si comprano nella versione del gioco scaricata da Google Play o dal Microsoft Store.", "Unlocks can be bought in the version of the game downloaded from Google Play or the Microsoft Store."],
  ["↻ Ripristina acquisti", "↻ Restore purchases"], ["Acquisti ripristinati.", "Purchases restored."], ["Nessun acquisto da ripristinare.", "No purchases to restore."], ["Grazie! Sblocco attivo:", "Thank you! Unlock active:"], ["Acquisto non completato.", "Purchase not completed."],
- ["🌐 English", "🌐 Italiano"],
+ ["🌐 English", "🌐 Italiano"], ["📜 Termini e privacy", "📜 Terms & privacy"],
  // classifica, avatar, eventi e sfide
  ["Classifica", "Leaderboard"], ["↻ Aggiorna classifica", "↻ Refresh leaderboard"], ["👤 Nome avatar", "👤 Avatar name"],
  ["Il tuo nome di avatar", "Your avatar name"], ["Comparirà nella classifica pubblica, accanto al tuo grado e a dove giochi (Windows, Android o web). Non usare il tuo nome vero.", "It will appear on the public leaderboard, next to your rank and where you play (Windows, Android or web). Don't use your real name."],
@@ -1646,6 +1648,12 @@ function askAvatar(then) {
   $("av-ok").onclick = ok; $("av-name").onkeydown = e => { if (e.key === "Enter") ok(); };
 }
 $("b-avatar").onclick = () => askAvatar(() => renderRank());
+// note legali: Termini, Privacy, Premium, Regole classifica (pagine in legal/, si aprono a parte senza chiudere il gioco)
+const LEGAL = f => "legal/" + f + (LANG === "it" ? "#it" : "");
+$("in-legal").innerHTML = LANG === "it"
+  ? `Continuando accetti le <a href="${LEGAL("terms.html")}" target="_blank" rel="noopener">Condizioni d'uso</a> e l'<a href="${LEGAL("privacy.html")}" target="_blank" rel="noopener">Informativa privacy</a>.`
+  : `By continuing you accept the <a href="${LEGAL("terms.html")}" target="_blank" rel="noopener">Terms of Use</a> and the <a href="${LEGAL("privacy.html")}" target="_blank" rel="noopener">Privacy Policy</a>.`;
+$("b-legal").onclick = () => window.open(LEGAL("index.html"), "_blank", "noopener");
 // dove giochi: piattaforma dall'app installata, paese dalla lingua del dispositivo (nessuna posizione)
 const PLATFORM = (() => { const ua = navigator.userAgent || "", app = matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || document.referrer.startsWith("android-app://");
   if (/iPhone|iPad|iPod/.test(ua)) return "ios"; if (app && /Android/.test(ua)) return "android"; if (app && /Windows/.test(ua)) return "windows"; return "web"; })();
