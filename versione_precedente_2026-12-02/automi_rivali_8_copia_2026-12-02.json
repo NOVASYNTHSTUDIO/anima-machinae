@@ -1,0 +1,71 @@
+{
+ "salvato": "2026-12-02T17:00:01.770Z",
+ "nota": "Gli 8 Automi rivali com erano nel codice (index.html e mappa.js, costante RIVALS). Non erano in Firebase. Per rimetterli basta togliere il filtro RIVALS_ATTIVI.",
+ "codice_originale": "const RIVALS = [[\"Automa Ferrovento\",0.9],[\"Automa Clessidra\",0.6],[\"Automa Mantice\",0.42],[\"Automa Pendolo\",0.3],[\"Automa Bobina\",0.21],[\"Automa Bronzeo\",0.14],[\"Automa Vapore\",0.09],[\"Automa Ruotadentata\",0.05]];",
+ "automi": [
+  {
+   "indice": 0,
+   "nome": "Automa Ferrovento",
+   "velocita": 0.9,
+   "grado_oggi": 194,
+   "obiettivo_oggi": 59,
+   "merito_oggi": 1149
+  },
+  {
+   "indice": 1,
+   "nome": "Automa Clessidra",
+   "velocita": 0.6,
+   "grado_oggi": 138,
+   "obiettivo_oggi": 86,
+   "merito_oggi": 1332
+  },
+  {
+   "indice": 2,
+   "nome": "Automa Mantice",
+   "velocita": 0.42,
+   "grado_oggi": 102,
+   "obiettivo_oggi": 47,
+   "merito_oggi": 876
+  },
+  {
+   "indice": 3,
+   "nome": "Automa Pendolo",
+   "velocita": 0.3,
+   "grado_oggi": 76,
+   "obiettivo_oggi": 26,
+   "merito_oggi": 611
+  },
+  {
+   "indice": 4,
+   "nome": "Automa Bobina",
+   "velocita": 0.21,
+   "grado_oggi": 56,
+   "obiettivo_oggi": 13,
+   "merito_oggi": 432
+  },
+  {
+   "indice": 5,
+   "nome": "Automa Bronzeo",
+   "velocita": 0.14,
+   "grado_oggi": 39,
+   "obiettivo_oggi": 6,
+   "merito_oggi": 313
+  },
+  {
+   "indice": 6,
+   "nome": "Automa Vapore",
+   "velocita": 0.09,
+   "grado_oggi": 25,
+   "obiettivo_oggi": 4,
+   "merito_oggi": 244
+  },
+  {
+   "indice": 7,
+   "nome": "Automa Ruotadentata",
+   "velocita": 0.05,
+   "grado_oggi": 14,
+   "obiettivo_oggi": 6,
+   "merito_oggi": 215
+  }
+ ]
+}
