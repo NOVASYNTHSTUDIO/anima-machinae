@@ -41,6 +41,7 @@
 #lk-bar { height: 4px; margin: 10px 4px 0; border-radius: 2px; background: var(--sanguine-soft); transform-origin: left; }`;
   document.head.appendChild(st2);
 
+  const LK_PEND = "am_like_pending", LK_LAST = "am_like_last"; let viaGame = false;
   const showLike = (done) => {
     const d = document.createElement("div"); d.id = "lk-dlg";
     d.innerHTML = `<div class="bx" role="dialog" aria-modal="true"><button id="lk-x" aria-label="${T("Chiudi", "Close")}">✕</button>
@@ -87,6 +88,8 @@
   document.getElementById("ex-yes").onclick = () => {
     dlg.hidden = true;
     try { window.__am && window.__am.saveGame && window.__am.saveGame(false); } catch (e) {} // salva subito, prima del popup
+    viaGame = true;
+    try { localStorage.setItem(LK_LAST, String(Date.now())); localStorage.removeItem(LK_PEND); } catch (e) {}
     showLike(doExit);
   };
   // Uscita vera (dopo il popup): salva, chiude la finestra o mostra il saluto.
@@ -102,4 +105,17 @@
       if (/Android/.test(navigator.userAgent) && matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches) history.go(-history.length); // app Android: indietro fino all'uscita
     }, 400);
   };
+
+  // Chi chiude con la X della finestra (Windows) o col tasto indietro (Android): il cuore non puo' apparire
+  // in uscita, quindi appare alla prossima apertura, al massimo una volta ogni 3 giorni.
+  window.addEventListener("pagehide", () => { if (!viaGame) try { localStorage.setItem(LK_PEND, "1"); } catch (e) {} });
+  try {
+    const pend = localStorage.getItem(LK_PEND) === "1", last = +localStorage.getItem(LK_LAST) || 0;
+    localStorage.removeItem(LK_PEND);
+    if (pend && Date.now() - last > 3 * 864e5) setTimeout(() => {
+      if (document.getElementById("lk-dlg")) return;
+      try { localStorage.setItem(LK_LAST, String(Date.now())); } catch (e) {}
+      showLike(() => {});
+    }, 5000);
+  } catch (e) {}
 })();
