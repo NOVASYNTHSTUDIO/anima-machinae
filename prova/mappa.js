@@ -57,8 +57,8 @@
   }
   // Dati: la classifica ordinata per grado (pezzi d'Arca), caricata a pagine da 300 SOLO quando la vista si allarga fin li'.
   // Tetto: i primi 4.999 posti (Automi rivali compresi). La prima pagina resta salvata nel dispositivo (si vede anche senza rete).
-  const PAGE = 300, CAP = 4999, MAXP = 4999; // nella mappa entrano solo i primi 4.999 posti: chi e' fuori fa punteggio per entrare
-  let DATA = lsGet(MAP_KEY, { list: [], at: 0 }), live = false, busy = false, done = false, cursor = null, total = 0, myRank = 0;
+  const PAGE = 200, CAP = 4999, MAXP = 4999; // nella mappa entrano solo i primi 4.999 posti: chi e' fuori fa punteggio per entrare
+  let DATA = lsGet(MAP_KEY, { list: [], at: 0 }), live = false, failAt = 0, busy = false, done = !!DATA.done, cursor = DATA.cursor || null, total = 0, myRank = 0;
   const num = x => x && x.integerValue !== undefined ? +x.integerValue : 0;
   const post = async (what, body) => { const r = await fetch(`${FB_DOCS}:${what}?key=${FB.key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); if (!r.ok) throw 0; return r.json(); };
   const countWhere = async where => { const j = await post("runAggregationQuery", { structuredAggregationQuery: { structuredQuery: { from: [{ collectionId: "giocatori" }], ...(where ? { where } : {}) }, aggregations: [{ alias: "n", count: {} }] } });
@@ -78,8 +78,9 @@
       if (rows.length) cursor = [num(rows[rows.length - 1].fields.grado), rows[rows.length - 1].name];
       const list = (first ? [] : DATA.list).concat(got);
       done = rows.length < PAGE || list.length >= CAP;
-      DATA = { list, at: first ? Date.now() : DATA.at, total, myRank, done }; lsSet(MAP_KEY, { list: list.slice(0, PAGE), at: DATA.at, total, myRank, done: list.length <= PAGE && done }); live = true;
-    } catch (e) { live = false; done = true; }
+      DATA = { list, at: first ? Date.now() : DATA.at, total, myRank, done }; lsSet(MAP_KEY, { ...DATA, cursor }); live = true;
+    } catch (e) { failAt = Date.now(); busy = false; build(); return; }
+    failAt = 0;
     busy = false; build(); draw();
   }
   function myLive() {
@@ -103,7 +104,7 @@
     const floor = fin || !list.length ? -1 : list[list.length - 1].grado; // sotto questo grado non so ancora chi c'e'
     const mine = myLive(); let meOut = null;
     if (mine) { const i = list.findIndex(x => x.id === uid); if (i >= 0) list[i] = { ...list[i], ...mine }; else if (mine.grado >= floor) list.push({ id: uid || "io", ...mine }); else meOut = { id: uid || "io", ...mine }; }
-    const riv = rivals();
+    const riv = []; // gli Automi rivali NON stanno nella mappa (decisione utente 2/12): solo giocatori veri
     list = list.concat(riv.filter(x => x.grado >= floor)).sort(byScore);
     loadedN = list.length;
     let outMsg = "";
@@ -119,14 +120,14 @@
       P.push({ ...x, x: px + (h - 0.5) * 40, y: py + (hash(x.nome) - 0.5) * 30, n: i + 1 }); });
     const N = Math.max(list.length, (DATA.total || total) + riv.length); maxTh = Math.max(3, thOf(Math.min(N, MAXP) - 1));
     const people = Math.max(DATA.total || total, P.filter(x => !x.bot).length);
-    $m("mp-sub").textContent = `${people} ${people === 1 ? T("anima", "soul") : T("anime", "souls")} · ${RIVALS.length} ${T("Automi rivali", "Rival Automata")}`;
-    $m("mp-note").textContent = outMsg + (live || window.__mappaDemo ? "" : DATA.at ? T("Offline: mappa salvata l'ultima volta. ", "Offline: map saved last time. ") : "")
-      + T("Al centro chi ha costruito più Arca, poi sempre più fuori. Gli Automi rivali sono avversari del gioco, non persone.", "The most advanced Ark at the centre, then further out. Rival Automata are game opponents, not people.");
+    $m("mp-sub").textContent = `${people} ${people === 1 ? T("anima", "soul") : T("anime", "souls")}`;
+    $m("mp-note").textContent = outMsg + (!failAt || window.__mappaDemo ? "" : DATA.at ? T("Offline: mappa salvata l'ultima volta. ", "Offline: map saved last time. ") : "")
+      + T("Al centro chi ha costruito più Arca, poi sempre più fuori. Solo giocatori veri.", "The most advanced Ark at the centre, then further out. Real players only.");
     $m("mp-me").hidden = meIdx < 0;
   }
   // se la vista arriva oltre i giocatori gia' caricati, chiedo la pagina successiva (una alla volta)
   function needMore(x0, x1, y0, y1) {
-    if (busy || done || window.__mappaDemo || box.hidden) return;
+    if (busy || done || window.__mappaDemo || box.hidden || Date.now() - failAt < 60000) return;
     const far = Math.max(Math.hypot(x0, y0), Math.hypot(x1, y0), Math.hypot(x0, y1), Math.hypot(x1, y1));
     if (idxAtR(far + 200) > loadedN) fetchPage(false);
   }
@@ -244,7 +245,7 @@
     box.hidden = false; build(); resize();
     const p = P[meIdx]; if (p) { cam.x = p.x; cam.y = p.y - 10; cam.z = 0.9; } else { cam.x = 0; cam.y = 0; cam.z = 0.7; }
     draw();
-    if (Date.now() - DATA.at > 15 * 60000 || !live) { done = false; cursor = null; fetchPage(true); }
+    if (Date.now() - DATA.at > 30 * 60000) { done = false; cursor = null; fetchPage(true); } // copia salvata valida 30 minuti: riaprire non costa letture
   }
 
   // ---------- pulsantino nel foglio (in basso a sinistra) ----------
