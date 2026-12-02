@@ -56,8 +56,8 @@
       return { id: "bot" + i, nome: n, grado: g, merito: Math.round(Math.sqrt(g + 1) * 40 + lv * 10), bot: true }; });
   }
   // Dati: la classifica ordinata per grado (pezzi d'Arca), caricata a pagine da 300 SOLO quando la vista si allarga fin li'.
-  // Tetto: 5.000 giocatori. La prima pagina resta salvata nel dispositivo (si vede anche senza rete).
-  const PAGE = 300, CAP = 5000;
+  // Tetto: i primi 4.999 posti (Automi rivali compresi). La prima pagina resta salvata nel dispositivo (si vede anche senza rete).
+  const PAGE = 300, CAP = 4999, MAXP = 4999; // nella mappa entrano solo i primi 4.999 posti: chi e' fuori fa punteggio per entrare
   let DATA = lsGet(MAP_KEY, { list: [], at: 0 }), live = false, busy = false, done = false, cursor = null, total = 0, myRank = 0;
   const num = x => x && x.integerValue !== undefined ? +x.integerValue : 0;
   const post = async (what, body) => { const r = await fetch(`${FB_DOCS}:${what}?key=${FB.key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); if (!r.ok) throw 0; return r.json(); };
@@ -106,15 +106,21 @@
     const riv = rivals();
     list = list.concat(riv.filter(x => x.grado >= floor)).sort(byScore);
     loadedN = list.length;
+    let outMsg = "";
     if (meOut) { // io sono piu' in basso di quanto caricato: mi metto al mio posto in classifica, il resto si carica avvicinandosi
-      const at = Math.max(list.length, (DATA.myRank || myRank || list.length + 1) - 1 + riv.filter(x => x.grado > meOut.grado).length); list[at] = meOut; }
+      const at = Math.max(list.length, (DATA.myRank || myRank || list.length + 1) - 1 + riv.filter(x => x.grado > meOut.grado).length);
+      if (at < MAXP) list[at] = meOut; else outMsg = T(`Sei al posto ${at + 1}: nella mappa entrano i primi ${MAXP.toLocaleString("it-IT")}. ${at + 1 - MAXP === 1 ? "Ti manca 1 posto." : `Ti mancano ${at + 1 - MAXP} posti.`} Costruisci più Arca per entrare! `, `You are rank ${at + 1}: the map shows the first ${MAXP.toLocaleString("en-GB")}. You need ${at + 1 - MAXP} more places. Build more Ark to get in! `); }
+    else if (mine) { const k = list.findIndex(x => x && x.me);
+      if (k >= MAXP) { const last = list[MAXP - 1], need = last.grado - mine.grado + 1;
+        outMsg = T(`Sei al posto ${k + 1}: nella mappa entrano i primi ${MAXP.toLocaleString("it-IT")}. ${need === 1 ? "Ti manca 1 punto Arca" : `Ti mancano ${need} punti Arca`} per entrare! `, `You are rank ${k + 1}: the map shows the first ${MAXP.toLocaleString("en-GB")}. You need ${need} more Ark points to get in! `); } }
+    list.length = Math.min(list.length, MAXP);
     meIdx = -1; P = [];
     list.forEach((x, i) => { if (!x) return; const [px, py] = spot(i), h = hash(x.id + ""); if (x.me) meIdx = P.length;
       P.push({ ...x, x: px + (h - 0.5) * 40, y: py + (hash(x.nome) - 0.5) * 30, n: i + 1 }); });
-    const N = Math.max(list.length, (DATA.total || total) + riv.length); maxTh = Math.max(3, thOf(Math.min(N, CAP + 20) - 1));
+    const N = Math.max(list.length, (DATA.total || total) + riv.length); maxTh = Math.max(3, thOf(Math.min(N, MAXP) - 1));
     const people = Math.max(DATA.total || total, P.filter(x => !x.bot).length);
     $m("mp-sub").textContent = `${people} ${people === 1 ? T("anima", "soul") : T("anime", "souls")} · ${RIVALS.length} ${T("Automi rivali", "Rival Automata")}`;
-    $m("mp-note").textContent = (live || window.__mappaDemo ? "" : DATA.at ? T("Offline: mappa salvata l'ultima volta. ", "Offline: map saved last time. ") : "")
+    $m("mp-note").textContent = outMsg + (live || window.__mappaDemo ? "" : DATA.at ? T("Offline: mappa salvata l'ultima volta. ", "Offline: map saved last time. ") : "")
       + T("Al centro chi ha costruito più Arca, poi sempre più fuori. Gli Automi rivali sono avversari del gioco, non persone.", "The most advanced Ark at the centre, then further out. Rival Automata are game opponents, not people.");
     $m("mp-me").hidden = meIdx < 0;
   }
