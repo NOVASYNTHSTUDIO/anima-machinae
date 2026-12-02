@@ -662,7 +662,7 @@ function runMachine0(m, edt, dt) {
   const r = materials[m.recipe].recipe;
   for (const k in r.inputs) {
     const have = pools[k] ? S.pools[k] : (m.bin[k] || 0);
-    if (have < r.inputs[k] * m.batch()) { m.idle = "manca " + sym(k); return; }
+    if (have < r.inputs[k] * m.batch()) { m.idle = "manca " + ((pools[k] || materials[k] || {}).name || k) + " (" + sym(k) + ")"; return; }
   }
   m.progress += edt * m.prod();
   if (m.progress < r.time) return;
