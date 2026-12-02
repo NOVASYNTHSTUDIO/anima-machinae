@@ -1,0 +1,56 @@
+rules_version = '2';
+// VIBRANIAM ANIMA MACHINAE: classifica pubblica, Eventi, Torri.
+// 2/12/2026: CONTROLLO DEI PUNTEGGI (via dell'utente). Il server rifiuta salti troppo grandi:
+//  - una riga NUOVA parte al massimo da Merito 5.000, grado 30, 5 rinascite;
+//  - poi il Merito puo' salire al massimo di 5.000 + 40 al secondo dall'ultimo invio,
+//    il grado di 20 + 1 ogni 2 secondi, le rinascite di 5 + 1 ogni 10 secondi.
+// Il gioco (anteprima) se viene rifiutato manda il massimo permesso e il resto arriva poco a poco.
+// Le righe gia' in classifica restano come sono. Da pubblicare nella console Firebase solo col via dell'utente.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function base() {
+      let d = request.resource.data;
+      return request.auth != null
+        && d.keys().hasOnly(['nome', 'grado', 'merito', 'rinascite', 'obiettivo', 'piattaforma', 'paese', 'agg'])
+        && d.nome is string && d.nome.size() >= 2 && d.nome.size() <= 20
+        && d.grado is int && d.grado >= 0 && d.grado <= 8100
+        && d.merito is int && d.merito >= 0 && d.merito <= 100000000
+        && d.rinascite is int && d.rinascite >= 0 && d.rinascite <= 100000
+        && d.obiettivo is int && d.obiettivo >= 0 && d.obiettivo <= 100
+        && d.piattaforma in ['web', 'windows', 'android', 'ios']
+        && d.paese is string && d.paese.size() <= 2
+        && d.agg == request.time;
+    }
+    function ritmo() {
+      let d = request.resource.data;
+      let o = resource.data;
+      let dt = o.get('agg', null) is timestamp ? (request.time - o.agg).seconds() : 0;
+      return d.merito <= o.get('merito', 0) + 5000 + 40 * dt
+        && 2 * d.grado <= 2 * o.get('grado', 0) + 40 + dt
+        && 10 * d.rinascite <= 10 * o.get('rinascite', 0) + 50 + dt;
+    }
+    match /giocatori/{uid} {
+      allow read: if true;
+      allow create: if request.auth != null && request.auth.uid == uid && base()
+        && request.resource.data.merito <= 5000 && request.resource.data.grado <= 30 && request.resource.data.rinascite <= 5;
+      allow update: if request.auth != null && request.auth.uid == uid && base() && ritmo();
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+    match /eventi/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /torri/{uid} {
+      allow read: if true;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nome', 'linee', 'ore', 'difese', 'agg'])
+        && request.resource.data.nome is string
+        && request.resource.data.nome.size() >= 2 && request.resource.data.nome.size() <= 20
+        && request.resource.data.linee is int && request.resource.data.linee >= 0 && request.resource.data.linee <= 5000
+        && request.resource.data.ore is int && request.resource.data.ore >= 0 && request.resource.data.ore <= 1000000
+        && request.resource.data.difese is int && request.resource.data.difese >= 0 && request.resource.data.difese <= 1000000
+        && request.resource.data.agg == request.time;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

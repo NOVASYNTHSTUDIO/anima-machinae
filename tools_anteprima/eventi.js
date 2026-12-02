@@ -365,5 +365,5 @@ renderEvents = function () { const cur = evCurrent();
   $("b-eventi").textContent = "🎉 " + EVT("Eventi", "Events") + " · " + cur[EL() ? "en" : "it"]; $("b-eventi").classList.add("live");
   const sf = evNow("sfida").length; $("b-sfide").textContent = sf ? "⚔ Sfide · SFIDA ATTIVA" : "⚔ Sfide · SOON"; $("b-sfide").classList.toggle("live", !!sf); };
 $("b-eventi").onclick = evHub;
-window.__ev = { EVR, EV_LIST, META };
+if (navigator.webdriver || EV_PROVA) window.__ev = { EVR, EV_LIST, META }; // aggancio per i test: chiuso per i giocatori (aperto con ?tutti o dal robot)
 renderEvents();

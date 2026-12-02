@@ -58,6 +58,36 @@ src = rep(src, 'ventoMult = () => Math.pow(1.25, META.gifts.vento);', 'ventoMult
 src = rep(src, 'S.psiTarget = total * (inCyc.length ? 0.9 + 0.25 * work / inCyc.length : 1);', 'S.psiTarget = total * (inCyc.length ? 0.9 + 0.25 * work / inCyc.length : 1) * (1 + ((META.ev && META.ev.bonus && META.ev.bonus.spirito) || 0));')
 src = rep(src, 'Math.floor(Math.sqrt(meritNow()) / 5) * (S.step', 'Math.floor(Math.sqrt(meritNow()) / 5 * (1 + ((META.ev && META.ev.bonus && META.ev.bonus.semi) || 0))) * (S.step')
 
+# ---- CONTROLLO DEI PUNTEGGI (2/12, via dell'utente): le nuove regole del server rifiutano salti troppo grandi.
+# Se il server rifiuta, il gioco manda il massimo permesso e il resto arriva poco a poco (i giocatori veri non perdono niente).
+OLD_PUSH = """  const F = {}; for (const [k, x] of Object.entries(v)) F[k] = typeof x === "number" ? { integerValue: String(Math.round(x)) } : { stringValue: x };
+  try {
+    const r = await fetch(`${FB_DOCS}:commit?key=${FB.key}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + a.token },
+      body: JSON.stringify({ writes: [{ update: { name: `projects/${FB.project}/databases/(default)/documents/giocatori/${a.uid}`, fields: F }, updateTransforms: [{ fieldPath: "agg", setToServerValue: "REQUEST_TIME" }] }] }) });
+    if (r.ok) { lastSent = sig; lastPush = Date.now(); }
+  } catch (e) {}"""
+NEW_PUSH = """  const send = vv => { const F = {}; for (const [k, x] of Object.entries(vv)) F[k] = typeof x === "number" ? { integerValue: String(Math.floor(x)) } : { stringValue: x };
+    return fetch(`${FB_DOCS}:commit?key=${FB.key}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + a.token },
+      body: JSON.stringify({ writes: [{ update: { name: `projects/${FB.project}/databases/(default)/documents/giocatori/${a.uid}`, fields: F }, updateTransforms: [{ fieldPath: "agg", setToServerValue: "REQUEST_TIME" }] }] }) }); };
+  try {
+    const r = await send(v);
+    if (r.ok) { lastSent = sig; lastPush = Date.now(); }
+    else if (r.status === 403) { // salto troppo grande per il server: mando il massimo permesso (con margine), il resto al prossimo invio
+      let o = null; try { const g = await fetch(doc + `?key=${FB.key}`, { headers: { Authorization: "Bearer " + a.token } }); if (g.ok) o = (await g.json()).fields; } catch (e) {}
+      const n = k => o && o[k] ? +o[k].integerValue : 0, dt = o && o.agg ? Math.max(0, (Date.now() - Date.parse(o.agg.timestampValue)) / 1000 - 60) : 0;
+      const lim = o ? { merito: n("merito") + SCORE_RATE.merito * dt + SCORE_JUMP.merito * 0.9, grado: n("grado") + SCORE_RATE.grado * dt + SCORE_JUMP.grado - 2, rinascite: n("rinascite") + SCORE_RATE.rinascite * dt + SCORE_JUMP.rinascite - 1 }
+        : { merito: SCORE_NEW.merito, grado: SCORE_NEW.grado, rinascite: SCORE_NEW.rinascite };
+      const c = { ...v }; for (const k in lim) c[k] = Math.min(v[k], Math.max(0, Math.floor(lim[k])));
+      const r2 = await send(c); if (r2.ok) lastPush = Date.now(); // lastSent resta vecchio: fra 5 minuti si riprova col valore vero
+    }
+  } catch (e) {}"""
+src = rep(src, OLD_PUSH, NEW_PUSH)
+# stessi numeri delle regole del server (regole_firestore_anteprima.rules): salto massimo, velocita' al secondo, valori di partenza
+src = rep(src, 'const myMerit = () =>', 'const SCORE_JUMP = { merito: 5000, grado: 20, rinascite: 5 }, SCORE_RATE = { merito: 40, grado: 0.5, rinascite: 0.1 }, SCORE_NEW = { merito: 5000, grado: 30, rinascite: 5 };\nconst myMerit = () =>')
+
+# ---- STELLE PIU' DIFFICILI (2/12, via dell'utente): tempi per 3 stelle piu' stretti e, a ogni rinascita, -10% (fino a 10 rinascite).
+# Le stelle gia' prese restano: i salvataggi vecchi sono compatibili.
+src = rep(src, 'const parTime = k => (15 + 3 * k) * SLOW;', 'const parTime = k => (12 + 2.5 * k) * SLOW * Math.pow(0.9, Math.min(10, META.rebirths || 0));')
 open('anteprima/index.html', 'w', encoding='utf-8').write(src)
 
 # ---- file accanto: dalla prova, piu' le pagine legali ----
@@ -71,6 +101,6 @@ for f in ['community.html', 'index.html', 'premium.html', 'privacy.html', 'terms
     out = subprocess.run(['git', 'show', 'origin/claude/project-thread-jcx2yg:prova/legal/' + f], capture_output=True, check=True).stdout
     open('anteprima/legal/' + f, 'wb').write(out)
 sw = open('prova/sw.js', encoding='utf-8').read()
-sw = re.sub(r'const VERSION = "[^"]+";', 'const VERSION = "am-anteprima-3";', sw)
+sw = re.sub(r'const VERSION = "[^"]+";', 'const VERSION = "am-anteprima-4";', sw)
 open('anteprima/sw.js', 'w', encoding='utf-8').write(sw)
 print('anteprima/ pronta')

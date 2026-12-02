@@ -502,7 +502,7 @@ const sheetR = () => Math.min(30, 5 + 2 * TIER() + Math.floor(S.step / 4));
 const inSheet = (x, y) => Math.max(Math.abs(x), Math.abs(y)) <= sheetR();
 // MERITO del foglio: ogni obiettivo k vale 10*k per ogni stella (1-3, secondo la velocita'), piu' 50 per punto di Spirito massimo.
 // Il foglio compiuto fino al 100 vale una volta e mezzo.
-const parTime = k => (15 + 3 * k) * SLOW; // secondi di gioco: entro il tempo 3 stelle, entro il doppio 2, oltre 1
+const parTime = k => (12 + 2.5 * k) * SLOW * Math.pow(0.9, Math.min(10, META.rebirths || 0)); // secondi di gioco: entro il tempo 3 stelle, entro il doppio 2, oltre 1
 const starsFor = (k, t) => t <= parTime(k) ? 3 : t <= 2 * parTime(k) ? 2 : 1;
 function meritNow() { let m = 0; (S.stars || []).forEach((st, i) => m += 10 * (i + 1) * st); m += Math.round(50 * (S.psiMax || 0)); return Math.round(S.step >= PROG.steps.length ? m * 1.5 : m); }
 const canReborn = () => S.step >= 10; // i Semi arrivano dal 10° obiettivo
@@ -1692,6 +1692,7 @@ async function fbAuth() {
     a = { uid: j.localId, token: j.idToken, refresh: j.refreshToken, exp: Date.now() + (+j.expiresIn) * 1000 }; lsSet(AUTH_KEY, a); return a;
   } catch (e) { return null; }
 }
+const SCORE_JUMP = { merito: 5000, grado: 20, rinascite: 5 }, SCORE_RATE = { merito: 40, grado: 0.5, rinascite: 0.1 }, SCORE_NEW = { merito: 5000, grado: 30, rinascite: 5 };
 const myMerit = () => Math.max(META.bestMerit || 0, meritNow());
 let lastPush = 0, lastSent = "";
 async function pushScore(force) {
@@ -1701,11 +1702,20 @@ async function pushScore(force) {
   if (AV.pub === false) { if (lastSent !== "off") { try { await fetch(doc + `?key=${FB.key}`, { method: "DELETE", headers: { Authorization: "Bearer " + a.token } }); lastSent = "off"; } catch (e) {} } return; }
   const v = { nome: AV.name, grado: rankScore(), merito: myMerit(), rinascite: META.rebirths, obiettivo: Math.min(100, S.step), piattaforma: PLATFORM, paese: COUNTRY };
   const sig = JSON.stringify(v); if (!force && (sig === lastSent || Date.now() - lastPush < 5 * 60000)) return;
-  const F = {}; for (const [k, x] of Object.entries(v)) F[k] = typeof x === "number" ? { integerValue: String(Math.round(x)) } : { stringValue: x };
+  const send = vv => { const F = {}; for (const [k, x] of Object.entries(vv)) F[k] = typeof x === "number" ? { integerValue: String(Math.floor(x)) } : { stringValue: x };
+    return fetch(`${FB_DOCS}:commit?key=${FB.key}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + a.token },
+      body: JSON.stringify({ writes: [{ update: { name: `projects/${FB.project}/databases/(default)/documents/giocatori/${a.uid}`, fields: F }, updateTransforms: [{ fieldPath: "agg", setToServerValue: "REQUEST_TIME" }] }] }) }); };
   try {
-    const r = await fetch(`${FB_DOCS}:commit?key=${FB.key}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + a.token },
-      body: JSON.stringify({ writes: [{ update: { name: `projects/${FB.project}/databases/(default)/documents/giocatori/${a.uid}`, fields: F }, updateTransforms: [{ fieldPath: "agg", setToServerValue: "REQUEST_TIME" }] }] }) });
+    const r = await send(v);
     if (r.ok) { lastSent = sig; lastPush = Date.now(); }
+    else if (r.status === 403) { // salto troppo grande per il server: mando il massimo permesso (con margine), il resto al prossimo invio
+      let o = null; try { const g = await fetch(doc + `?key=${FB.key}`, { headers: { Authorization: "Bearer " + a.token } }); if (g.ok) o = (await g.json()).fields; } catch (e) {}
+      const n = k => o && o[k] ? +o[k].integerValue : 0, dt = o && o.agg ? Math.max(0, (Date.now() - Date.parse(o.agg.timestampValue)) / 1000 - 60) : 0;
+      const lim = o ? { merito: n("merito") + SCORE_RATE.merito * dt + SCORE_JUMP.merito * 0.9, grado: n("grado") + SCORE_RATE.grado * dt + SCORE_JUMP.grado - 2, rinascite: n("rinascite") + SCORE_RATE.rinascite * dt + SCORE_JUMP.rinascite - 1 }
+        : { merito: SCORE_NEW.merito, grado: SCORE_NEW.grado, rinascite: SCORE_NEW.rinascite };
+      const c = { ...v }; for (const k in lim) c[k] = Math.min(v[k], Math.max(0, Math.floor(lim[k])));
+      const r2 = await send(c); if (r2.ok) lastPush = Date.now(); // lastSent resta vecchio: fra 5 minuti si riprova col valore vero
+    }
   } catch (e) {}
 }
 // AUTOMI RIVALI: avversari del gioco, sempre dichiarati come tali. Salgono piano, giorno dopo giorno, dal 1 dicembre 2026.
@@ -2153,7 +2163,7 @@ renderEvents = function () { const cur = evCurrent();
   $("b-eventi").textContent = "🎉 " + EVT("Eventi", "Events") + " · " + cur[EL() ? "en" : "it"] + " · ⏳ " + evLeft(); $("b-eventi").classList.add("live");
   $("b-sfide").textContent = "🗼 Torre di Vibranium"; $("b-sfide").classList.add("live"); };
 $("b-eventi").onclick = evHub;
-window.__ev = { EVR, EV_LIST, META };
+if (navigator.webdriver || EV_PROVA) window.__ev = { EVR, EV_LIST, META }; // aggancio per i test: chiuso per i giocatori (aperto con ?tutti o dal robot)
 renderEvents();
 
 }
