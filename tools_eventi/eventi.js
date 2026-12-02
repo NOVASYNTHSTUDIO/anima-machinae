@@ -4,22 +4,29 @@
 const EV_PROVA = true; // nella prova si possono giocare tutti gli eventi in qualunque settimana
 const EV_EPOCH = Date.UTC(2026, 10, 23); // lunedi' 23/11/2026: la settimana del 30/11 e' la n. 1 = L'Orologio Rotto
 const EV_WEEK = 7 * 86400000;
-const EV_CAP = { energia: 0.25, spirito: 0.25, semi: 0.25 }; // tetto di ogni bonus permanente (+25%)
+// premi dimezzati (2/12, utente): +0,1% a livello nuovo, +0,025% a record della settimana, max +4% per evento,
+// tetto GLOBALE +10% per risorsa sommando tutti gli eventi. Il bonus e' un fattore unico (1 + somma) che moltiplica gli altri.
+const EV_FIRST = 0.001, EV_WEEKREC = 0.00025, EV_PER = 0.04, EV_GLOBAL = 0.10;
+const EV_CAP = { energia: EV_GLOBAL, spirito: EV_GLOBAL, semi: EV_GLOBAL };
 META.ev ||= {}; META.ev.bonus = { energia: 0, spirito: 0, semi: 0, ...(META.ev.bonus || {}) }; META.ev.runs ||= {};
+for (const k in META.ev.bonus) META.ev.bonus[k] = Math.min(EV_GLOBAL, META.ev.bonus[k] || 0); // salvataggi con i vecchi valori: riportati sotto il tetto
 const evWeek = (t = Date.now()) => Math.floor((t - EV_EPOCH) / EV_WEEK);
 const evEnds = () => EV_EPOCH + (evWeek() + 1) * EV_WEEK;
 const EL = () => LANG === "en";
 const EVT = (it, en) => EL() ? en : it;
-const pct = x => (x * 100).toFixed(2).replace(/\.?0+$/, "") + "%";
+const pct = x => (x * 100).toFixed(3).replace(/\.?0+$/, "") + "%";
 const PRIZE_NAME = k => ({ semi: EVT("Semi di Spirito", "Spirit Seeds"), energia: EVT("Energia", "Energy"), spirito: EVT("Spirito", "Spirit") })[k];
 const PRIZE_FX = k => ({ semi: EVT("più Semi a ogni rinascita", "more Seeds at every rebirth"), energia: EVT("più Energia da mulini, caldaie e generatori", "more Energy from mills, boilers and generators"), spirito: EVT("più Spirito dai cicli", "more Spirit from loops") })[k];
 function evRun(id) { const r = (META.ev.runs[id] ||= { best: 0, week: -1, weekBest: 0, plays: 0 }); if (r.week !== evWeek()) { r.week = evWeek(); r.weekBest = 0; } return r; }
 // premio di un livello superato: record di sempre = +0,5%, record della settimana = +0,15%, ciascuno x (1 - bonus/tetto);
 // se l'evento da' due premi, la quota si divide a meta'
 function evReward(id, prizes, lvl) {
-  const r = evRun(id), base = lvl > r.best ? 0.005 : lvl > r.weekBest ? 0.0015 : 0, out = {};
-  r.best = Math.max(r.best, lvl); r.weekBest = Math.max(r.weekBest, lvl);
-  prizes.forEach(k => { const B = META.ev.bonus[k] || 0, g = base / prizes.length * Math.max(0, 1 - B / EV_CAP[k]); if (g > 0) { META.ev.bonus[k] = Math.min(EV_CAP[k], B + g); out[k] = g; } });
+  const r = evRun(id), base = lvl > r.best ? EV_FIRST : lvl > r.weekBest ? EV_WEEKREC : 0, out = {};
+  r.best = Math.max(r.best, lvl); r.weekBest = Math.max(r.weekBest, lvl); r.got ||= {};
+  // rendimenti decrescenti: piu' l'evento ha gia' dato, meno da' (e mai oltre +4%); poi il tetto globale per risorsa
+  prizes.forEach(k => { const mine = r.got[k] || 0, B = META.ev.bonus[k] || 0, per = EV_PER / prizes.length;
+    let g = base / prizes.length * Math.max(0, 1 - mine / per); g = Math.min(g, per - mine, EV_GLOBAL - B);
+    if (g > 1e-7) { META.ev.bonus[k] = B + g; r.got[k] = mine + g; out[k] = g; } });
   saveMeta(); return out;
 }
 
@@ -327,12 +334,12 @@ const EVR = (() => {
     const fmt = ends.toLocaleDateString(EL() ? "en-GB" : "it-IT", { weekday: "long", day: "numeric", month: "long" });
     $("ck-h").textContent = "⚙ " + ev[EL() ? "en" : "it"];
     $("ck-lvl").textContent = st.phase === "menu" ? "" : EVT("Livello ", "Level ") + st.lvl;
-    $("ck-info").innerHTML = ev.prizes.map(k => `${PRIZE_NAME(k)} ${EVT("per sempre", "forever")}: <b>+${pct(META.ev.bonus[k])}</b>`).join(" · ") + ` <small>(${EVT("massimo", "max")} +${pct(EV_CAP[ev.prizes[0]])})</small> · ${EVT("record", "best")} ${r.best} · ${EVT("questa settimana", "this week")} ${r.weekBest}`
+    $("ck-info").innerHTML = ev.prizes.map(k => `${PRIZE_NAME(k)} ${EVT("per sempre", "forever")}: <b>+${pct(META.ev.bonus[k])}</b>`).join(" · ") + ` <small>(${EVT("da questo evento", "from this event")} +${pct(Object.values(r.got || {}).reduce((a, b) => a + b, 0))} ${EVT("su", "of")} ${pct(EV_PER)} · ${EVT("tetto di tutti gli eventi", "cap for all events")} +${pct(EV_GLOBAL)})</small> · ${EVT("record", "best")} ${r.best} · ${EVT("questa settimana", "this week")} ${r.weekBest}`
       + `<br><small>${live ? EVT("Evento della settimana, finisce ", "Event of the week, ends ") + fmt : EVT("Prova privata: puoi giocarlo anche fuori dalla sua settimana", "Private test: playable outside its week too")}</small>`;
     $("ck-menu").hidden = st.phase === "play" || st.phase === "won"; $("ck-hud").hidden = st.phase === "menu";
     $("ck-msg").innerHTML = (st.phase === "lost" ? `<b>${EVT("Finito al livello ", "Ended at level ")}${st.lvl}.</b> ${Object.keys(st.runGain).length ? EVT("In questa partita hai guadagnato, per sempre: ", "This run you earned, forever: ") + gainTxt(st.runGain) : ""}<br>` : "")
       + ev.hint[EL() ? 1 : 0]
-      + `<br><small>${EVT("Premio: ogni livello superato per la prima volta dà +0,5% di ", "Prize: each level cleared for the first time gives +0.5% ")}${ev.prizes.map(PRIZE_NAME).join(EVT(" e ", " and "))} (${ev.prizes.map(PRIZE_FX).join("; ")})${EVT(" per sempre; un record della settimana +0,15%. Più ti avvicini al massimo, meno cresce.", " forever; a weekly record +0.15%. The closer you are to the max, the less it grows.")}</small>`;
+      + `<br><small>${EVT("Premio: ogni livello superato per la prima volta dà +0,1% di ", "Prize: each level cleared for the first time gives +0.1% ")}${ev.prizes.map(PRIZE_NAME).join(EVT(" e ", " and "))} (${ev.prizes.map(PRIZE_FX).join("; ")})${EVT(" per sempre; un record della settimana +0,025%. Ogni evento dà al massimo +4%, e tutti gli eventi insieme al massimo +10% per risorsa. Più ti avvicini al massimo, meno cresce.", " forever; a weekly record +0.025%. Each event gives at most +4%, and all events together at most +10% per resource. The closer you are to the max, the less it grows.")}</small>`;
     $("ck-go").textContent = st.phase === "lost" ? EVT("↻ Riprova dal livello 1", "↻ Try again from level 1") : EVT("▶ Comincia", "▶ Start");
   }
   function open(id) { const ev = EV_LIST.find(e => e.id === id); if (st.ev !== ev) { st.ev = ev; st.phase = "menu"; st.has = false; } st.open = true; if (st.phase !== "play") st.phase = "menu"; $("clock").hidden = false; ui(); requestAnimationFrame(draw); }
