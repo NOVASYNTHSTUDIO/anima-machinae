@@ -31,6 +31,8 @@
     s.min++; s.eff += s.sess > 60 ? 2 : 1; s.best = Math.max(s.best, s.sess);
     save(s);
   }
+  // livello della Torre = prestigio del gioco (1 + rinascite, massimo 20): piu' livello = Torre piu' complessa e piu' robusta
+  function level(m = meta()) { if (window.__torreDemo && window.__torreDemo.level) return window.__torreDemo.level; return Math.max(1, Math.min(20, 1 + (m.rebirths || 0))); }
   const attackReady = (s = load()) => s.eff - s.lastDef >= ATTACK_EVERY;
   const attackIn = (s = load()) => Math.max(0, ATTACK_EVERY - (s.eff - s.lastDef));
 
@@ -85,7 +87,7 @@
     return n;
   }
 
-  window.__torre = { load, save, lines, attackReady, attackIn, push, fetchTowers, reward, hit, tickMinute, ATTACK_EVERY, lsGet };
+  window.__torre = { load, save, lines, level, attackReady, attackIn, push, fetchTowers, reward, hit, tickMinute, ATTACK_EVERY, lsGet };
 
   // ---------- dentro il gioco: contatore, pulsantino, semi ----------
   if (!/\/torre\//.test(location.pathname)) {
