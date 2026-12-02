@@ -1,6 +1,6 @@
 import sys
 src=open('index.html',encoding='utf-8').read()
-js=open('tools_eventi/orologio.js',encoding='utf-8').read()
+js=open('tools_eventi/eventi.js',encoding='utf-8').read()
 css='''#clock { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; background: radial-gradient(ellipse at 50% 40%, #efe0bd 0%, #e3cfa4 55%, #c8ab72 100%); color: var(--sanguine); padding: max(8px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom)); gap: 6px; }
 #clock[hidden] { display: none; }
 #clock h2 { margin: 0; font-family: var(--display); font-size: 1.7rem; }
@@ -25,9 +25,12 @@ def rep(s,a,b):
     assert s.count(a)==1,a; return s.replace(a,b)
 src=rep(src,'</style>',css+'</style>')
 src=rep(src,'<div id="reborn" hidden',html+'<div id="reborn" hidden')
-src=rep(src,'// ---------------- AVVIO: un foglio quasi vuoto',js+'\n// ---------------- AVVIO: un foglio quasi vuoto')
+src=rep(src,'// ---------------- AVVIO: un foglio quasi vuoto','{\n'+js+'\n}\n// ---------------- AVVIO: un foglio quasi vuoto')
 src=rep(src,'ventoMult = () => Math.pow(1.25, META.gifts.vento);','ventoMult = () => Math.pow(1.25, META.gifts.vento) * (1 + ((META.ev && META.ev.bonus && META.ev.bonus.energia) || 0));')
 # prova privata: niente scritture nella classifica pubblica
 src=rep(src,'  if (BOT || !AV.name || !navigator.onLine) return;','  if (BOT || !AV.name || !navigator.onLine || true) return; // PROVA EVENTI: non scrive nella classifica vera')
+src=rep(src,'<title>VIBRANIAM ANIMA MACHINAE</title>','<title>Anima Machinae Prova Eventi</title>')
+src=rep(src,'S.psiTarget = total * (inCyc.length ? 0.9 + 0.25 * work / inCyc.length : 1);','S.psiTarget = total * (inCyc.length ? 0.9 + 0.25 * work / inCyc.length : 1) * (1 + ((META.ev && META.ev.bonus && META.ev.bonus.spirito) || 0));')
+src=rep(src,'Math.floor(Math.sqrt(meritNow()) / 5) * (S.step','Math.floor(Math.sqrt(meritNow()) / 5 * (1 + ((META.ev && META.ev.bonus && META.ev.bonus.semi) || 0))) * (S.step')
 import os; os.makedirs('prova_eventi',exist_ok=True)
 open('prova_eventi/index.html','w',encoding='utf-8').write(src)
