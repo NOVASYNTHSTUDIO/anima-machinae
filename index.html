@@ -1719,11 +1719,13 @@ async function pushScore(force) {
   } catch (e) {}
 }
 // AUTOMI RIVALI: avversari del gioco, sempre dichiarati come tali. Salgono piano, giorno dopo giorno, dal 1 dicembre 2026.
+// 2/12 (decisione utente): restano in classifica solo i 2 Automi rivali piu' bassi; copia degli 8 in versione_precedente_2026-12-02/automi_rivali_8_copia_2026-12-02.json
+const RIVALS_ATTIVI = ["Automa Vapore", "Automa Ruotadentata"];
 const RIVALS = [["Automa Ferrovento", 0.9], ["Automa Clessidra", 0.6], ["Automa Mantice", 0.42], ["Automa Pendolo", 0.3], ["Automa Bobina", 0.21], ["Automa Bronzeo", 0.14], ["Automa Vapore", 0.09], ["Automa Ruotadentata", 0.05]];
 function rivals() { const days = Math.max(0, (Date.now() - Date.UTC(2026, 11, 1)) / 864e5);
   // un Automa rivale costruisce circa sp pezzi d'Arca al giorno (il piu' veloce finisce l'Arca in circa 3 mesi)
   return RIVALS.map(([n, sp], i) => { const g = Math.min(ARK_PIECES * 100, Math.round(days * sp * 100) + 5 * (RIVALS.length - i)), lv = 1 + (Math.floor(days * 24 * sp * 7 + i * 13) % 100);
-    return { nome: n, grado: g, obiettivo: lv, merito: Math.round(Math.sqrt(g + 1) * 40 + lv * 10), bot: true }; }); }
+    return { nome: n, grado: g, obiettivo: lv, merito: Math.round(Math.sqrt(g + 1) * 40 + lv * 10), bot: true }; }).filter(x => RIVALS_ATTIVI.includes(x.nome)); }
 const rd = d => { const f = d.fields || {}, o = { id: (d.name || "").split("/").pop() }; for (const [k, x] of Object.entries(f)) o[k] = x.integerValue !== undefined ? +x.integerValue : x.stringValue ?? x.timestampValue ?? x.booleanValue; return o; };
 let RANK = lsGet(RANK_KEY, { list: [], at: 0 }), rankLive = false, rankBusy = false, rankAt = 0, myPos = 0;
 async function fetchRank() {
