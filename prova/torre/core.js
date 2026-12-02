@@ -12,15 +12,16 @@
   const BOT = navigator.webdriver && !/[?&]umano/.test(location.search) && !window.__torreDemo;
   const ATTACK_EVERY = 90; // minuti "pesati" di gioco fra un attacco di meteoriti e l'altro
 
-  const def = { min: 0, eff: 0, sess: 0, last: 0, best: 0, extra: 0, wins: 0, lastDef: -ATTACK_EVERY, pend: 0, sent: "", sentAt: 0 };
+  const def = { min: 0, eff: 0, sess: 0, last: 0, best: 0, extra: 0, wins: 0, lastDef: -ATTACK_EVERY, pend: 0, lost: 0, sent: "", sentAt: 0 };
   const load = () => ({ ...def, ...lsGet(K, {}) });
   const save = s => lsSet(K, s);
   const meta = () => (window.__am && window.__am.META) || lsGet(META_KEY, {}) || {};
 
-  // linee della Torre: 2 per ogni rinascita (prestigio), 1 ogni 6 minuti "pesati" di app aperta, piu' i punti vinti in difesa
+  // linee della Torre: 2 per ogni rinascita (prestigio), 1 ogni 6 minuti "pesati" di app aperta, piu' i punti vinti in difesa,
+  // meno i pezzi buttati giu' dai meteoriti
   function lines(s = load(), m = meta()) {
-    if (window.__torreDemo && window.__torreDemo.mine != null) return window.__torreDemo.mine;
-    return Math.max(0, 2 * (m.rebirths || 0) + Math.floor(s.eff / 6) + s.extra);
+    if (window.__torreDemo && window.__torreDemo.mine != null) return Math.max(0, window.__torreDemo.mine - s.lost);
+    return Math.max(0, 2 * (m.rebirths || 0) + Math.floor(s.eff / 6) + s.extra - s.lost);
   }
   // un minuto passato con l'app aperta e visibile: dopo 60 minuti di fila ogni minuto vale doppio
   function tickMinute() {
@@ -74,8 +75,8 @@
     } catch (e) { return null; }
   }
   // dopo una difesa riuscita: punti Torre subito, semi messi da parte e consegnati al gioco
-  function reward(semi, punti) { const s = load(); s.wins++; s.extra += punti; s.pend += semi; s.lastDef = s.eff; save(s); give(); }
-  function failed() { const s = load(); s.lastDef = s.eff - ATTACK_EVERY + 20; save(s); } // riprova dopo 20 minuti
+  function reward(semi, punti) { const s = load(); if (semi > 0) s.wins++; s.extra += punti; s.pend += semi; s.lastDef = s.eff; save(s); give(); }
+  function hit(k) { const s = load(), n = lines(s); s.lost += Math.min(k, n); save(s); } // pezzi della Torre caduti davvero
   function give() { // solo dentro il gioco: il gioco salva da solo META ogni 15 secondi
     if (!window.__am || !window.__am.META) return 0;
     const s = load(); if (!s.pend) return 0;
@@ -84,7 +85,7 @@
     return n;
   }
 
-  window.__torre = { load, save, lines, attackReady, attackIn, push, fetchTowers, reward, failed, tickMinute, ATTACK_EVERY, lsGet };
+  window.__torre = { load, save, lines, attackReady, attackIn, push, fetchTowers, reward, hit, tickMinute, ATTACK_EVERY, lsGet };
 
   // ---------- dentro il gioco: contatore, pulsantino, semi ----------
   if (!/\/torre\//.test(location.pathname)) {
