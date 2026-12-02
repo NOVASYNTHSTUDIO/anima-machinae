@@ -88,6 +88,8 @@ src = rep(src, 'const myMerit = () =>', 'const SCORE_JUMP = { merito: 5000, grad
 # ---- STELLE PIU' DIFFICILI (2/12, via dell'utente): tempi per 3 stelle piu' stretti e, a ogni rinascita, -10% (fino a 10 rinascite).
 # Le stelle gia' prese restano: i salvataggi vecchi sono compatibili.
 src = rep(src, 'const parTime = k => (15 + 3 * k) * SLOW;', 'const parTime = k => (12 + 2.5 * k) * SLOW * Math.pow(0.9, Math.min(10, META.rebirths || 0));')
+# rete instabile (PR #6 del gioco principale, mancava nella prova): non creare un nuovo giocatore anonimo
+src = rep(src, '      if (r.ok) { const j = await r.json(); a = { uid: j.user_id, token: j.id_token, refresh: j.refresh_token, exp: Date.now() + (+j.expires_in) * 1000 }; lsSet(AUTH_KEY, a); return a; }\n', "      if (r.ok) { const j = await r.json(); a = { uid: j.user_id, token: j.id_token, refresh: j.refresh_token, exp: Date.now() + (+j.expires_in) * 1000 }; lsSet(AUTH_KEY, a); return a; }\n      if (r.status !== 400) return null; // rete instabile: riprova piu' tardi con lo stesso giocatore, senza crearne uno nuovo\n")
 open('anteprima/index.html', 'w', encoding='utf-8').write(src)
 
 # ---- file accanto: dalla prova, piu' le pagine legali ----
