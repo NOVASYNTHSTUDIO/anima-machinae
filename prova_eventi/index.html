@@ -1779,8 +1779,8 @@ const EV_PROVA = true; // nella prova si possono giocare tutti gli eventi in qua
 const EV_EPOCH = Date.UTC(2026, 10, 23); // lunedi' 23/11/2026: la settimana del 30/11 e' la n. 1 = L'Orologio Rotto
 const EV_WEEK = 7 * 86400000;
 // premi dimezzati (2/12, utente): +0,1% a livello nuovo, +0,025% a record della settimana, max +4% per evento,
-// tetto GLOBALE +10% per risorsa sommando tutti gli eventi. Il bonus e' un fattore unico (1 + somma) che moltiplica gli altri.
-const EV_FIRST = 0.001, EV_WEEKREC = 0.00025, EV_PER = 0.04, EV_GLOBAL = 0.10;
+// tetto GLOBALE +6% per risorsa (utente, 2/12) sommando tutti gli eventi. Il bonus e' un fattore unico (1 + somma) che moltiplica gli altri.
+const EV_FIRST = 0.001, EV_WEEKREC = 0.00025, EV_PER = 0.04, EV_GLOBAL = 0.06;
 const EV_CAP = { energia: EV_GLOBAL, spirito: EV_GLOBAL, semi: EV_GLOBAL };
 META.ev ||= {}; META.ev.bonus = { energia: 0, spirito: 0, semi: 0, ...(META.ev.bonus || {}) }; META.ev.runs ||= {};
 for (const k in META.ev.bonus) META.ev.bonus[k] = Math.min(EV_GLOBAL, META.ev.bonus[k] || 0); // salvataggi con i vecchi valori: riportati sotto il tetto
@@ -2113,7 +2113,7 @@ const EVR = (() => {
     $("ck-menu").hidden = st.phase === "play" || st.phase === "won"; $("ck-hud").hidden = st.phase === "menu";
     $("ck-msg").innerHTML = (st.phase === "lost" ? `<b>${EVT("Finito al livello ", "Ended at level ")}${st.lvl}.</b> ${Object.keys(st.runGain).length ? EVT("In questa partita hai guadagnato, per sempre: ", "This run you earned, forever: ") + gainTxt(st.runGain) : ""}<br>` : "")
       + ev.hint[EL() ? 1 : 0]
-      + `<br><small>${EVT("Premio: ogni livello superato per la prima volta dà +0,1% di ", "Prize: each level cleared for the first time gives +0.1% ")}${ev.prizes.map(PRIZE_NAME).join(EVT(" e ", " and "))} (${ev.prizes.map(PRIZE_FX).join("; ")})${EVT(" per sempre; un record della settimana +0,025%. Ogni evento dà al massimo +4%, e tutti gli eventi insieme al massimo +10% per risorsa. Più ti avvicini al massimo, meno cresce.", " forever; a weekly record +0.025%. Each event gives at most +4%, and all events together at most +10% per resource. The closer you are to the max, the less it grows.")}</small>`;
+      + `<br><small>${EVT("Premio: ogni livello superato per la prima volta dà +0,1% di ", "Prize: each level cleared for the first time gives +0.1% ")}${ev.prizes.map(PRIZE_NAME).join(EVT(" e ", " and "))} (${ev.prizes.map(PRIZE_FX).join("; ")})${EVT(" per sempre; un record della settimana +0,025%. Ogni evento dà al massimo +4%, e tutti gli eventi insieme al massimo +6% per risorsa. Più ti avvicini al massimo, meno cresce.", " forever; a weekly record +0.025%. Each event gives at most +4%, and all events together at most +6% per resource. The closer you are to the max, the less it grows.")}</small>`;
     $("ck-go").textContent = st.phase === "lost" ? EVT("↻ Riprova dal livello 1", "↻ Try again from level 1") : EVT("▶ Comincia", "▶ Start");
   }
   function open(id) { const ev = EV_LIST.find(e => e.id === id); if (st.ev !== ev) { st.ev = ev; st.phase = "menu"; st.has = false; } st.open = true; if (st.phase !== "play") st.phase = "menu"; $("clock").hidden = false; ui(); requestAnimationFrame(draw); }
