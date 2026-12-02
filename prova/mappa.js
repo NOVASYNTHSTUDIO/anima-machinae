@@ -7,7 +7,7 @@
   "use strict";
   const FB = { key: "AIzaSyBJxb0dIqbhUFnwWqPDifO0cXq65O5Fnkw", project: "anima-machinae" };
   const FB_DOCS = `https://firestore.googleapis.com/v1/projects/${FB.project}/databases/(default)/documents`;
-  const MAP_KEY = "anima_machinae_mappa_v1", ARK_PIECES = 80;
+  const MAP_KEY = "anima_machinae_mappa_v2", ARK_PIECES = 80;
   const EN = document.documentElement.lang === "en";
   const T = (it, en) => EN ? en : it;
   const ORDERS = ["Novizius Carbonis", "Artefix Rotarum", "Mechanicus Ventorum", "Ingegneriotronis", "Mastescientist", "Alchimagister Aetheris", "Filosofarca Temporis", "Illuminatus Lumenarca"];
@@ -70,11 +70,11 @@
         total = await countWhere(null);
         const me = myLive(); myRank = me ? await countWhere({ fieldFilter: { field: { fieldPath: "grado" }, op: "GREATER_THAN", value: { integerValue: String(me.grado) } } }) + 1 : 0;
       }
-      const q = { from: [{ collectionId: "giocatori" }], select: { fields: [{ fieldPath: "nome" }, { fieldPath: "grado" }, { fieldPath: "merito" }] },
+      const q = { from: [{ collectionId: "giocatori" }], select: { fields: [{ fieldPath: "nome" }, { fieldPath: "grado" }, { fieldPath: "merito" }, { fieldPath: "obiettivo" }] },
         orderBy: [{ field: { fieldPath: "grado" }, direction: "DESCENDING" }, { field: { fieldPath: "__name__" }, direction: "DESCENDING" }], limit: PAGE };
       if (!first && cursor) q.startAt = { values: [{ integerValue: String(cursor[0]) }, { referenceValue: cursor[1] }], before: false };
       const rows = (await post("runQuery", { structuredQuery: q })).filter(x => x.document).map(x => x.document);
-      const got = rows.map(d => { const f = d.fields || {}; return [d.name.split("/").pop(), (f.nome && f.nome.stringValue) || "", num(f.grado), num(f.merito)]; });
+      const got = rows.map(d => { const f = d.fields || {}; return [d.name.split("/").pop(), (f.nome && f.nome.stringValue) || "", num(f.grado), num(f.merito), num(f.obiettivo)]; });
       if (rows.length) cursor = [num(rows[rows.length - 1].fields.grado), rows[rows.length - 1].name];
       const list = (first ? [] : DATA.list).concat(got);
       done = rows.length < PAGE || list.length >= CAP;
@@ -86,7 +86,7 @@
   function myLive() {
     const am = window.__am, av = lsGet("anima_machinae_avatar_v1", { name: "", pub: true });
     if (!am || !av.name || av.pub === false) return null;
-    return { nome: av.name, grado: Math.min(ARK_PIECES * 100, (am.META.arkP || 0) + am.S.step), merito: Math.max(am.META.bestMerit || 0, am.meritNow ? am.meritNow() : 0), me: true };
+    return { nome: av.name, grado: Math.min(ARK_PIECES * 100, (am.META.arkP || 0) + am.S.step), merito: Math.max(am.META.bestMerit || 0, am.meritNow ? am.meritNow() : 0), obiettivo: am.S.step, me: true };
   }
 
   // ---------- spirale a due bracci: il punteggio piu' alto al centro, chi ne ha meno sempre piu' fuori ----------
@@ -100,7 +100,7 @@
   function build() {
     const auth = lsGet("anima_machinae_auth_v1", null), uid = auth && auth.uid;
     const src = window.__mappaDemo || DATA.list, fin = window.__mappaDemo ? true : (DATA.done ?? done);
-    let list = src.filter(x => x[1]).map(([id, nome, grado, merito]) => ({ id, nome, grado, merito }));
+    let list = src.filter(x => x[1]).map(([id, nome, grado, merito, obiettivo]) => ({ id, nome, grado, merito, obiettivo }));
     const floor = fin || !list.length ? -1 : list[list.length - 1].grado; // sotto questo grado non so ancora chi c'e'
     const mine = myLive(); let meOut = null;
     if (mine) { const i = list.findIndex(x => x.id === uid); if (i >= 0) list[i] = { ...list[i], ...mine }; else if (mine.grado >= floor) list.push({ id: uid || "io", ...mine }); else meOut = { id: uid || "io", ...mine }; }
@@ -144,16 +144,19 @@
   // linea tremolante come a mano libera
   function handLine(pts, w, col) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }
   // piccola Arca a linee sottili: piu' pezzi = piu' anelli d'orbita e vele piene
-  function arkGlyph(x, y, s, g) {
-    const pieces = Math.floor(g / 100), ord = Math.min(7, Math.floor(g / 1000));
-    ctx.save(); ctx.translate(x, y); ctx.strokeStyle = INK; ctx.lineWidth = Math.max(0.8, s / 14); ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(-s, -s * 0.1); ctx.quadraticCurveTo(-s * 0.7, s * 0.45, 0, s * 0.45); ctx.quadraticCurveTo(s * 0.7, s * 0.45, s * 1.05, -s * 0.15); ctx.lineTo(-s, -s * 0.1); ctx.stroke(); // scafo
-    ctx.beginPath(); ctx.moveTo(-s * 0.55, s * 0.05); ctx.lineTo(-s * 0.45, s * 0.38); ctx.moveTo(0, s * 0.02); ctx.lineTo(0, s * 0.45); ctx.moveTo(s * 0.5, -s * 0.02); ctx.lineTo(s * 0.42, s * 0.36); ctx.stroke(); // costole
-    ctx.beginPath(); ctx.moveTo(0, -s * 0.1); ctx.lineTo(0, -s * 1.15); ctx.stroke(); // albero
-    const fill = Math.min(1, pieces / ARK_PIECES);
-    ctx.beginPath(); ctx.moveTo(s * 0.06, -s * 1.05); ctx.quadraticCurveTo(s * (0.4 + 0.4 * fill), -s * 0.65, s * 0.06, -s * 0.22); ctx.closePath();
-    ctx.fillStyle = INK2 + (0.12 + 0.4 * fill) + ")"; ctx.fill(); ctx.stroke(); // vela
-    for (let k = 0; k < ord; k++) { ctx.beginPath(); ctx.ellipse(0, -s * 0.3, s * (1.35 + k * 0.22), s * (0.42 + k * 0.08), -0.25, 0, Math.PI * 2); ctx.strokeStyle = INK2 + "0.35)"; ctx.lineWidth = Math.max(0.6, s / 22); ctx.stroke(); }
+  // l'Arca a linee: tante costole quanto il livello raggiunto (1 = una linea sola, 100 = Arca piena di linee)
+  function arkLines(x, y, s, n, col) {
+    n = Math.max(1, Math.min(100, n | 0));
+    ctx.save(); ctx.translate(x, y); ctx.strokeStyle = col; ctx.lineCap = "round"; ctx.lineWidth = Math.max(0.4, s / 150);
+    let lo = 0, hi = 0;
+    ctx.beginPath();
+    for (let k = 0; k < n; k++) { // dal centro verso le punte, alternando: 0, +1, -1, +2, -2 ...
+      const j = k === 0 ? 0 : (k % 2 ? (k + 1) / 2 : -k / 2), u = j / 50, d = s * 0.62 * Math.sqrt(Math.max(0, 1 - u * u)), xx = u * s;
+      lo = Math.min(lo, xx); hi = Math.max(hi, xx);
+      ctx.moveTo(xx, -s * 0.05 * (1 - u * u)); ctx.quadraticCurveTo(xx * 0.9, d * 0.8, xx * 0.82, d);
+    }
+    ctx.stroke();
+    if (n > 1) { ctx.lineWidth = Math.max(0.8, s / 30); ctx.beginPath(); ctx.moveTo(lo - s * 0.04, 0); ctx.lineTo(hi + s * 0.04, 0); ctx.stroke(); } // ponte
     ctx.restore();
   }
 
@@ -164,17 +167,7 @@
     gr.addColorStop(0, "#efe0bd"); gr.addColorStop(0.65, "#e5d1a6"); gr.addColorStop(1, "#cfb37c"); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
     const sx = wx => (wx - cam.x) * z + W / 2, sy = wy => (wy - cam.y) * z + H / 2;
     const x0 = cam.x - W / 2 / z, x1 = cam.x + W / 2 / z, y0 = cam.y - H / 2 / z, y1 = cam.y + H / 2 / z;
-    // stelle a puntini: celle fisse, solo quelle visibili (cella piu' grande quando la vista e' lontana)
-    let cell = 420; while ((x1 - x0) / cell * (y1 - y0) / cell > 500) cell *= 2;
-    ctx.fillStyle = INK2 + "0.25)";
-    for (let cx = Math.floor(x0 / cell); cx <= Math.floor(x1 / cell); cx++) for (let cy = Math.floor(y0 / cell); cy <= Math.floor(y1 / cell); cy++) {
-      const h = hash(cx + ":" + cy + ":" + cell); for (let k = 0; k < 3; k++) { const a = hash(h + "a" + k), b = hash(h + "b" + k), r = 0.4 + hash(h + "r" + k) * 0.8;
-        ctx.beginPath(); ctx.arc(sx((cx + a) * cell), sy((cy + b) * cell), r, 0, 7); ctx.fill(); }
-    }
-    // cerchi d'orbita del centro e bracci della spirale (linee sottili, tremolanti)
-    const Rmax = B * (maxTh + 2.5);
-    for (let k = 1; k <= 4; k++) { ctx.beginPath(); ctx.arc(sx(0), sy(0), Rmax * k / 4 * z, 0, 7); ctx.strokeStyle = INK2 + "0.12)"; ctx.lineWidth = 1; ctx.setLineDash([2, 7]); ctx.stroke(); }
-    ctx.setLineDash([]);
+    // bracci della spirale (linee sottili, tremolanti)
     const dth = Math.max(0.02, Math.min(0.25, 6 / (B * z * 6)));
     for (let arm = 0; arm < 2; arm++) for (let pass = 0; pass < 2; pass++) {
       const pts = []; for (let th = 0.6; th <= maxTh + 2.5; th += dth) { const r = B * th + Math.sin(th * 7 + arm + pass * 3) * 5 * (pass ? 1 : -1), a = th + arm * Math.PI + pass * 0.012;
@@ -182,37 +175,24 @@
         pts.push([sx(wx), sy(wy)]); }
       if (pts.length) handLine(pts, pass ? 0.7 : 1.4, INK2 + (pass ? "0.25)" : "0.4)"));
     }
-    // rosa al centro: Origo
-    { const cx = sx(0), cy = sy(0), R = Math.max(14, 150 * z); ctx.strokeStyle = INK2 + "0.45)"; ctx.lineWidth = 1.2;
-      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, l = k % 2 ? R * 0.55 : R; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a + 0.18) * R * 0.18, cy + Math.sin(a + 0.18) * R * 0.18); ctx.lineTo(cx + Math.cos(a) * l, cy + Math.sin(a) * l); ctx.lineTo(cx + Math.cos(a - 0.18) * R * 0.18, cy + Math.sin(a - 0.18) * R * 0.18); ctx.stroke(); }
-      ctx.beginPath(); ctx.arc(cx, cy, R * 0.18, 0, 7); ctx.stroke();
-    }
     // giocatori: solo quelli dentro lo schermo
     const det = z >= 0.42, mid = z >= 0.2;
     ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
     needMore(x0, x1, y0, y1);
     for (const p of P) {
-      if (p.x < x0 - 160 || p.x > x1 + 160 || p.y < y0 - 140 || p.y > y1 + 140) continue;
+      if (p.x < x0 - 200 || p.x > x1 + 200 || p.y < y0 - 200 || p.y > y1 + 200) continue;
       const X = sx(p.x), Y = sy(p.y), col = p.me ? BLUE : p.bot ? GREEN : INK;
       if (!mid) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X, Y, p.me ? 5 : Math.max(0.7, Math.min(4, z * 12)) * (1 + p.grado / 4000), 0, 7); ctx.fill();
         if (p.me) { ctx.strokeStyle = BLUE; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X, Y, 12, 0, 7); ctx.stroke(); } continue; }
-      const f = z * 1.0, pieces = Math.floor(p.grado / 100);
-      // Arca raggiunta (piu' grande, sopra)
-      arkGlyph(X - 46 * f, Y - 44 * f, 13 * f, p.grado);
-      ctx.fillStyle = col; ctx.font = `700 ${26 * f}px "Cormorant Garamond", Georgia, serif`; ctx.textAlign = "left";
-      ctx.fillText(`${T("Arca", "Ark")} ${pieces}/${ARK_PIECES}`, X - 26 * f, Y - 34 * f); ctx.textAlign = "center";
-      // nome
-      ctx.font = `600 ${21 * f}px "Cormorant Garamond", Georgia, serif`;
-      ctx.fillText((p.bot ? "🤖 " : "") + p.nome + (p.me ? " (" + T("tu", "you") + ")" : ""), X, Y - 6 * f);
-      if (det) { // dettagli: merito dello spirito, ordine, numero d'arrivo
-        ctx.font = `italic ${15 * f}px "STIX Two Text", Georgia, serif`;
-        ctx.fillText(`✦ ${T("Spirito", "Spirit")} ${p.merito.toLocaleString(EN ? "en-GB" : "it-IT")} · ${ORDERS[Math.min(7, Math.floor(p.grado / 1000))]}`, X, Y + 14 * f);
-        ctx.font = `${12 * f}px "STIX Two Text", Georgia, serif`; ctx.globalAlpha = 0.7;
-        ctx.fillText(p.bot ? T("Automa rivale", "Rival Automaton") : `${T("Posto", "Rank")} ${p.n}`, X, Y + 29 * f); ctx.globalAlpha = 1;
-      }
-      // tratto sotto il nome, a mano
-      ctx.strokeStyle = col; ctx.lineWidth = p.me ? 2 : 0.8; ctx.beginPath(); ctx.moveTo(X - 60 * f, Y + (det ? 34 : 2) * f); ctx.quadraticCurveTo(X, Y + (det ? 38 : 6) * f, X + 60 * f, Y + (det ? 33 : 1) * f); ctx.stroke();
-      if (p.me) { ctx.beginPath(); ctx.ellipse(X, Y - 12 * f, 105 * f, 66 * f, -0.04, 0, 7); ctx.strokeStyle = BLUE; ctx.lineWidth = 1.6; ctx.stroke(); }
+      const f = z, lvl = Math.max(1, Math.min(100, p.obiettivo || 1)), prest = ORDERS[Math.min(7, Math.floor(p.grado / 1000))] + " " + lvl;
+      const name = p.nome + (p.me ? " (" + T("tu", "you") + ")" : "");
+      // sopra, piu' grande delle scritte: l'Arca con tante linee quanto il livello
+      arkLines(X, Y - 78 * f, 78 * f, lvl, col);
+      ctx.fillStyle = col; ctx.textAlign = "center";
+      // sotto le scritte nulla: un filo dello stesso colore del papiro stacca le lettere dalla spirale
+      ctx.strokeStyle = "#ebdbb6"; ctx.lineJoin = "round"; ctx.lineWidth = Math.max(2, 5 * f);
+      ctx.font = `600 ${22 * f}px "Cormorant Garamond", Georgia, serif`; ctx.strokeText(name, X, Y); ctx.fillText(name, X, Y);
+      ctx.font = `italic ${16 * f}px "STIX Two Text", Georgia, serif`; ctx.strokeText(prest, X, Y + 21 * f); ctx.fillText(prest, X, Y + 21 * f);
     }
   }
 
