@@ -1207,8 +1207,8 @@ function draw(now) {
     if ((materials[id].face === "verso") !== (f === 1) || !matOn(id)) continue;
     const [x, y] = k.split(",").map(Number), px = x * GRID, py = y * GRID; if (px < tl.x - GRID || px > br.x + GRID || py < tl.y - GRID || py > br.y + GRID) continue;
     if (machineAt(x, y)) continue;
-    g.beginPath(); g.arc(px, py, GRID * 0.28, 0, Math.PI * 2); g.strokeStyle = soft; g.lineWidth = 0.7; g.stroke();
-    g.fillStyle = ink; g.globalAlpha = 0.6; g.fillText(sym(id), px, py + 4); g.globalAlpha = 0.4; g.font = "10px " + getComputedStyle(document.body).getPropertyValue("--display");
+    g.beginPath(); g.arc(px, py, GRID * 0.28, 0, Math.PI * 2); g.strokeStyle = ink; g.globalAlpha = 0.5; g.lineWidth = 1.2; g.stroke(); g.globalAlpha = 1;
+    g.fillStyle = ink; g.globalAlpha = 1; g.fillText(sym(id), px, py + 4); g.globalAlpha = 0.95; g.font = "600 13px " + getComputedStyle(document.body).getPropertyValue("--display");
     g.fillText(materials[id].name, px, py + GRID * 0.28 + 12); g.font = "italic 13px " + getComputedStyle(document.body).getPropertyValue("--math"); g.globalAlpha = 1;
   }
   g.textAlign = "left";
