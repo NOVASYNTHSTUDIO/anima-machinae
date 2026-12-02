@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Torre di Vibranium</title>
+<meta name="theme-color" content="#e8d6b0">
+<link rel="icon" href="../icons/icon-192.png">
+<style>
+:root { --paper: #e8d6b0; --paper-deep: #d8c08f; --sanguine: #9a3a20; --ink: #5a2a14; --display: "Cormorant Garamond", "Iowan Old Style", Georgia, serif; }
+html, body { margin: 0; height: 100%; background: var(--paper); color: var(--sanguine); font-family: var(--display); overflow: hidden; -webkit-user-select: none; user-select: none; }
+body { background: radial-gradient(ellipse at 50% 40%, #efe0bd 0%, var(--paper) 55%, var(--paper-deep) 100%); }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.top { position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 8px); pointer-events: none; text-shadow: 0 0 6px #ecdcb8, 0 0 12px #ecdcb8; }
+.top b { display: block; font-size: clamp(1.4rem, 6vw, 2.1rem); letter-spacing: 0.03em; line-height: 1.1; }
+.top small { display: block; font-style: italic; font-size: 1rem; opacity: 0.9; margin-top: 2px; }
+.bar { position: fixed; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+button { font: 600 1.05rem var(--display); color: var(--sanguine); background: #efe0bd; border: 1px solid var(--sanguine); border-radius: 8px; padding: 8px 12px; min-height: 42px; cursor: pointer; }
+button:disabled { opacity: 0.45; cursor: default; }
+button.hot { background: var(--sanguine); color: #f3e6c6; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 5px rgba(154, 58, 32, 0.3); } }
+.panel { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 70px); bottom: calc(env(safe-area-inset-bottom, 0px) + 64px);
+  width: min(440px, calc(100% - 24px)); background: rgba(239, 224, 189, 0.96); border: 1px solid var(--sanguine); border-radius: 10px; padding: 12px 14px; overflow: auto;
+  box-shadow: 0 4px 20px rgba(60, 30, 10, 0.25); font-size: 1.08rem; }
+.panel h3 { margin: 0 0 8px; font-size: 1.3rem; display: flex; justify-content: space-between; align-items: center; }
+.panel h3 button { min-height: 32px; padding: 2px 10px; }
+.panel .row { display: flex; justify-content: space-between; gap: 8px; padding: 8px 4px; border-bottom: 1px dotted rgba(154, 58, 32, 0.4); cursor: pointer; }
+.panel .row.me { font-weight: 700; }
+.panel .msg { padding: 8px 2px; border-bottom: 1px dotted rgba(154, 58, 32, 0.4); color: var(--ink); }
+.panel .msg i { color: var(--sanguine); font-size: 0.9rem; display: block; }
+.panel p { color: var(--ink); line-height: 1.35; }
+.hud { position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 74px); text-align: center; font-size: 1.15rem; pointer-events: none; text-shadow: 0 0 6px #ecdcb8; }
+.toast { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); background: #efe0bd; border: 1px solid var(--sanguine); border-radius: 10px; padding: 14px 18px;
+  text-align: center; font-size: 1.2rem; box-shadow: 0 4px 20px rgba(60, 30, 10, 0.3); max-width: min(380px, 86vw); }
+.toast button { margin-top: 10px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="top"><b id="title"></b><small id="sub"></small></div>
+<div class="hud" id="hud" hidden></div>
+<div class="bar" id="bar">
+  <button id="b-back"></button>
+  <button id="b-world"></button>
+  <button id="b-msg"></button>
+  <button id="b-def"></button>
+  <button id="b-mine" hidden></button>
+</div>
+<div class="bar" id="bar-def" hidden>
+  <button id="b-decoy"></button>
+  <button id="b-quit"></button>
+</div>
+<div class="panel" id="panel" hidden></div>
+<div class="toast" id="toast" hidden></div>
+<script src="core.js"></script>
+<script>
+"use strict";
+const TW = window.__torre;
+const LANG = (() => { const q = new URLSearchParams(location.search).get("lang"); if (q === "it" || q === "en") return q;
+  try { const s = localStorage.getItem("anima_machinae_lang"); if (s === "it" || s === "en") return s; } catch (e) {}
+  return /^it/i.test(navigator.language || "") ? "it" : "en"; })();
+document.documentElement.lang = LANG;
+const T = (it, en) => LANG === "en" ? en : it;
+const $ = id => document.getElementById(id);
+const AV = TW.lsGet("anima_machinae_avatar_v1", {}) || {};
+const MYNAME = AV.name || T("Vibranium", "Vibranium");
+
+// ---------------- la Torre: tutte le linee, dal basso verso l'alto ----------------
+// Piani a gradoni come una Torre di Babele, una rampa a spirale intorno, in cima l'antenna che parla col pianeta.
+const LEV = 22, R0 = 100, H = 15;
+const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+function build(name) {
+  const h = hash(name), S = [10, 12, 14][h % 3], dir = (h >> 3) & 1 ? 1 : -1, segs = [], floors = [];
+  const P = (r, a, y) => [r * Math.cos(a), y, r * Math.sin(a)];
+  const add = (a, b) => segs.push(a.concat(b));
+  for (let L = 0; L < LEV; L++) {
+    const r = R0 * (1 - L * 0.037), y0 = L * H, y1 = y0 + H * 0.82, a0 = L * 0.13 * dir;
+    for (let i = 0; i < S; i++) add(P(r, a0 + i / S * 6.2832, y0), P(r, a0 + (i + 1) / S * 6.2832, y0)); // terrazza
+    for (let i = 0; i < S; i++) add(P(r, a0 + i / S * 6.2832, y0), P(r * 0.985, a0 + i / S * 6.2832, y1)); // pilastri
+    for (let i = 0; i < S; i++) { const t0 = i / S, t1 = (i + 1) / S; // rampa a spirale
+      add(P(r * 1.04, a0 + dir * t0 * 6.2832, y0 + t0 * H), P(r * 1.04, a0 + dir * t1 * 6.2832, y0 + t1 * H)); }
+    for (let i = 0; i < S; i++) add(P(r * 0.985, a0 + i / S * 6.2832, y1), P(r * 0.985, a0 + (i + 1) / S * 6.2832, y1)); // cornice
+    floors.push(segs.length);
+  }
+  // antenna: albero, anelli che si stringono, tiranti, punta
+  const yb = LEV * H, top = yb + 150, rb = R0 * (1 - LEV * 0.037);
+  for (let k = 0; k < 6; k++) add([0, yb + k * 25, 0], [0, yb + (k + 1) * 25, 0]);
+  for (let k = 0; k < 5; k++) { const y = yb + 18 + k * 26, r = rb * (0.9 - k * 0.16) + 4;
+    for (let i = 0; i < 10; i++) add(P(r, i / 10 * 6.2832, y), P(r, (i + 1) / 10 * 6.2832, y)); }
+  for (let i = 0; i < 8; i++) add(P(rb, i / 8 * 6.2832, yb), [0, top - 20, 0]);
+  for (let i = 0; i < 6; i++) add(P(8, i / 6 * 6.2832, top - 6), P(8, (i + 1) / 6 * 6.2832, top - 6));
+  floors.push(segs.length);
+  return { segs, floors, top };
+}
+const floorOf = (tw, n) => { let f = 0; while (f < tw.floors.length && n >= tw.floors[f]) f++; return f; };
+
+// ---------------- messaggi ricevuti dall'antenna (uno per ogni piano finito) ----------------
+const MSGS = [
+  ["Un fruscio. Forse il vento, forse qualcuno.", "A rustle. Maybe the wind, maybe someone."],
+  ["Un mulino lontano risponde: tre colpi, poi silenzio.", "A distant mill answers: three knocks, then silence."],
+  ["Dal deserto: «Anche noi costruiamo. Pietra su pietra.»", "From the desert: \"We build too. Stone upon stone.\""],
+  ["Una nave chiede la rotta. Le indichi le stelle.", "A ship asks for its course. You point it to the stars."],
+  ["Dalle montagne: un canto di ingranaggi, lento e felice.", "From the mountains: a song of gears, slow and happy."],
+  ["«Chi accende questa luce?» chiede una voce bambina.", "\"Who lights this light?\" asks a child's voice."],
+  ["Un orologiaio ti manda l'ora esatta di un altro paese.", "A clockmaker sends you the exact time of another land."],
+  ["Le maree parlano in numeri. Li trascrivi sul papiro.", "The tides speak in numbers. You copy them onto papyrus."],
+  ["Un'altra torre, molto lontana, ti saluta con un lampo.", "Another tower, far away, greets you with a flash."],
+  ["«Abbiamo trovato il seme che cercavate.»", "\"We found the seed you were looking for.\""],
+  ["Il pianeta respira: lo senti nelle fondamenta.", "The planet breathes: you feel it in the foundations."],
+  ["Dal fondo del mare: «Qui sotto ci sono macchine antiche.»", "From the sea floor: \"Ancient machines lie down here.\""],
+  ["Un costruttore ti chiede un disegno. Glielo mandi a linee.", "A builder asks for a drawing. You send it in lines."],
+  ["Le lingue si mescolano, ma per la prima volta vi capite.", "Languages mix, yet for the first time you understand each other."],
+  ["La Luna risponde. È una risposta molto corta.", "The Moon replies. It is a very short reply."],
+  ["Una cometa passa e lascia un'eco di campane.", "A comet passes and leaves an echo of bells."],
+  ["«Siamo su un altro foglio. Vi vediamo dal Verso.»", "\"We are on another sheet. We see you from the Verso.\""],
+  ["Un segnale ritmico: è un mulino… su un altro mondo.", "A rhythmic signal: it is a mill… on another world."],
+  ["Le stelle vicine si accendono una per una, come in risposta.", "The nearby stars light up one by one, as if answering."],
+  ["«Il vostro pianeta ora ha una voce.»", "\"Your planet now has a voice.\""],
+  ["Dal centro della galassia arriva una sola parola: «Continuate.»", "From the galactic core comes a single word: \"Continue.\""],
+  ["L'ultimo piano è finito. Il cielo è in ascolto.", "The last floor is done. The sky is listening."],
+  ["L'antenna è completa: ora l'universo intero può sentirti.", "The antenna is complete: now the whole universe can hear you."],
+];
+
+// ---------------- vista 3D a linee (canvas 2D, leggerissima) ----------------
+const cv = $("cv"), cx = cv.getContext("2d");
+let W = 0, Hh = 0, DPR = 1;
+function resize() { DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; Hh = innerHeight; cv.width = W * DPR; cv.height = Hh * DPR; cx.setTransform(DPR, 0, 0, DPR, 0, 0); dirty = true; }
+let yaw = 0.6, pitch = 0.32, zoom = 1, auto = true, dirty = true;
+let viewName = MYNAME, viewLines = 0, tower = build(MYNAME), shown = 0;
+function project(p, sc, ox, oy, cy) {
+  const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const x = p[0] * cyw - p[2] * syw, z0 = p[0] * syw + p[2] * cyw, y = p[1] - cy;
+  const y2 = y * cp - z0 * sp, z = y * sp + z0 * cp, k = 700 / (700 + z * sc * 0.6);
+  return [ox + x * sc * k, oy - y2 * sc * k];
+}
+function view() { // inquadra la parte costruita (almeno la base, cosi' le prime linee restano piccole)
+  const f = floorOf(tower, Math.ceil(shown)), hTop = f >= LEV ? tower.top : Math.max(H * 6, (f + 1) * H);
+  const sc = Math.min(W * 0.8 / (2.2 * R0), (Hh - 200) / (hTop + 60)) * zoom;
+  const barH = ($("bar").hidden ? $("bar-def") : $("bar")).offsetHeight || 50;
+  return { sc, ox: W / 2, oy: Math.min(Hh * 0.56 + hTop * sc * 0.42, Hh - barH - 30 - R0 * sc * 0.35), cy: hTop * 0.08 };
+}
+const damage = new Set();
+function draw() {
+  cx.clearRect(0, 0, W, Hh);
+  const v = view(), n = Math.min(tower.segs.length, shown), full = Math.floor(n);
+  cx.strokeStyle = "rgba(154,58,32,0.85)"; cx.lineWidth = 0.9; cx.beginPath();
+  for (let i = 0; i < full; i++) { if (damage.has(i)) continue; const s = tower.segs[i];
+    const a = project([s[0], s[1], s[2]], v.sc, v.ox, v.oy, v.cy), b = project([s[3], s[4], s[5]], v.sc, v.ox, v.oy, v.cy);
+    cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); }
+  if (full < tower.segs.length && n > full) { const s = tower.segs[full], f = n - full; // la linea che si sta tracciando
+    const a = project([s[0], s[1], s[2]], v.sc, v.ox, v.oy, v.cy), b = project([s[0] + (s[3] - s[0]) * f, s[1] + (s[4] - s[1]) * f, s[2] + (s[5] - s[2]) * f], v.sc, v.ox, v.oy, v.cy);
+    cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); }
+  cx.stroke();
+  if (full >= tower.segs.length) { // antenna accesa: piccoli cerchi che si allargano
+    const tp = project([0, tower.top, 0], v.sc, v.ox, v.oy, v.cy), t = (performance.now() / 1600) % 1;
+    cx.strokeStyle = `rgba(154,58,32,${0.6 * (1 - t)})`; cx.beginPath(); cx.arc(tp[0], tp[1], 6 + t * 40, 0, 6.2832); cx.stroke(); dirty = true; }
+  if (game) drawGame(v);
+}
+
+// ---------------- rotazione e zoom ----------------
+const ptrs = new Map(); let pinch0 = 0, zoom0 = 1, moved = 0;
+cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); auto = false; moved = 0;
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); zoom0 = zoom; }
+  if (game && ptrs.size === 1) tapGame(e.clientX, e.clientY); });
+cv.addEventListener("pointermove", e => { if (!ptrs.has(e.pointerId)) return; const p = ptrs.get(e.pointerId), dx = e.clientX - p[0], dy = e.clientY - p[1];
+  ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy);
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; zoom = Math.max(0.5, Math.min(4, zoom0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / (pinch0 || 1))); }
+  else if (!game) { yaw += dx * 0.008; pitch = Math.max(-0.2, Math.min(1.2, pitch + dy * 0.005)); }
+  dirty = true; });
+const up = e => { ptrs.delete(e.pointerId); if (!ptrs.size) setTimeout(() => { if (!ptrs.size && !game) auto = true; }, 4000); };
+cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+cv.addEventListener("wheel", e => { e.preventDefault(); zoom = Math.max(0.5, Math.min(4, zoom * Math.exp(-e.deltaY * 0.0012))); dirty = true; }, { passive: false });
+addEventListener("resize", resize);
+
+// ---------------- difesa dai meteoriti ----------------
+// I meteoriti puntano alla Torre: toccali per lanciare un ingranaggio dall'antenna. L'Esca luminosa li attira lontano per qualche secondo.
+let game = null;
+function startGame(practice) {
+  closePanel(); auto = false; yaw = 0.6; pitch = 0.25;
+  const fl = floorOf(tower, Math.floor(shown));
+  game = { practice, t: 0, spawn: 0, met: [], shots: [], bits: [], hp: 5, left: 14 + Math.min(16, fl), done: 0, decoys: 2, decoy: null, speed: 70 + fl * 3, fl };
+  $("bar").hidden = true; $("bar-def").hidden = false; $("hud").hidden = false; updDecoy(); hud();
+}
+function hud() { $("hud").textContent = T(`Torre: ${"♥".repeat(game.hp)}${"·".repeat(5 - game.hp)}  ·  meteoriti: ${game.left - game.done}`, `Tower: ${"♥".repeat(game.hp)}${"·".repeat(5 - game.hp)}  ·  meteors: ${game.left - game.done}`); }
+function updDecoy() { $("b-decoy").textContent = T(`Esca luminosa (${game.decoys})`, `Shiny decoy (${game.decoys})`); $("b-decoy").disabled = !game.decoys || !!game.decoy; }
+function targetPoint(v) { const n = Math.max(1, Math.floor(Math.min(shown, tower.segs.length))), s = tower.segs[Math.floor(Math.random() * n)];
+  return project([s[0], s[1], s[2]], v.sc, v.ox, v.oy, v.cy); }
+function stepGame(dt) {
+  const g = game, v = view(); g.t += dt; g.spawn -= dt;
+  if (g.spawn <= 0 && g.met.length + g.done < g.left) { g.spawn = Math.max(0.55, 1.9 - g.t * 0.03);
+    const side = Math.random() < 0.5 ? -1 : 1, x = W / 2 + side * (W * 0.3 + Math.random() * W * 0.3);
+    g.met.push({ x, y: -20, tgt: targetPoint(v), sp: g.speed * (0.8 + Math.random() * 0.5), r: 7 + Math.random() * 5 }); }
+  if (g.decoy) { g.decoy.t -= dt; if (g.decoy.t <= 0) { g.decoy = null; updDecoy(); } }
+  for (const m of g.met) { const tg = g.decoy ? [g.decoy.x, g.decoy.y] : m.tgt, dx = tg[0] - m.x, dy = tg[1] - m.y, d = Math.hypot(dx, dy);
+    if (d < 6) { m.dead = true; g.done++;
+      if (g.decoy) burst(m.x, m.y); else { g.hp--; burst(m.x, m.y); const n = Math.floor(Math.min(shown, tower.segs.length)); for (let k = 0; k < 6; k++) damage.add(Math.floor(Math.random() * n)); }
+      hud(); continue; }
+    m.x += dx / d * m.sp * dt; m.y += dy / d * m.sp * dt; }
+  g.met = g.met.filter(m => !m.dead);
+  g.shots = g.shots.filter(s => (s.t -= dt) > 0); g.bits = g.bits.filter(b => { b.x += b.vx * dt; b.y += b.vy * dt; return (b.t -= dt) > 0; });
+  if (g.hp <= 0) endGame(false); else if (g.done >= g.left && !g.met.length) endGame(true);
+}
+function burst(x, y) { for (let k = 0; k < 7; k++) { const a = Math.random() * 6.2832, s = 40 + Math.random() * 90; game.bits.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0.5 }); } }
+function tapGame(x, y) {
+  const g = game, v = view(), tp = project([0, Math.min(tower.top, (floorOf(tower, Math.floor(shown)) + 1) * H), 0], v.sc, v.ox, v.oy, v.cy);
+  let best = null, bd = 44; for (const m of g.met) { const d = Math.hypot(m.x - x, m.y - y); if (d < bd) { bd = d; best = m; } }
+  g.shots.push({ x0: tp[0], y0: tp[1], x1: best ? best.x : x, y1: best ? best.y : y, t: 0.18 });
+  if (best) { best.dead = true; g.done++; burst(best.x, best.y); hud(); }
+}
+function drawGame(v) {
+  const g = game;
+  for (const m of g.met) { const dx = (g.decoy ? g.decoy.x : m.tgt[0]) - m.x, dy = (g.decoy ? g.decoy.y : m.tgt[1]) - m.y, d = Math.hypot(dx, dy) || 1;
+    cx.strokeStyle = "rgba(90,42,20,0.9)"; cx.lineWidth = 1.2; cx.beginPath(); cx.arc(m.x, m.y, m.r, 0, 6.2832);
+    for (let k = -1; k <= 1; k++) { cx.moveTo(m.x - dx / d * m.r + k * dy / d * m.r * 0.6, m.y - dy / d * m.r - k * dx / d * m.r * 0.6); cx.lineTo(m.x - dx / d * (m.r + 34 - Math.abs(k) * 10), m.y - dy / d * (m.r + 34 - Math.abs(k) * 10)); }
+    cx.stroke(); }
+  cx.strokeStyle = "rgba(154,58,32,0.9)"; cx.lineWidth = 1; cx.beginPath();
+  for (const s of g.shots) { cx.moveTo(s.x0, s.y0); cx.lineTo(s.x1, s.y1); cx.moveTo(s.x1 + 6, s.y1); cx.arc(s.x1, s.y1, 6, 0, 6.2832); }
+  for (const b of g.bits) { cx.moveTo(b.x, b.y); cx.lineTo(b.x - b.vx * 0.05, b.y - b.vy * 0.05); }
+  cx.stroke();
+  if (g.decoy) { const t = performance.now() / 200; cx.strokeStyle = "rgba(154,58,32,0.9)"; cx.beginPath();
+    for (let k = 0; k < 8; k++) { const a = k / 8 * 6.2832 + t * 0.2; cx.moveTo(g.decoy.x + Math.cos(a) * 8, g.decoy.y + Math.sin(a) * 8); cx.lineTo(g.decoy.x + Math.cos(a) * (16 + Math.sin(t) * 3), g.decoy.y + Math.sin(a) * (16 + Math.sin(t) * 3)); }
+    cx.moveTo(g.decoy.x + 6, g.decoy.y); cx.arc(g.decoy.x, g.decoy.y, 6, 0, 6.2832); cx.stroke(); }
+}
+function endGame(win) {
+  const g = game; game = null; damage.clear(); dirty = true;
+  $("bar").hidden = false; $("bar-def").hidden = true; $("hud").hidden = true; setTimeout(() => auto = true, 1500);
+  let txt;
+  if (g.practice) txt = win ? T("Bravo! Era una prova: nessun premio.", "Well done! It was practice: no prize.") : T("La Torre ha resistito poco. Era solo una prova.", "The Tower did not last. It was only practice.");
+  else if (win) { const semi = Math.min(6, 1 + Math.floor(g.fl / 4)), punti = 2 + g.hp; TW.reward(semi, punti); TW.push(true);
+    txt = T(`Torre salvata!<br>+${semi} semi (li ricevi nel gioco)<br>+${punti} punti Torre`, `Tower saved!<br>+${semi} seeds (you get them in the game)<br>+${punti} Tower points`); }
+  else { TW.failed(); txt = T("I meteoriti hanno colpito la Torre.<br>Nessun danno vero: riprova tra 20 minuti di gioco.", "The meteors hit the Tower.<br>No real damage: try again in 20 minutes of play."); }
+  toast(txt); refreshUi();
+}
+$("b-decoy").onclick = () => { if (!game || !game.decoys || game.decoy) return; game.decoys--;
+  const side = Math.random() < 0.5 ? 0.15 : 0.85; game.decoy = { x: W * side, y: Hh * 0.35, t: 4 }; updDecoy(); };
+$("b-quit").onclick = () => { if (game) { game.hp = 0; endGame(false); } };
+
+// ---------------- pannelli e testi ----------------
+function toast(html) { const t = $("toast"); t.innerHTML = html + `<br><button>${T("Ok", "Ok")}</button>`; t.hidden = false; t.querySelector("button").onclick = () => t.hidden = true; }
+function closePanel() { $("panel").hidden = true; }
+function panel(title, body) { const p = $("panel"); p.innerHTML = ""; const h = document.createElement("h3"); h.textContent = title;
+  const x = document.createElement("button"); x.textContent = "✕"; x.onclick = closePanel; h.appendChild(x); p.appendChild(h); p.appendChild(body); p.hidden = false; }
+function showMsgs() {
+  const f = floorOf(tower, viewLines), box = document.createElement("div");
+  if (!f) { const p = document.createElement("p"); p.textContent = T("Ancora nessun messaggio. Finisci il primo piano della Torre: l'antenna comincerà ad ascoltare.", "No messages yet. Finish the Tower's first floor: the antenna will start listening."); box.appendChild(p); }
+  for (let k = Math.min(f, MSGS.length) - 1; k >= 0; k--) { const d = document.createElement("div"); d.className = "msg"; const i = document.createElement("i"); i.textContent = T(`Piano ${k + 1}`, `Floor ${k + 1}`);
+    d.appendChild(i); d.appendChild(document.createTextNode(MSGS[k][LANG === "en" ? 1 : 0])); box.appendChild(d); }
+  if (f < MSGS.length) { const p = document.createElement("p"); p.style.fontStyle = "italic"; p.textContent = T(`Prossimo messaggio tra ${tower.floors[f] - viewLines} linee.`, `Next message in ${tower.floors[f] - viewLines} lines.`); box.appendChild(p); }
+  panel(viewName === MYNAME ? T("Messaggi ricevuti", "Messages received") : T(`Messaggi della torre di ${viewName}`, `Messages of ${viewName}'s tower`), box);
+}
+async function showWorld() {
+  const box = document.createElement("div"), p = document.createElement("p"); p.textContent = T("Carico le Torri del mondo…", "Loading the world's Towers…"); box.appendChild(p);
+  panel(T("Torri del mondo", "Towers of the world"), box);
+  const list = await TW.fetchTowers(); box.innerHTML = "";
+  if (!list) { p.textContent = T("Le Torri del mondo non si possono leggere adesso (rete assente o archivio non ancora attivo).", "The world's Towers cannot be read now (no network or archive not active yet)."); box.appendChild(p); return; }
+  const all = list.slice(); if (!all.some(x => x.nome === MYNAME)) all.push({ nome: MYNAME, linee: TW.lines(), me: true });
+  all.sort((a, b) => b.linee - a.linee);
+  all.forEach((x, i) => { const r = document.createElement("div"); r.className = "row" + (x.me || x.nome === MYNAME ? " me" : "");
+    const a = document.createElement("span"); a.textContent = `${i + 1}. ${T("Torre di", "Tower of")} ${x.nome}`; const b = document.createElement("span");
+    b.textContent = T(`${x.linee} linee`, `${x.linee} lines`); r.append(a, b); r.onclick = () => look(x.nome, x.linee); box.appendChild(r); });
+}
+function look(name, n) { closePanel(); viewName = name; tower = build(name); viewLines = n; shown = Math.min(n, 30); auto = true; refreshUi(); }
+function refreshUi() {
+  const mine = viewName === MYNAME; if (mine) viewLines = TW.lines();
+  const f = floorOf(tower, viewLines), max = tower.segs.length;
+  $("title").textContent = T(`La Torre di ${viewName}`, `${viewName}'s Tower`);
+  $("sub").textContent = viewLines >= max ? T("Antenna completa: parla con l'universo", "Antenna complete: talking to the universe")
+    : T(`${viewLines} linee · piano ${Math.min(f + 1, LEV)} di ${LEV}${f >= LEV ? " · antenna" : ""}`, `${viewLines} lines · floor ${Math.min(f + 1, LEV)} of ${LEV}${f >= LEV ? " · antenna" : ""}`);
+  $("b-back").textContent = T("← Gioco", "← Game"); $("b-world").textContent = T("Torri del mondo", "World Towers"); $("b-msg").textContent = T("Messaggi", "Messages");
+  $("b-mine").textContent = T("La mia Torre", "My Tower"); $("b-mine").hidden = mine; $("b-def").hidden = !mine; $("b-quit").textContent = T("Arrenditi", "Give up");
+  const s = TW.load(), ready = TW.attackReady(s), b = $("b-def");
+  b.className = ready ? "hot" : ""; b.textContent = ready ? T("☄ Difendi la Torre!", "☄ Defend the Tower!") : T(`Prova la difesa (prossimo attacco tra ${TW.attackIn(s)} min di gioco)`, `Practice defence (next attack in ${TW.attackIn(s)} min of play)`);
+  b.onclick = () => startGame(!TW.attackReady());
+  dirty = true;
+}
+$("b-back").onclick = () => { location.href = "../"; };
+$("b-world").onclick = showWorld; $("b-msg").onclick = showMsgs;
+$("b-mine").onclick = () => look(MYNAME, TW.lines());
+
+// ---------------- avvio ----------------
+resize(); refreshUi(); TW.push(false);
+setInterval(() => { TW.tickMinute(); TW.push(false); if (!game) refreshUi(); }, 60000);
+if (/[?&]difesa/.test(location.search) && TW.attackReady()) setTimeout(() => toast(T("☄ Arrivano meteoriti sulla tua Torre!<br>Tocca «Difendi la Torre».", "☄ Meteors are heading for your Tower!<br>Tap \"Defend the Tower\".")), 1200);
+let last = performance.now(), acc = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; acc += dt;
+  if (shown < viewLines) { shown = Math.min(viewLines, shown + Math.max(2, viewLines / 3) * dt); dirty = true; } // la Torre si traccia linea dopo linea
+  else if (shown > viewLines) { shown = viewLines; dirty = true; }
+  if (auto) { yaw += dt * 0.25; dirty = true; }
+  if (game) { stepGame(dt); dirty = true; }
+  if (dirty && acc >= 1 / 32) { acc = 0; dirty = false; draw(); } // massimo ~30 disegni al secondo: leggero sui telefoni
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
