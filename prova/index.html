@@ -1755,7 +1755,7 @@ if (!BOT) { setTimeout(() => { pushScore(true).then(fetchRank); fetchEvents(); }
 
 // ---------------- AVVIO: un foglio quasi vuoto ----------------
 generateWorld(1508);
-window.__am = { Music, materials, pools, capOf, energyCap, windShare, partiRate, inSheet, META, meritNow, seedGain, sheetR, costOf, rebirth, S, Snd, stopCam: () => { camGoal = null; }, fitAll, focusMachine, place, link, unlink, assignAutoma, tick, showPanel, cam, recomputePsi, energyBalance, goalProgress, PROG, GRID }; // aggancio per test e screenshot
+window.__am = { saveGame, Music, materials, pools, capOf, energyCap, windShare, partiRate, inSheet, META, meritNow, seedGain, sheetR, costOf, rebirth, S, Snd, stopCam: () => { camGoal = null; }, fitAll, focusMachine, place, link, unlink, assignAutoma, tick, showPanel, cam, recomputePsi, energyBalance, goalProgress, PROG, GRID }; // aggancio per test e screenshot
 const resumed = loadGame(); if (!resumed) scaleStart(); updateSheet(); layoutUi(); startIntro(resumed);
 resize(); if (W < 640 && !resumed) { cam.z = 0.6; cam.x = 0; cam.y = 0; } buildPalette(); applyUi(); updateHud();
 let acc = 0, lastT = performance.now(), hudT = 0;
@@ -1770,4 +1770,5 @@ requestAnimationFrame(frame);
 })();
 </script>
 <script src="mappa.js" defer></script>
+<script src="uscita.js" defer></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
