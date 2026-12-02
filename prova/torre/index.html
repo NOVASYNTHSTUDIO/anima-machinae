@@ -11,6 +11,7 @@
 html, body { margin: 0; height: 100%; background: var(--paper); color: var(--sanguine); font-family: var(--display); overflow: hidden; -webkit-user-select: none; user-select: none; }
 body { background: radial-gradient(ellipse at 50% 70%, #efe0bd 0%, var(--paper) 55%, var(--paper-deep) 100%); }
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#bg { filter: blur(3px); opacity: 0.75; pointer-events: none; } /* tutto cio' che e' lontano: sfocato una volta sola, costa pochissimo */
 .top { position: fixed; left: 12px; right: 60px; top: calc(env(safe-area-inset-top, 0px) + 8px); pointer-events: none; text-shadow: 0 0 6px #ecdcb8, 0 0 12px #ecdcb8; }
 .top b { display: block; font-size: clamp(1.4rem, 6vw, 2.1rem); letter-spacing: 0.03em; line-height: 1.1; }
 .top small { display: block; font-style: italic; font-size: 1rem; opacity: 0.9; margin-top: 2px; }
@@ -38,6 +39,7 @@ button.hot { background: var(--sanguine); color: #f3e6c6; animation: pulse 1.2s 
 </style>
 </head>
 <body>
+<canvas id="bg"></canvas>
 <canvas id="cv"></canvas>
 <div class="top"><b id="title"></b><small id="sub"></small></div>
 <button id="b-snd"></button>
@@ -105,6 +107,8 @@ const Sfx = (() => {
     nz(t, 0.7, "lowpass", 260, 1, 0.9); osc(t, "triangle", 90, 30, 0.5, 0.5);
     for (let i = 0; i < Math.min(14, 4 + k / 3); i++) { const tt = t + 0.1 + i * 0.06 + Math.random() * 0.05; osc(tt, "square", 900 - i * 45, 300 - i * 15, 0.05, 0.06); nz(tt, 0.03, "bandpass", 1800 - i * 80, 3, 0.15); } }
   function alarm() { if (!init()) return; const t = ctx.currentTime; for (let i = 0; i < 3; i++) { osc(t + i * 0.28, "sine", 660, 660, 0.12, 0.18); osc(t + i * 0.28 + 0.14, "sine", 880, 880, 0.12, 0.15); } }
+  function clang() { if (!init()) return; const t = ctx.currentTime; osc(t, "triangle", 1300, 900, 0.18, 0.2); osc(t, "sine", 2600, 2400, 0.12, 0.08); }
+  function peck() { if (!init()) return; const t = ctx.currentTime; osc(t, "square", 320, 140, 0.05, 0.14); nz(t + 0.01, 0.05, "bandpass", 1200, 2, 0.25); }
   function tick() { if (!init()) return; osc(ctx.currentTime, "sine", 1600, 1200, 0.03, 0.05); }
 
   // ---- musica techno: 124 BPM, gli strati entrano piano piano (cassa, hi-hat, basso, clap, arpeggio) ----
@@ -130,7 +134,7 @@ const Sfx = (() => {
   })();
   function toggle() { on = !on; try { localStorage.setItem(SND_KEY, JSON.stringify(on)); } catch (e) {}
     if (!on) { music.stop(); if (ctx) ctx.suspend(); } else { if (ctx) { ctx.resume(); music.start(); } else init(); } }
-  return { init, laser, boom, miss, crash, alarm, tick, toggle, get on() { return on; }, boost: b => music.setBoost(b) };
+  return { init, laser, boom, miss, crash, alarm, tick, clang, peck, toggle, get on() { return on; }, boost: b => music.setBoost(b) };
 })();
 const sndLabel = () => { $("b-snd").textContent = Sfx.on ? "🔊" : "🔇"; $("b-snd").title = Sfx.on ? T("Suono acceso", "Sound on") : T("Suono spento", "Sound off"); };
 $("b-snd").onclick = () => { Sfx.toggle(); sndLabel(); };
@@ -141,23 +145,35 @@ for (const ev of ["pointerdown", "keydown"]) addEventListener(ev, () => Sfx.init
 // In cima l'antenna che parla col pianeta: albero, anelli, bobina a spirale, tiranti e corona.
 const LEV = 22, R0 = 100, H = 15;
 const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
-function build(name) {
-  const h = hash(name), S = [10, 12, 14][h % 3], dir = (h >> 3) & 1 ? 1 : -1, segs = [], floors = [], TAU = 6.2832;
+// lvl = livello della Torre (prestigio del gioco): piu' piani, piu' lati, rinforzi, simboli e cellule luminose
+function build(name, lvl = 1) {
+  const h = hash(name), lev = 14 + Math.min(8, lvl - 1), S = 8 + 2 * Math.min(4, Math.floor((lvl - 1) / 2)) + (h % 2) * 2, dir = (h >> 3) & 1 ? 1 : -1;
+  const segs = [], floors = [], cells = [], syms = [], TAU = 6.2832;
   const P = (r, a, y) => [r * Math.cos(a), y, r * Math.sin(a)];
   const add = (a, b) => segs.push(a.concat(b));
-  for (let L = 0; L < LEV; L++) {
-    const r = R0 * (1 - L * 0.036), y0 = L * H, y1 = y0 + H * 0.82, a0 = L * 0.13 * dir, rp = r * 0.985;
-    for (let i = 0; i < S; i++) add(P(r, a0 + i / S * TAU, y0), P(r, a0 + (i + 1) / S * TAU, y0)); // terrazza
-    for (let i = 0; i < S; i++) add(P(r, a0 + i / S * TAU, y0), P(rp, a0 + i / S * TAU, y1)); // pilastri
-    for (let i = 0; i < S; i++) { const a = a0 + i / S * TAU, b = a0 + (i + 1) / S * TAU, m = (a + b) / 2; // archi a tutto sesto
+  for (let L = 0; L < lev; L++) {
+    const r = R0 * (1 - L * 0.79 / lev), y0 = L * H, y1 = y0 + H * 0.82, a0 = L * 0.13 * dir, rp = r * 0.985, ang = i => a0 + i / S * TAU;
+    for (let i = 0; i < S; i++) add(P(r, ang(i), y0), P(r, ang(i + 1), y0)); // terrazza
+    for (let i = 0; i < S; i++) add(P(r, ang(i), y0), P(rp, ang(i), y1)); // pilastri
+    for (let i = 0; i < S; i++) { const a = ang(i), b = ang(i + 1), m = (a + b) / 2; // archi a tutto sesto
       const ya = y0 + H * 0.42, yt = y0 + H * 0.68; add(P(rp, a, ya), P(rp, a + (m - a) * 0.5, yt - H * 0.06)); add(P(rp, a + (m - a) * 0.5, yt - H * 0.06), P(rp, m, yt));
       add(P(rp, m, yt), P(rp, m + (b - m) * 0.5, yt - H * 0.06)); add(P(rp, m + (b - m) * 0.5, yt - H * 0.06), P(rp, b, ya)); }
-    for (let i = 0; i < S; i++) add(P(rp, a0 + i / S * TAU, y1), P(rp, a0 + (i + 1) / S * TAU, y1)); // cornice
+    for (let i = 0; i < S; i++) add(P(rp, ang(i), y1), P(rp, ang(i + 1), y1)); // cornice
     for (let i = 0; i < S; i++) { const t0 = i / S, t1 = (i + 1) / S; // rampa a spirale
       add(P(r * 1.05, a0 + dir * t0 * TAU, y0 + t0 * H), P(r * 1.05, a0 + dir * t1 * TAU, y0 + t1 * H)); }
+    if (lvl >= 3) for (let i = 0; i < S; i += 2) add(P(r, ang(i), y0), P(rp, ang(i + 1), y1)); // controventi
+    if (lvl >= 5) { const n = S / 2; for (let i = 0; i < n; i++) add(P(r * 0.42, a0 + i / n * TAU, y1), P(r * 0.42, a0 + (i + 1) / n * TAU, y1)); // anima interna
+      for (let i = 0; i < 4; i++) add(P(r * 0.42, a0 + i / 4 * TAU, y0), P(r * 0.42, a0 + i / 4 * TAU, y1)); }
+    if (lvl >= 8) for (let i = 1; i < S; i += 2) add(P(r * 1.13, ang(i), y0), P(rp, ang(i), y1)); // contrafforti
+    if (lvl >= 12) for (let i = 0; i < S; i++) { const t0 = i / S, t1 = (i + 1) / S; // seconda rampa
+      add(P(r * 1.09, a0 - dir * t0 * TAU, y0 + t0 * H), P(r * 1.09, a0 - dir * t1 * TAU, y0 + t1 * H)); }
+    const nC = Math.min(S, Math.floor(lvl * 0.6 + L * lvl * 0.025)), nS = lvl >= 2 ? Math.min(S / 3, Math.floor(lvl / 3) + 1) : 0;
+    for (let i = 0; i < S; i++) { const m = (ang(i) + ang(i + 1)) / 2;
+      if ((i * 7 + L * 5 + h) % S < nC) cells.push({ p: P(rp * 0.99, m, y0 + H * 0.56), idx: segs.length, k: (i + L) % 4 });
+      if ((i * 5 + L * 3 + (h >>> 4)) % S < nS) syms.push({ p: P(rp, m, y0 + H * 0.2), idx: segs.length, t: (i * 3 + L) % 6 }); }
     floors.push(segs.length);
   }
-  const yb = LEV * H, top = yb + 160, rb = R0 * (1 - LEV * 0.036);
+  const yb = lev * H, top = yb + 160, rb = R0 * 0.21;
   for (let k = 0; k < 8; k++) add([0, yb + k * 18, 0], [0, yb + (k + 1) * 18, 0]); // albero
   for (let k = 0; k < 5; k++) { const y = yb + 18 + k * 26, r = rb * (0.9 - k * 0.16) + 4; // anelli
     for (let i = 0; i < 10; i++) add(P(r, i / 10 * TAU, y), P(r, (i + 1) / 10 * TAU, y)); }
@@ -165,8 +181,9 @@ function build(name) {
   for (let i = 0; i < 8; i++) add(P(rb, i / 8 * TAU, yb), [0, top - 20, 0]); // tiranti
   for (let i = 0; i < 8; i++) add([0, top - 6, 0], P(16, i / 8 * TAU, top + 6)); // corona
   for (let i = 0; i < 8; i++) add(P(16, i / 8 * TAU, top + 6), P(16, (i + 1) / 8 * TAU, top + 6));
+  cells.push({ p: [0, top + 8, 0], idx: segs.length, k: 0, big: true });
   floors.push(segs.length);
-  return { segs, floors, top };
+  return { segs, floors, top, lev, cells, syms, lvl };
 }
 const floorOf = (tw, n) => { let f = 0; while (f < tw.floors.length && n >= tw.floors[f]) f++; return f; };
 
@@ -199,15 +216,17 @@ const MSGS = [
 
 // ---------------- forza della Torre: cresce con i piani costruiti ----------------
 // Raggio: piu' veloce, piu' largo, si ricarica prima e fa piu' danno. Robustezza: ogni colpo stacca meno pezzi.
-function power(fl) { const p = Math.min(9, 1 + Math.floor(fl / 3) + (fl > LEV ? 1 : 0));
-  return { p, speed: 320 + 140 * p, radius: 12 + 3.5 * p, reload: Math.max(0.16, 0.95 - 0.09 * p), dmg: p >= 5 ? 2 : 1, chunk: Math.max(5, Math.round(70 / (1 + fl * 0.45))) }; }
+// Robustezza: ogni colpo ha una probabilita' di rimbalzare, e se passa stacca meno pezzi. Cresce piano con i piani e soprattutto col livello.
+function power(fl, lvl) { const p = Math.min(9, 1 + Math.floor(fl / 4) + Math.floor((lvl - 1) / 2));
+  const robust = Math.min(0.92, 0.12 + 0.025 * fl + 0.045 * (lvl - 1));
+  return { p, speed: 320 + 140 * p, radius: 12 + 3.5 * p, reload: Math.max(0.16, 0.95 - 0.09 * p), dmg: p >= 5 ? 2 : 1, robust }; }
 
 // ---------------- vista 3D a linee (canvas 2D, leggerissima) ----------------
-const cv = $("cv"), cx = cv.getContext("2d");
+const cv = $("cv"), cx = cv.getContext("2d"), bgc = $("bg"), bx = bgc.getContext("2d");
 let W = 0, Hh = 0, DPR = 1;
-function resize() { DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; Hh = innerHeight; cv.width = W * DPR; cv.height = Hh * DPR; cx.setTransform(DPR, 0, 0, DPR, 0, 0); dirty = true; }
+function resize() { DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; Hh = innerHeight; cv.width = W * DPR; cv.height = Hh * DPR; cx.setTransform(DPR, 0, 0, DPR, 0, 0); bgc.width = W; bgc.height = Hh; bgYaw = 99; dirty = true; }
 let yaw = 0.6, pitch = 0.3, zoom = 1, auto = true, dirty = true;
-let viewName = MYNAME, viewLines = 0, tower = build(MYNAME), shown = 0;
+let viewName = MYNAME, viewLines = 0, tower = build(MYNAME, DEMO ? 1 : TW.level()), shown = 0, bgYaw = 99, demoLvl = 1;
 let V = null; // inquadratura del fotogramma
 function project(p) {
   const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
@@ -216,7 +235,7 @@ function project(p) {
   return [V.ox + x * V.sc * k, V.oy - y2 * V.sc * k];
 }
 function view() { // la Torre sta in basso: sopra resta il cielo libero per vedere arrivare i meteoriti
-  const f = floorOf(tower, Math.ceil(shown)), hTop = f >= LEV ? tower.top + 10 : Math.max(H * 6, (f + 1) * H);
+  const f = floorOf(tower, Math.ceil(shown)), hTop = f >= tower.lev ? tower.top + 10 : Math.max(H * 6, (f + 1) * H);
   const room = game ? 0.52 : 0.66, barH = ($("bar").hidden ? $("bar-def") : $("bar")).offsetHeight || 50;
   const sc = Math.min(W * 0.84 / (2.2 * R0), Hh * room / (hTop + 30)) * zoom;
   return { sc, ox: W / 2, oy: Hh - barH - 26 - R0 * sc * 0.32, cy: 0 };
@@ -225,16 +244,52 @@ function draw() {
   cx.clearRect(0, 0, W, Hh); V = view();
   const n = Math.min(tower.segs.length, shown), full = Math.floor(n);
   cx.strokeStyle = "rgba(154,58,32,0.85)"; cx.lineWidth = 0.9; cx.beginPath();
-  for (let i = 0; i < full; i++) { const s = tower.segs[i], a = project([s[0], s[1], s[2]]), b = project([s[3], s[4], s[5]]); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); }
+  const holes = game && game.holes;
+  for (let i = 0; i < full; i++) { if (holes && holes.has(i)) continue; const s = tower.segs[i], a = project([s[0], s[1], s[2]]), b = project([s[3], s[4], s[5]]); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); }
   if (full < tower.segs.length && n > full) { const s = tower.segs[full], f = n - full; // la linea che si sta tracciando
     const a = project([s[0], s[1], s[2]]), b = project([s[0] + (s[3] - s[0]) * f, s[1] + (s[4] - s[1]) * f, s[2] + (s[5] - s[2]) * f]); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); }
   cx.stroke();
+  drawGlyphs(full);
+  if (Math.abs(yaw - bgYaw) > 0.03) drawBg();
   // terreno: poche linee per appoggiare la Torre
   cx.strokeStyle = "rgba(154,58,32,0.25)"; cx.beginPath(); cx.moveTo(0, V.oy + 6); cx.lineTo(W, V.oy + 6); cx.stroke();
   if (full >= tower.segs.length) { const tp = project([0, tower.top, 0]), t = (performance.now() / 1600) % 1; // antenna accesa
     cx.strokeStyle = `rgba(154,58,32,${0.6 * (1 - t)})`; cx.beginPath(); cx.arc(tp[0], tp[1], 6 + t * 40, 0, 6.2832); cx.stroke(); dirty = true; }
   if (debris.length) drawDebris();
   if (game) drawGame();
+}
+
+// simboli incisi e cellule luminose: compaiono piano per piano, sempre di piu' col livello
+function drawGlyphs(full) {
+  const sy = Math.sin(yaw), cyw = Math.cos(yaw), t = performance.now() / 1000, r = Math.max(2, V.sc * 2.4);
+  cx.strokeStyle = "rgba(90,42,20,0.8)"; cx.lineWidth = 0.9; cx.beginPath();
+  for (const g of tower.syms) { if (g.idx > full) break; if (g.p[0] * sy + g.p[2] * cyw > 0) continue; const [x, y] = project(g.p);
+    switch (g.t) { case 0: cx.moveTo(x + r, y); cx.arc(x, y, r, 0, 6.2832); cx.moveTo(x + 0.6, y); cx.arc(x, y, 0.6, 0, 6.2832); break;
+      case 1: cx.moveTo(x, y - r); cx.lineTo(x + r, y + r); cx.lineTo(x - r, y + r); cx.closePath(); break;
+      case 2: cx.moveTo(x, y + r); cx.lineTo(x + r, y - r); cx.lineTo(x - r, y - r); cx.closePath(); cx.moveTo(x - r, y); cx.lineTo(x + r, y); break;
+      case 3: cx.moveTo(x - r, y); cx.lineTo(x + r, y); cx.moveTo(x, y - r); cx.lineTo(x, y + r); cx.moveTo(x + r * 0.6, y - r); cx.arc(x, y - r, r * 0.6, 0, 3.1416, true); break;
+      case 4: cx.moveTo(x - r, y - r); cx.lineTo(x + r, y + r); cx.moveTo(x + r, y - r); cx.lineTo(x - r, y + r); cx.moveTo(x + r, y); cx.arc(x, y, r, 0, 6.2832); break;
+      default: cx.moveTo(x + r * 0.3, y); cx.arc(x, y, r * 0.3, 0, 6.2832); cx.moveTo(x + r, y); cx.arc(x, y, r, 0, 4.7); } }
+  cx.stroke();
+  let any = false;
+  for (const c of tower.cells) { if (c.idx > full) break; const back = c.p[0] * sy + c.p[2] * cyw > 0, [x, y] = project(c.p), a = (0.55 + 0.45 * Math.sin(t * 2.2 + c.k * 1.7)) * (back ? 0.35 : 1), rr = c.big ? r * 2 : r * 0.9;
+    cx.fillStyle = `rgba(255,170,60,${0.18 * a})`; cx.beginPath(); cx.arc(x, y, rr * 3, 0, 6.2832); cx.fill();
+    cx.fillStyle = `rgba(255,200,90,${0.95 * a})`; cx.beginPath(); cx.arc(x, y, rr, 0, 6.2832); cx.fill(); any = true; }
+  if (any) dirty = true;
+}
+// sfondo lontano (sfocato via CSS): colline, rovine, altre torri piccolissime, nuvole. Si ridisegna solo quando la vista gira.
+function drawBg() {
+  bgYaw = yaw; bx.clearRect(0, 0, W, Hh); const gy = V.oy + 6, off = ((yaw * 140) % 400 + 400) % 400;
+  bx.strokeStyle = "rgba(120,60,30,0.55)"; bx.lineWidth = 1.2; bx.beginPath();
+  for (let pass = 0; pass < 2; pass++) { const amp = pass ? 26 : 48, sp = pass ? 0.6 : 1; let first = true;
+    for (let x = -40; x <= W + 40; x += 18) { const u = x + off * sp + pass * 977, y = gy - 10 - amp * (0.5 + 0.5 * Math.sin(u * 0.013) * Math.cos(u * 0.007 + 1.3)) - pass * 14;
+      if (first) { bx.moveTo(x, y); first = false; } else bx.lineTo(x, y); } }
+  for (let k = 0; k < 7; k++) { const x = ((k * 211 + off * 0.8) % (W + 200)) - 100, hgt = 18 + (k * 37) % 40; // torri e rovine lontane
+    bx.moveTo(x - 5, gy - 6); bx.lineTo(x - 2, gy - 6 - hgt); bx.lineTo(x + 2, gy - 6 - hgt); bx.lineTo(x + 5, gy - 6); bx.moveTo(x, gy - 6 - hgt); bx.lineTo(x, gy - 16 - hgt); }
+  for (let k = 0; k < 5; k++) { const x = ((k * 293 + off * 0.3) % (W + 300)) - 150, y = 120 + (k * 71) % (Hh * 0.3), w = 40 + (k * 23) % 50; // nuvole
+    bx.moveTo(x + w, y); bx.ellipse(x, y, w, 9, 0, 0, 6.2832); }
+  bx.stroke();
+  bx.strokeStyle = "rgba(120,60,30,0.3)"; bx.beginPath(); for (let k = 0; k < 9; k++) { const y = gy + 14 + k * k * 3; bx.moveTo(0, y); bx.lineTo(W, y); } bx.stroke(); // terreno davanti
 }
 
 // pezzi di Torre che cadono (linee sciolte con la gravita')
@@ -270,14 +325,14 @@ addEventListener("resize", resize);
 let game = null;
 function startGame(practice) {
   closePanel(); auto = false; yaw = 0.6; pitch = 0.22; zoom = 1;
-  const fl = floorOf(tower, Math.floor(shown)), pw = power(fl);
-  game = { practice, t: 0, spawn: 1.2, met: [], shots: [], bits: [], total: 10 + Math.min(14, fl), sent: 0, killed: 0, lostLines: 0, startLines: viewLines,
-    decoys: 2, decoy: null, speed: 85 + fl * 2.5, fl, pw, cool: 0 };
+  const fl = floorOf(tower, Math.floor(shown)), lvl = tower.lvl, pw = power(fl, lvl), nD = fl >= 2 ? Math.min(5, 1 + Math.floor(lvl / 2)) : 0;
+  game = { practice, t: 0, spawn: 1.2, met: [], shots: [], bits: [], total: 8 + Math.min(12, fl) + lvl, sent: 0, killed: 0, lostLines: 0, startLines: viewLines,
+    decoys: 2, decoy: null, speed: 80 + fl * 2 + lvl * 3, fl, lvl, pw, cool: 0, holes: new Set(), dinos: [], dinoPlan: Array.from({ length: nD }, (_, i) => 3 + i * 6 + Math.random() * 3), dinoKilled: 0, nD };
   $("bar").hidden = true; $("bar-def").hidden = false; $("hud").hidden = false; updDecoy(); hud(); Sfx.alarm(); Sfx.boost(2);
 }
-function hud() { const g = game, left = g.total - g.sent + g.met.length;
-  $("hud").innerHTML = T(`Raggio: forza ${g.pw.p} · Robustezza: ${Math.round(100 - g.pw.chunk)}%<br>Meteoriti: ${left} · distrutti ${g.killed} · linee perse ${g.lostLines}`,
-    `Beam: power ${g.pw.p} · Toughness: ${Math.round(100 - g.pw.chunk)}%<br>Meteors: ${left} · destroyed ${g.killed} · lines lost ${g.lostLines}`); }
+function hud() { const g = game, left = g.total - g.sent + g.met.length, lost = g.lostLines + g.holes.size;
+  $("hud").innerHTML = T(`Livello ${g.lvl} · Raggio: forza ${g.pw.p} · Robustezza: ${Math.round(g.pw.robust * 100)}%<br>Meteoriti: ${left} · distrutti ${g.killed}${g.nD ? ` · bestie ${g.dinoKilled}/${g.nD}` : ""} · linee perse ${lost}`,
+    `Level ${g.lvl} · Beam: power ${g.pw.p} · Toughness: ${Math.round(g.pw.robust * 100)}%<br>Meteors: ${left} · destroyed ${g.killed}${g.nD ? ` · beasts ${g.dinoKilled}/${g.nD}` : ""} · lines lost ${lost}`); }
 function updDecoy() { $("b-decoy").textContent = T(`Esca luminosa (${game.decoys})`, `Shiny decoy (${game.decoys})`); $("b-decoy").disabled = !game.decoys || !!game.decoy; }
 function targetPoint() { const n = Math.floor(Math.min(shown, tower.segs.length));
   if (!n) return project([0, 0, 0]); const s = tower.segs[Math.max(0, n - 1 - Math.floor(Math.random() * Math.min(n, 120)))]; return project([s[0], s[1], s[2]]); } // puntano alla parte alta
@@ -291,19 +346,61 @@ function stepGame(dt) {
   for (const m of g.met) { const tg = g.decoy ? [g.decoy.x, g.decoy.y] : m.tgt, dx = tg[0] - m.x, dy = tg[1] - m.y, d = Math.hypot(dx, dy);
     if (d < 6) { m.dead = true;
       if (g.decoy) { burst(m.x, m.y, 6); Sfx.boom(false); }
-      else { burst(m.x, m.y, 9); const k = knockOff(g.pw.chunk * m.hp); g.lostLines += k; Sfx.crash(k);
-        if (!g.practice) { TW.hit(k); } viewLines = Math.max(0, viewLines - k); shown = Math.min(shown, viewLines); refreshTitle(); }
+      else towerHit(m.x, m.y, m.hp > 1 ? 22 : 14);
       continue; }
     m.wob += dt * 3; const side = Math.sin(m.wob) * 45 * (1 - g.pw.p / 12) * dt; // leggero sbandamento: piu' difficile da prendere
     m.x += dx / d * m.sp * dt + (-dy / d) * side; m.y += dy / d * m.sp * dt + (dx / d) * side; }
+  stepDinos(dt);
   for (const s of g.shots) { if (s.done) { s.fade -= dt; continue; } s.k = Math.min(1, s.k + dt * g.pw.speed / s.len);
     if (s.k >= 1) { s.done = true; let hitOne = false;
       for (const m of g.met) if (!m.dead && Math.hypot(m.x - s.x1, m.y - s.y1) < g.pw.radius + m.r) { m.hp -= g.pw.dmg; hitOne = true;
         if (m.hp <= 0) { m.dead = true; g.killed++; burst(m.x, m.y, 12); Sfx.boom(m.r > 12); } else { burst(m.x, m.y, 4); Sfx.miss(); } }
+      for (const d of g.dinos) if (!d.dead && Math.hypot(d.x + d.dir * 13 - s.x1, d.gy - 35 - s.y1) < g.pw.radius + 34) { d.hp -= g.pw.dmg; hitOne = true;
+        if (d.hp <= 0) { d.dead = true; g.dinoKilled++; burst(d.x, d.gy - 20, 14); Sfx.boom(true); } else { burst(d.x, d.gy - 20, 5); Sfx.peck(); } }
       if (!hitOne) { Sfx.miss(); burst(s.x1, s.y1, 3); } hud(); } }
+  g.dinos = g.dinos.filter(d => !d.dead);
   g.met = g.met.filter(m => !m.dead); g.shots = g.shots.filter(s => !s.done || s.fade > 0);
   g.bits = g.bits.filter(b => { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 120 * dt; return (b.t -= dt) > 0; });
-  if (g.sent >= g.total && !g.met.length && !g.shots.some(s => !s.done)) endGame();
+  if (g.sent >= g.total && !g.met.length && !g.dinoPlan.length && !g.dinos.length && !g.shots.some(s => !s.done)) endGame();
+  else if (g.sent >= g.total && !g.met.length && g.t > 60) endGame(); // le bestie rimaste scappano
+}
+// colpo di meteorite: puo' rimbalzare (robustezza), altrimenti stacca pochi pezzi dalla cima
+function towerHit(x, y, base) {
+  const g = game, rb = g.pw.robust; burst(x, y, 9);
+  if (Math.random() < rb * 0.55) { Sfx.clang(); Sfx.boom(false); g.bits.push({ x, y, vx: 0, vy: -60, t: 0.3 }); return; }
+  const k = knockOff(Math.max(1, Math.round(base * Math.pow(1 - rb, 1.5)))); g.lostLines += k; Sfx.crash(k);
+  if (!g.practice) TW.hit(k); viewLines = Math.max(0, viewLines - k); shown = Math.min(shown, viewLines); refreshTitle(); hud();
+}
+// BESTIE: strani dinosauri a linee che arrivano camminando e beccano la base della Torre, consumandola
+function stepDinos(dt) {
+  const g = game, bw = R0 * V.sc * 0.75 + 20, gy = V.oy + 6;
+  while (g.dinoPlan.length && g.t >= g.dinoPlan[0]) { g.dinoPlan.shift(); const dir = Math.random() < 0.5 ? 1 : -1;
+    g.dinos.push({ x: dir > 0 ? -50 : W + 50, dir, gy, hp: 2 + Math.floor(g.lvl / 4), sp: 24 + Math.random() * 14, ph: 0, peckT: 0, eat: false }); }
+  for (const d of g.dinos) { d.gy = gy; const tx = V.ox - d.dir * bw;
+    if (!d.eat) { d.x += d.dir * d.sp * dt; d.ph += dt * 6; if ((d.dir > 0 && d.x >= tx) || (d.dir < 0 && d.x <= tx)) { d.x = tx; d.eat = true; } }
+    else { d.peckT += dt; if (d.peckT >= 1.3) { d.peckT = 0; peckTower(d); } } }
+}
+function peckTower(d) {
+  const g = game, rb = g.pw.robust; Sfx.peck();
+  if (Math.random() < rb * 0.5) { Sfx.clang(); return; }
+  const n = Math.floor(Math.min(shown, tower.segs.length)), lowMax = Math.min(n, tower.floors[Math.min(2, tower.floors.length - 1)]), k = Math.max(1, Math.round(4 * Math.pow(1 - rb, 1.2)));
+  for (let j = 0, tries = 0; j < k && tries < 40; tries++) { const i = Math.floor(Math.random() * lowMax); if (!g.holes.has(i)) { g.holes.add(i); j++;
+    const s = tower.segs[i], a = project([s[0], s[1], s[2]]), b = project([s[3], s[4], s[5]]); debris.push({ a, b, va: [d.dir * -60, -60], vb: [d.dir * -40, -90], t: 0.9 }); } }
+  burst(d.x + d.dir * 22, d.gy - 8, 4); hud();
+}
+function drawDinos() {
+  const g = game; cx.strokeStyle = "rgba(70,35,15,0.95)";
+  for (const d of g.dinos) { cx.save(); cx.translate(d.x, d.gy); cx.scale(1.6, 1.6); cx.lineWidth = 1; cx.beginPath(); const x = 0, gy = 0, f = d.dir, pk = d.eat ? Math.max(0, Math.sin(d.peckT / 1.3 * 3.1416 * 2)) : 0, lg = Math.sin(d.ph) * 6;
+    cx.moveTo(x + 14, gy - 18); cx.ellipse(x, gy - 18, 14, 8, 0, 0, 6.2832); // corpo
+    cx.moveTo(x - 4, gy - 11); cx.lineTo(x - 4 + lg, gy); cx.moveTo(x + 5, gy - 11); cx.lineTo(x + 5 - lg, gy); // zampe
+    cx.moveTo(x - f * 13, gy - 20); cx.quadraticCurveTo(x - f * 26, gy - 26, x - f * 34, gy - 14); // coda
+    const hx = x + f * 24, hy = gy - 38 + pk * 26; cx.moveTo(x + f * 10, gy - 22); cx.quadraticCurveTo(x + f * 16, gy - 40, hx, hy); // collo
+    cx.moveTo(hx + 4, hy); cx.arc(hx, hy, 4, 0, 6.2832); // testa
+    cx.moveTo(hx + f * 3, hy - 1); cx.lineTo(hx + f * 13, hy + 1 + pk * 2); cx.moveTo(hx + f * 3, hy + 2); cx.lineTo(hx + f * 11, hy + 4 + pk * 5); // becco
+    for (let s = -1; s <= 1; s++) { cx.moveTo(x + s * 7 - 3, gy - 25); cx.lineTo(x + s * 7, gy - 31); cx.lineTo(x + s * 7 + 3, gy - 25); } // creste
+    for (let h = 0; h < d.hp; h++) { cx.moveTo(x - 6 + h * 5, gy - 46); cx.lineTo(x - 3 + h * 5, gy - 46); }
+    cx.stroke(); cx.restore(); }
+  cx.lineWidth = 1;
 }
 function burst(x, y, n) { for (let k = 0; k < n; k++) { const a = Math.random() * 6.2832, s = 40 + Math.random() * 110; game.bits.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0.45 + Math.random() * 0.3 }); } }
 function fire(x, y) {
@@ -312,7 +409,7 @@ function fire(x, y) {
   Sfx.laser(g.pw.p);
 }
 function drawGame() {
-  const g = game;
+  const g = game; drawDinos();
   cx.lineWidth = 1.2; cx.strokeStyle = "rgba(90,42,20,0.9)"; cx.beginPath();
   for (const m of g.met) { const tg = g.decoy ? [g.decoy.x, g.decoy.y] : m.tgt, dx = tg[0] - m.x, dy = tg[1] - m.y, d = Math.hypot(dx, dy) || 1;
     cx.moveTo(m.x + m.r, m.y); cx.arc(m.x, m.y, m.r, 0, 6.2832); if (m.hp > 1) { cx.moveTo(m.x + m.r * 0.5, m.y); cx.arc(m.x, m.y, m.r * 0.5, 0, 6.2832); }
@@ -331,15 +428,16 @@ function drawGame() {
 }
 function endGame(quit) {
   const g = game; game = null; dirty = true; Sfx.boost(0);
+  const eaten = g.holes.size; if (eaten) { g.lostLines += eaten; if (!g.practice && !DEMO) TW.hit(eaten); viewLines = Math.max(0, viewLines - eaten); shown = Math.min(shown, viewLines); }
   $("bar").hidden = false; $("bar-def").hidden = true; $("hud").hidden = true; setTimeout(() => auto = true, 1500);
   const ratio = g.total ? g.killed / g.total : 0;
   let txt = T(`Meteoriti distrutti: ${g.killed} su ${g.total}<br>Linee perse: ${g.lostLines}`, `Meteors destroyed: ${g.killed} of ${g.total}<br>Lines lost: ${g.lostLines}`);
   if (DEMO) txt = T(`Attacco finito: ${g.killed} meteoriti su ${g.total} distrutti, ${g.lostLines} linee perse.<br>La Torre ricomincia a crescere.`, `Attack over: ${g.killed} of ${g.total} meteors destroyed, ${g.lostLines} lines lost.<br>The Tower grows again.`);
   else if (g.practice) { txt += T("<br>Era una prova: nessun premio e nessun danno vero.", "<br>It was practice: no prize and no real damage."); viewLines = TW.lines(); shown = viewLines; }
-  else { const semi = quit ? 0 : ratio >= 0.7 ? Math.min(6, 1 + Math.floor(g.fl / 4)) : ratio >= 0.4 ? 1 : 0, punti = quit ? 0 : Math.min(12, Math.floor(g.killed / 2));
+  else { const semi = quit ? 0 : Math.min(3, (ratio >= 0.8 ? 2 : ratio >= 0.5 ? 1 : 0) + (g.lvl >= 5 && ratio >= 0.8 ? 1 : 0)), punti = quit ? 0 : Math.min(10, Math.floor((g.killed + g.dinoKilled) / 2));
     TW.reward(semi, punti); TW.push(true);
     txt += semi || punti ? T(`<br>Premio: +${semi} semi (li ricevi nel gioco) · +${punti} linee`, `<br>Prize: +${semi} seeds (you get them in the game) · +${punti} lines`) : T("<br>Nessun premio questa volta.", "<br>No prize this time.");
-    if (ratio < 0.4) txt += T("<br>Costruisci ancora: la Torre diventerà più forte.", "<br>Keep building: the Tower will grow stronger."); }
+    if (ratio < 0.5) txt += T("<br>Costruisci ancora: la Torre diventerà più forte.", "<br>Keep building: the Tower will grow stronger."); }
   toast(txt); refreshUi(); if (DEMO) setTimeout(() => $("toast").hidden = true, 3500);
 }
 $("b-decoy").onclick = () => { if (!game || !game.decoys || game.decoy) return; game.decoys--;
@@ -370,12 +468,12 @@ async function showWorld() {
     const a = document.createElement("span"); a.textContent = `${i + 1}. ${T("Torre di", "Tower of")} ${x.nome}`; const b = document.createElement("span");
     b.textContent = T(`${x.linee} linee`, `${x.linee} lines`); r.append(a, b); r.onclick = () => look(x.nome, x.linee); box.appendChild(r); });
 }
-function look(name, n) { closePanel(); viewName = name; tower = build(name); viewLines = n; shown = Math.min(n, 30); auto = true; refreshUi(); }
+function look(name, n) { closePanel(); viewName = name; tower = build(name, name === MYNAME ? TW.level() : Math.min(12, 1 + Math.floor(n / 300))); viewLines = n; shown = Math.min(n, 30); auto = true; refreshUi(); }
 function refreshTitle() {
-  const f = floorOf(tower, viewLines), max = tower.segs.length, pw = power(f);
+  const f = floorOf(tower, viewLines), max = tower.segs.length, pw = power(f, tower.lvl), LV = tower.lev;
   $("title").textContent = T(`La Torre di ${viewName}`, `${viewName}'s Tower`);
-  $("sub").textContent = viewLines >= max ? T("Antenna completa: parla con l'universo", "Antenna complete: talking to the universe")
-    : T(`${viewLines} linee · piano ${Math.min(f + 1, LEV)} di ${LEV}${f >= LEV ? " · antenna" : ""} · raggio forza ${pw.p}`, `${viewLines} lines · floor ${Math.min(f + 1, LEV)} of ${LEV}${f >= LEV ? " · antenna" : ""} · beam power ${pw.p}`);
+  $("sub").textContent = viewLines >= max ? T(`Livello ${tower.lvl} · antenna completa: parla con l'universo`, `Level ${tower.lvl} · antenna complete: talking to the universe`)
+    : T(`Livello ${tower.lvl} · ${Math.floor(viewLines)} linee · piano ${Math.min(f + 1, LV)} di ${LV}${f >= LV ? " · antenna" : ""} · robustezza ${Math.round(pw.robust * 100)}%`, `Level ${tower.lvl} · ${Math.floor(viewLines)} lines · floor ${Math.min(f + 1, LV)} of ${LV}${f >= LV ? " · antenna" : ""} · toughness ${Math.round(pw.robust * 100)}%`);
 }
 function refreshUi() {
   const mine = viewName === MYNAME; if (mine && !game && !DEMO) viewLines = TW.lines();
@@ -395,16 +493,20 @@ $("b-mine").onclick = () => look(MYNAME, TW.lines());
 if (DEMO) { viewLines = 2; shown = 0; }
 resize(); sndLabel(); refreshUi(); if (!DEMO) TW.push(false);
 setInterval(() => { if (DEMO) return; TW.tickMinute(); TW.push(false); if (!game) refreshUi(); }, 60000);
-if (DEMO) setTimeout(() => toast(T("DEMO: la Torre va da sola.<br>Si costruisce, arrivano i meteoriti, il raggio spara.<br>All'inizio è debole, poi diventa fortissima.<br>Tocca lo schermo per il suono.", "DEMO: the Tower plays by itself.<br>It grows, meteors arrive, the beam fires.<br>Weak at first, then very strong.<br>Tap the screen for sound.")), 300);
+if (DEMO) setTimeout(() => toast(T("DEMO: la Torre va da sola.<br>Si costruisce, arrivano i meteoriti, il raggio spara.<br>Arrivano anche strane bestie che beccano la base.<br>A ogni livello la Torre è più complessa e più robusta.<br>Tocca lo schermo per il suono.", "DEMO: the Tower plays by itself.<br>It grows, meteors arrive, the beam fires.<br>Strange beasts also come to peck at its base.<br>Each level the Tower is more complex and tougher.<br>Tap the screen for sound.")), 300);
 if (DEMO) setTimeout(() => $("toast").hidden = true, 6000);
 // pilota automatico della demo: mira al meteorite piu' vicino alla Torre, con errore grande quando il raggio e' debole
 function demoStep(dt) {
   if (!game) { demoT += dt; const max = tower.segs.length;
-    if (viewLines < max) { viewLines = Math.min(max, viewLines + dt * (25 + viewLines * 0.12)); refreshTitle(); }
-    else if (demoT > 12) { viewLines = 2; shown = 0; demoT = 0; refreshTitle(); } // ricomincia da capo
-    if (demoT > 10 && viewLines < max && $("toast").hidden) { demoT = 0; viewLines = Math.floor(viewLines); shown = viewLines; startGame(true); }
+    if (viewLines < max) { viewLines = Math.min(max, viewLines + dt * (16 + viewLines * 0.05)); refreshTitle(); }
+    else if (demoT > 9) { demoLvl = [1, 3, 5, 8, 12][([1, 3, 5, 8, 12].indexOf(demoLvl) + 1) % 5]; tower = build(MYNAME, demoLvl); viewLines = 2; shown = 0; demoT = 0; refreshTitle();
+      toast(T(`Livello ${demoLvl}: una Torre nuova, più complessa e più robusta.`, `Level ${demoLvl}: a new Tower, more complex and tougher.`)); setTimeout(() => $("toast").hidden = true, 3000); } // livello successivo
+    if (demoT > 12 && viewLines < max && $("toast").hidden) { demoT = 0; viewLines = Math.floor(viewLines); shown = viewLines; startGame(true); }
     return; }
-  if (game.cool > 0 || !game.met.length || game.shots.some(s => !s.done)) return;
+  if (game.cool > 0 || game.shots.some(s => !s.done)) return;
+  const dz = game.dinos.find(d => d.eat || Math.abs(d.x - W / 2) < W * 0.35);
+  if (dz && (!game.met.length || Math.random() < 0.5)) { const e = (1 - game.pw.p / 9) * 50; fire(dz.x + dz.dir * 13 + (Math.random() - 0.5) * e, dz.gy - 35 + (Math.random() - 0.5) * e); return; }
+  if (!game.met.length) return;
   const m = game.met.reduce((a, b) => b.y > a.y ? b : a), tp = antennaTop(), err = (1 - game.pw.p / 9) * 170 + 6;
   const tt = Math.hypot(m.x - tp[0], m.y - tp[1]) / game.pw.speed, tg = m.decoy ? [game.decoy.x, game.decoy.y] : m.tgt, d = Math.hypot(tg[0] - m.x, tg[1] - m.y) || 1;
   fire(m.x + (tg[0] - m.x) / d * m.sp * tt + (Math.random() - 0.5) * err, m.y + (tg[1] - m.y) / d * m.sp * tt + (Math.random() - 0.5) * err);
