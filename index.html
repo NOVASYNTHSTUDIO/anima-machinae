@@ -443,13 +443,32 @@ const PROTO_ERA = 3; // il prototipo sblocca le prime tre Ere
 
 // ---------------- RINASCITA: cio' che resta quando il foglio brucia ----------------
 const META_KEY = "anima_machinae_meta_v1";
+// UNA SOLA FINESTRA SALVA: se il gioco si apre in un'altra scheda/finestra, questa si ferma e non scrive piu'
+// sopra il salvataggio nuovo con dati vecchi. Tocca "Gioca qui" per riprendere (ricarica l'ultimo salvataggio).
+const TAB_KEY = "anima_machinae_scheda_attiva", TAB_ID = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+let TAB_OFF = false;
+try { localStorage.setItem(TAB_KEY, TAB_ID); } catch (e) {}
+function tabOwner() { if (TAB_OFF) return false; try { const v = localStorage.getItem(TAB_KEY); if (v && v !== TAB_ID) { tabStop(); return false; } } catch (e) {} return true; }
+function tabStop() {
+  if (TAB_OFF) return; TAB_OFF = true;
+  const en = (localStorage.getItem("anima_machinae_lang") || "it") === "en" || /[?&]lang=en/.test(location.search);
+  const d = document.createElement("div"); d.id = "tab-off";
+  d.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(40,28,14,.82);display:flex;align-items:center;justify-content:center;padding:16px;font:20px/1.4 Georgia,serif;color:#f3e6c8;text-align:center";
+  d.innerHTML = '<div style="max-width:420px;background:#e9d9b4;color:#4a2a12;border:2px solid #8a4b22;border-radius:10px;padding:22px">' +
+    (en ? "The game is open in another window.<br>This one is paused, so your progress is safe." : "Il gioco è aperto in un'altra finestra.<br>Questa è in pausa, così i tuoi progressi sono al sicuro.") +
+    '<br><br><button id="tab-here" style="font:inherit;padding:10px 22px;background:#8a4b22;color:#fff;border:0;border-radius:8px;cursor:pointer">' + (en ? "Play here" : "Gioca qui") + '</button></div>';
+  (document.body || document.documentElement).appendChild(d);
+  d.querySelector("#tab-here").onclick = () => location.reload();
+  try { if (typeof Music !== "undefined") Music.fade(1); } catch (e) {}
+}
+window.addEventListener("storage", e => { if (e.key === TAB_KEY && e.newValue && e.newValue !== TAB_ID) tabStop(); });
 const META = (() => { const d = { seeds: 0, rebirths: 0, gifts: { mano: 0, vento: 0, memoria: 0 }, bestStep: 0, grade: 0, bestMerit: 0, playTime: 0, senior: 0 };
   try { const o = JSON.parse(localStorage.getItem(META_KEY) || "null"); if (o) return { ...d, ...o, gifts: { ...d.gifts, ...(o.gifts || {}) } }; } catch (e) {} return d; })();
 // CONVERSIONE dei salvataggi di prima (24 gradi, 10 tappe d'Arca): ogni foglio gia' bruciato vale la percentuale
 // d'Arca che aveva costruito (META.ark[k], 0..100). Niente va perso: semi, doni, rinascite, premium e partita restano.
 if (META.rbBonus == null) { META.rbBonus = 0; for (let k = 0; k < META.rebirths; k++) META.rbBonus += rebirthBonus((META.ark && META.ark[k] != null) ? META.ark[k] : 100); }
 if (META.arkP == null) { let p = 0; for (let k = 0; k < META.rebirths; k++) p += Math.min(100, (META.ark && META.ark[k] != null) ? META.ark[k] : 100); META.arkP = Math.min(8000, p); }
-function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(META)); } catch (e) {} }
+function saveMeta() { if (!tabOwner()) return; try { localStorage.setItem(META_KEY, JSON.stringify(META)); } catch (e) {} }
 const GIFTS = {
   mano:    { name: "Mano", base: 10, desc: "Tutte le macchine producono +25% per livello del dono", fx: n => "×" + Math.pow(1.25, n).toFixed(2) + " produzione" },
   vento:   { name: "Vento", base: 8, desc: "Mulini, caldaie e generatori danno +25% di Energia per livello", fx: n => "×" + Math.pow(1.25, n).toFixed(2) + " energia" },
@@ -1466,6 +1485,7 @@ const Music = (() => {
 const SAVE_KEY = "anima_machinae_partita_v1", BOT = !!navigator.webdriver && !location.search.includes("umano"); // il bot di prova parte sempre da zero
 function saveGame(manual) {
   if (BOT && !manual) return false;
+  if (!tabOwner()) return false;
   try {
     const o = { v: 1, sheet: META.rebirths, at: Date.now(), cam: { x: cam.x, y: cam.y, z: cam.z },
       S: { ...S, view: null, machines: [...S.machines.values()].map(m => ({ ...m })), deposits: [...S.deposits], shadows: [...S.shadows],
