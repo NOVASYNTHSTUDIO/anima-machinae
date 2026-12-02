@@ -37,10 +37,21 @@ css = re.search(r"css='''(.*?)'''", build, re.S).group(1)
 html = re.search(r"html='''(.*?)'''", build, re.S).group(1)
 js = open('tools_anteprima/eventi.js', encoding='utf-8').read()
 # anteprima = come sara' per i giocatori: un evento a settimana. Con ?tutti si possono provare tutti e 6.
+# countdown: quanto manca alla fine dell'evento della settimana (sul pulsante e nella finestra degli eventi)
+js = rep(js, 'const evEnds = () => EV_EPOCH + (evWeek() + 1) * EV_WEEK;', '''const evEnds = () => EV_EPOCH + (evWeek() + 1) * EV_WEEK;
+const evLeft = (sec) => { let t = Math.max(0, Math.floor((evEnds() - Date.now()) / 1000)); const d = Math.floor(t / 86400), h = Math.floor(t % 86400 / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+  const g = LANG === "en" ? "d" : "g"; return (d ? d + g + " " : "") + (d || h ? h + "h " : "") + m + "m" + (sec ? " " + String(s).padStart(2, "0") + "s" : ""); };
+setInterval(() => { const c = document.getElementById("ev-cd"); if (c && !$("evdlg").hidden) c.textContent = evLeft(true); }, 1000);
+setInterval(() => { try { renderEvents(); } catch (e) {} }, 30000);''')
+js = rep(js, '  $("ev-h").textContent = EVT("🎉 Eventi della settimana", "🎉 Weekly events");', '''  $("ev-h").textContent = EVT("🎉 Eventi della settimana", "🎉 Weekly events");
+  const nxt = EV_LIST[(wk + 1) % EV_LIST.length][L];''')
+js = rep(js, '+ `<p><small>${EVT("Bonus degli eventi"', '+ `<p><b>⏳ ${evCurrent()[L]}: ${EVT("finisce tra", "ends in")} <span id="ev-cd">${evLeft(true)}</span></b><br><small>${EVT("Poi arriva", "Next up")}: ${nxt}</small></p>`\n    + `<p><small>${EVT("Bonus degli eventi"')
+js = rep(js, '" · " + cur[EL() ? "en" : "it"];', '" · " + cur[EL() ? "en" : "it"] + " · ⏳ " + evLeft();')
 js = rep(js, 'const EV_PROVA = true;', 'const EV_PROVA = /[?&]tutti/.test(location.search);')
 js = rep(js, 'EVT("prova privata: tutti giocabili", "private test: all playable")', 'EVT("anteprima: tutti giocabili", "preview: all playable")')
 js = rep(js, '  const sf = evNow("sfida").length; $("b-sfide").textContent = sf ? "⚔ Sfide · SFIDA ATTIVA" : "⚔ Sfide · SOON"; $("b-sfide").classList.toggle("live", !!sf); };', '  ' + TORRE + ' };')
 src = rep(src, '</style>', css + '</style>')
+src = rep(src, '<script src="torre/core.js" defer></script>', '<script src="torre/core.js" defer></script>\n<script src="assistenza.js" defer></script>')
 src = rep(src, '<div id="reborn" hidden', html + '<div id="reborn" hidden')
 src = rep(src, '// ---------------- AVVIO: un foglio quasi vuoto', '{\n' + js + '\n}\n// ---------------- AVVIO: un foglio quasi vuoto')
 src = rep(src, 'ventoMult = () => Math.pow(1.25, META.gifts.vento);', 'ventoMult = () => Math.pow(1.25, META.gifts.vento) * (1 + ((META.ev && META.ev.bonus && META.ev.bonus.energia) || 0));')
@@ -52,13 +63,14 @@ open('anteprima/index.html', 'w', encoding='utf-8').write(src)
 # ---- file accanto: dalla prova, piu' le pagine legali ----
 for f in ['manifest.webmanifest', 'privacy.html', 'mappa.js', 'uscita.js']:
     shutil.copy('prova/' + f, 'anteprima/' + f)
-for d in ['icons', 'torre']:
-    shutil.copytree('prova/' + d, 'anteprima/' + d, dirs_exist_ok=True)
+shutil.copytree('prova/icons', 'anteprima/icons', dirs_exist_ok=True)
+if not os.path.exists('anteprima/torre'):  # la Torre dell'anteprima puo' essere piu' nuova di quella della prova (2/12: Torre a livelli)
+    shutil.copytree('prova/torre', 'anteprima/torre')
 os.makedirs('anteprima/legal', exist_ok=True)
 for f in ['community.html', 'index.html', 'premium.html', 'privacy.html', 'terms.html']:
     out = subprocess.run(['git', 'show', 'origin/claude/project-thread-jcx2yg:prova/legal/' + f], capture_output=True, check=True).stdout
     open('anteprima/legal/' + f, 'wb').write(out)
 sw = open('prova/sw.js', encoding='utf-8').read()
-sw = re.sub(r'const VERSION = "[^"]+";', 'const VERSION = "am-anteprima-1";', sw)
+sw = re.sub(r'const VERSION = "[^"]+";', 'const VERSION = "am-anteprima-3";', sw)
 open('anteprima/sw.js', 'w', encoding='utf-8').write(sw)
 print('anteprima/ pronta')

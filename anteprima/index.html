@@ -1794,6 +1794,10 @@ META.ev ||= {}; META.ev.bonus = { energia: 0, spirito: 0, semi: 0, ...(META.ev.b
 for (const k in META.ev.bonus) META.ev.bonus[k] = Math.min(EV_GLOBAL, META.ev.bonus[k] || 0); // salvataggi con i vecchi valori: riportati sotto il tetto
 const evWeek = (t = Date.now()) => Math.floor((t - EV_EPOCH) / EV_WEEK);
 const evEnds = () => EV_EPOCH + (evWeek() + 1) * EV_WEEK;
+const evLeft = (sec) => { let t = Math.max(0, Math.floor((evEnds() - Date.now()) / 1000)); const d = Math.floor(t / 86400), h = Math.floor(t % 86400 / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+  const g = LANG === "en" ? "d" : "g"; return (d ? d + g + " " : "") + (d || h ? h + "h " : "") + m + "m" + (sec ? " " + String(s).padStart(2, "0") + "s" : ""); };
+setInterval(() => { const c = document.getElementById("ev-cd"); if (c && !$("evdlg").hidden) c.textContent = evLeft(true); }, 1000);
+setInterval(() => { try { renderEvents(); } catch (e) {} }, 30000);
 const EL = () => LANG === "en";
 const EVT = (it, en) => EL() ? en : it;
 const pct = x => (x * 100).toFixed(3).replace(/\.?0+$/, "") + "%";
@@ -2138,13 +2142,15 @@ function evHub() {
     const when = ahead === 0 ? EVT("questa settimana", "this week") : EVT("dal ", "from ") + d.toLocaleDateString(L === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short" });
     return `<div class="gift"><h3>${e[L]}</h3><p>${when} · ${EVT("premio", "prize")}: ${e.prizes.map(PRIZE_NAME).join(" + ")}${r.best ? " · " + EVT("record", "best") + " " + r.best : ""}</p>${EV_PROVA || ahead === 0 ? `<button data-ev="${e.id}">${EVT("Gioca", "Play")}</button>` : ""}</div>`; }).join("");
   $("ev-h").textContent = EVT("🎉 Eventi della settimana", "🎉 Weekly events");
+  const nxt = EV_LIST[(wk + 1) % EV_LIST.length][L];
   $("ev-body").innerHTML = `<p>${EVT("Ogni settimana un evento diverso, a rotazione. L'evento passa, i premi restano per sempre e si sommano al tuo gioco.", "A different event every week, in rotation. The event passes, the prizes stay forever and add up in your game.")}</p>`
+    + `<p><b>⏳ ${evCurrent()[L]}: ${EVT("finisce tra", "ends in")} <span id="ev-cd">${evLeft(true)}</span></b><br><small>${EVT("Poi arriva", "Next up")}: ${nxt}</small></p>`
     + `<p><small>${EVT("Bonus degli eventi", "Event bonuses")}: ${["energia", "spirito", "semi"].map(k => PRIZE_NAME(k) + " +" + pct(B[k])).join(" · ")}${EV_PROVA ? " · " + EVT("anteprima: tutti giocabili", "preview: all playable") : ""}</small></p>` + list;
   $("ev-body").querySelectorAll("button[data-ev]").forEach(b => b.onclick = () => { $("evdlg").hidden = true; EVR.open(b.dataset.ev); });
   $("evdlg").hidden = false;
 }
 renderEvents = function () { const cur = evCurrent();
-  $("b-eventi").textContent = "🎉 " + EVT("Eventi", "Events") + " · " + cur[EL() ? "en" : "it"]; $("b-eventi").classList.add("live");
+  $("b-eventi").textContent = "🎉 " + EVT("Eventi", "Events") + " · " + cur[EL() ? "en" : "it"] + " · ⏳ " + evLeft(); $("b-eventi").classList.add("live");
   $("b-sfide").textContent = "🗼 Torre di Vibranium"; $("b-sfide").classList.add("live"); };
 $("b-eventi").onclick = evHub;
 window.__ev = { EVR, EV_LIST, META };
@@ -2170,4 +2176,5 @@ requestAnimationFrame(frame);
 <script src="mappa.js" defer></script>
 <script src="uscita.js" defer></script>
 <script src="torre/core.js" defer></script>
+<script src="assistenza.js" defer></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
