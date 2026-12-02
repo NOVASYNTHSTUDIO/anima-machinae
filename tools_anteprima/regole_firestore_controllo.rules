@@ -1,9 +1,11 @@
 rules_version = '2';
 // VIBRANIAM ANIMA MACHINAE: classifica pubblica, Eventi, Torri.
 // 2/12/2026: CONTROLLO DEI PUNTEGGI (via dell'utente). Il server rifiuta salti troppo grandi:
-//  - una riga NUOVA parte al massimo da Merito 5.000, grado 30, 5 rinascite;
+//  - una riga NUOVA parte al massimo da Merito 300.000, grado 500, 50 rinascite (compatibile coi giocatori
+//    vecchi che entrano in classifica con una partita gia' avanzata; ferma i numeri assurdi);
 //  - poi il Merito puo' salire al massimo di 5.000 + 40 al secondo dall'ultimo invio,
 //    il grado di 20 + 1 ogni 2 secondi, le rinascite di 5 + 1 ogni 10 secondi.
+// Il gioco attuale, se rifiutato, riprova ogni 5 minuti e passa appena il tempo lo permette.
 // Il gioco (anteprima) se viene rifiutato manda il massimo permesso e il resto arriva poco a poco.
 // Le righe gia' in classifica restano come sono. Da pubblicare nella console Firebase solo col via dell'utente.
 service cloud.firestore {
@@ -32,7 +34,7 @@ service cloud.firestore {
     match /giocatori/{uid} {
       allow read: if true;
       allow create: if request.auth != null && request.auth.uid == uid && base()
-        && request.resource.data.merito <= 5000 && request.resource.data.grado <= 30 && request.resource.data.rinascite <= 5;
+        && request.resource.data.merito <= 300000 && request.resource.data.grado <= 500 && request.resource.data.rinascite <= 50;
       allow update: if request.auth != null && request.auth.uid == uid && base() && ritmo();
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
