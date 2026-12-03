@@ -72,10 +72,11 @@
   for (const [k, it, en] of TABS) {
     const b = document.createElement("button"); b.id = "tab-" + k; b.type = "button";
     b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[k] + "</svg><span>" + T(it, en) + "</span>";
-    b.onclick = () => { if (k === "help") { helpOn = !coachShown; if (helpOn) helpStep = S.step; else if (S.step < AUTO_STEPS) { G.off = true; saveG(); } stuckNudge(false); lastAdv = ""; return; }
+    b.onclick = () => { if (k === "panel" && !(S.selected >= 0 && S.machines.has(S.selected))) { const m = S.machines.get(newM) || [...S.machines.values()].pop(); if (m) a.showPanel(m); return; }
+      if (k === "help") { helpOn = !coachShown; if (helpOn) helpStep = S.step; else if (S.step < AUTO_STEPS) { G.off = true; saveG(); } stuckNudge(false); lastAdv = ""; return; }
       if (G.mini) { if (sheet && G.tab === k) setSheet(false); else { setTab(k); setSheet(true); } renderTabs(); return; }
       setTab(G.tab === k ? null : k); };
-    if (k === "help") { b.classList.add("help-top"); document.body.appendChild(b); } else tabsEl.appendChild(b); tabBtn[k] = b;
+    if (k === "help" || k === "rank") { b.classList.add("help-top"); if (k === "rank") b.classList.add("rank-top"); document.body.appendChild(b); } else tabsEl.appendChild(b); tabBtn[k] = b;
   }
   // un tocco sul titolo della scheda aperta la richiude
   cards.addEventListener("click", e => { const h = e.target.closest(".card > header"); if (!h || e.target.closest("button,a,input,select")) return;
@@ -88,13 +89,19 @@
   }
   function renderTabs() {
     const sel = S.selected >= 0 && S.machines.has(S.selected);
-    tabBtn.panel.hidden = !sel;
+    tabBtn.panel.hidden = !S.machines.size;
     if (G.tab === "panel" && !sel) G.tab = prevTab || "build";
     for (const [k] of TABS) if (tabBtn[k]) tabBtn[k].classList.toggle("on", k === "help" ? coachShown : G.tab === k && (!G.mini || sheet));
     cards.querySelectorAll(":scope > .card").forEach(c => c.classList.toggle("tab-on", c === cardOf(G.tab)));
     document.body.classList.toggle("card-on", !!G.tab && !G.mini);
   }
   let lastSel = S.selected;
+  let newM = -1, maxUid = Math.max(-1, ...[...S.machines.keys()]);
+  function watchNew() { tabBtn.panel.hidden = !S.machines.size;
+    for (const m of S.machines.values()) if (m.uid > maxUid) { maxUid = m.uid; if (a.recipesOn(m.type).length >= 2) newM = m.uid; }
+    if (newM >= 0 && (S.selected === newM || !S.machines.has(newM))) newM = -2;
+    tabBtn.panel.classList.toggle("c-blink", newM >= 0 && !(G.tab === "panel" && S.selected >= 0));
+  }
   function watchSel() {
     if (S.selected === lastSel) return; lastSel = S.selected;
     if (S.selected >= 0) { if (G.tab !== "panel") prevTab = G.tab || prevTab; G.tab = "panel"; cards.scrollTop = 0; if (G.mini) setSheet(true); }
@@ -457,7 +464,7 @@
   let lastAnim = 0;
   function loop() {
     try {
-      watchSel(); renderMini(); renderTicker(); sizeSheet();
+      watchSel(); watchNew(); renderMini(); renderTicker(); sizeSheet();
       if (S.step !== lastStep) { if (S.step === lastStep + 1) celebrate(lastStep); lastStep = S.step; stepSince = performance.now(); lastAdv = ""; stuckNudge(false); }
       maybeTour();
       render();
