@@ -182,6 +182,7 @@ body.verso #dock { background: #2e2123; } body.verso .card { background: rgba(58
 #ck-menu { display: flex; flex-direction: column; gap: 8px; max-width: 560px; margin: 0 auto; } #ck-msg { margin: 0; font-size: 0.95rem; line-height: 1.4; } #ck-msg small { font-style: italic; opacity: 0.85; }
 #ck-go { font-size: 1.2rem; font-weight: 600; align-self: center; padding: 10px 24px; }
 </style>
+<link rel="stylesheet" href="interfaccia.css">
 
 <div id="app">
 <div id="stage">
@@ -2208,7 +2209,7 @@ renderEvents();
 }
 // ---------------- AVVIO: un foglio quasi vuoto ----------------
 generateWorld(1508);
-window.__am = { saveGame, Music, materials, pools, capOf, energyCap, windShare, partiRate, inSheet, META, meritNow, seedGain, sheetR, costOf, rebirth, S, Snd, stopCam: () => { camGoal = null; }, fitAll, focusMachine, place, link, unlink, assignAutoma, tick, showPanel, cam, recomputePsi, energyBalance, goalProgress, PROG, GRID }; // aggancio per test e screenshot
+window.__am = { saveGame, Music, materials, pools, capOf, energyCap, windShare, partiRate, inSheet, META, meritNow, seedGain, sheetR, costOf, rebirth, S, Snd, stopCam: () => { camGoal = null; }, fitAll, focusMachine, place, link, unlink, assignAutoma, tick, showPanel, cam, recomputePsi, energyBalance, goalProgress, PROG, GRID, defOf, recipesOn, recipesFor, matOn, uiOn, isStorage, machineAt, EXTRACT, goalProgress0, linkedOut, key, partiRate, LANG, MAC }; // + aiuti per la guida (interfaccia 3/12) // aggancio per test e screenshot
 const resumed = loadGame(); if (!resumed) scaleStart(); updateSheet(); layoutUi(); startIntro(resumed);
 resize(); if (W < 640 && !resumed) { cam.z = 0.6; cam.x = 0; cam.y = 0; } buildPalette(); applyUi(); updateHud();
 let acc = 0, lastT = performance.now(), hudT = 0;
@@ -2228,4 +2229,5 @@ requestAnimationFrame(frame);
 <script src="assistenza.js" defer></script>
 <script src="rientro.js" defer></script>
 <script src="salvataggio.js" defer></script>
+<script src="guida.js" defer></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>

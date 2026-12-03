@@ -170,3 +170,13 @@ body.ui2 #coach { left: 102px !important; }
   body.ui2 #coach { top: calc(env(safe-area-inset-top, 0px) + 44px) !important; }
   button.help-top { top: calc(env(safe-area-inset-top, 0px) + 44px) !important; }
 }
+
+/* ---- lampadina e classifica: piccole, una sotto l'altra, dall'angolo in alto a sinistra ---- */
+button.help-top { width: 32px !important; height: 32px !important; left: 6px !important; top: 6px !important; }
+button.help-top svg { width: 19px !important; height: 19px !important; }
+button.help-top.rank-top { top: 44px !important; }
+body.ui2 #coach { left: 46px !important; }
+@media (max-width: 640px), (max-height: 500px) {
+  button.help-top { top: calc(env(safe-area-inset-top, 0px) + 44px) !important; }
+  button.help-top.rank-top { top: calc(env(safe-area-inset-top, 0px) + 82px) !important; }
+}
