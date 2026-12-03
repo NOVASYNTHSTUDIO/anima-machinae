@@ -137,3 +137,21 @@ body.ui2.dock-mini.sheet-on #tabs button.on:not(#tab-help) { background: var(--s
 body.ui2.dock-mini #goal-strip { cursor: pointer; }
 body.ui2.dock-mini #goal-strip.open #goal .g-text { display: block !important; height: auto; max-height: 30vh; overflow-y: auto; flex: 1 0 100%; }
 body.ui2.dock-mini #goal-strip.open #goal .g-title { white-space: normal; }
+
+/* ---- 3/12 pomeriggio: riserve 2 a 2, scheda aperta grande, Aiuto piccolo in alto a sinistra ---- */
+#mini { display: grid !important; grid-template-columns: repeat(2, auto); gap: 4px 6px; justify-content: end; }
+#mini span { text-align: center; }
+body.ui2.dock-mini #mini { grid-template-columns: repeat(4, auto); }
+#tab-help.help-top { position: fixed; top: 8px; left: 8px; z-index: 40; width: 40px; height: 40px; min-width: 0; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(250, 242, 222, 0.96); color: var(--sanguine); border: 2px solid var(--sanguine); box-shadow: 0 2px 6px rgba(40, 20, 10, 0.3); }
+#tab-help.help-top span { display: none; }
+#tab-help.help-top svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#tab-help.help-top.on { background: var(--sanguine); color: var(--paper); }
+body.ui2 #coach { left: 56px !important; }
+body.ui2 #cards > .card > header { cursor: pointer; }
+body.ui2 #cards > .card > header h3::after { content: "  ▾"; font-size: 0.8em; opacity: 0.7; }
+@media not all and (orientation: landscape) and (min-width: 700px) {
+  body.ui2.card-on #dock { max-height: none; }
+  body.ui2.card-on #cards { flex: 0 0 auto; max-height: 46vh; overflow-y: auto; overscroll-behavior: contain; }
+  body.ui2.card-on #goal-strip #goal .g-text, body.ui2.card-on #goal-strip .g-more, body.ui2.card-on #g-ticker, body.ui2.card-on #goal .g-head button { display: none !important; }
+  body.ui2.card-on #goal-strip { padding-top: 3px; padding-bottom: 4px; }
+}

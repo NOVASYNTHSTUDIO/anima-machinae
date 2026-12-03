@@ -74,8 +74,11 @@
     b.onclick = () => { if (k === "help") { helpOn = !coachShown; if (helpOn) helpStep = S.step; else if (S.step < AUTO_STEPS) { G.off = true; saveG(); } stuckNudge(false); lastAdv = ""; return; }
       if (G.mini) { if (sheet && G.tab === k) setSheet(false); else { setTab(k); setSheet(true); } renderTabs(); return; }
       setTab(G.tab === k ? null : k); };
-    tabsEl.appendChild(b); tabBtn[k] = b;
+    if (k === "help") { b.classList.add("help-top"); document.body.appendChild(b); } else tabsEl.appendChild(b); tabBtn[k] = b;
   }
+  // un tocco sul titolo della scheda aperta la richiude
+  cards.addEventListener("click", e => { const h = e.target.closest(".card > header"); if (!h || e.target.closest("button,a,input,select")) return;
+    if (G.mini) setSheet(false); else setTab(null); });
   const cardOf = k => k === "panel" ? $("panel") : cards.querySelector('.card[data-k="' + k + '"]');
   let prevTab = "build";
   function setTab(k) {
@@ -88,6 +91,7 @@
     if (G.tab === "panel" && !sel) G.tab = prevTab || "build";
     for (const [k] of TABS) if (tabBtn[k]) tabBtn[k].classList.toggle("on", k === "help" ? coachShown : G.tab === k && (!G.mini || sheet));
     cards.querySelectorAll(":scope > .card").forEach(c => c.classList.toggle("tab-on", c === cardOf(G.tab)));
+    document.body.classList.toggle("card-on", !!G.tab && !G.mini);
   }
   let lastSel = S.selected;
   function watchSel() {
@@ -388,7 +392,6 @@
     const cell = adv.cell || (adv.ring && (adv.ring.f === undefined || adv.ring.f === S.face) ? adv.ring : null) || (adv.drag && adv.drag.a);
     if (!cell) { arrow.hidden = true; window.__guida.act = { kind: "none" }; return; }
     let p = scr(cell.x, cell.y); const R = p.R;
-    if (R.height < innerHeight * 0.55 && innerWidth < 700 && G.tab && G.tab !== "panel" && collapsedFor !== lastAdv) { collapsedFor = lastAdv; setTab(null); } // telefono: si chiude il pannello per vedere il foglio
     const inView = (q) => q.x > R.left + 20 && q.x < R.right - 20 && q.y > R.top + (coachShown ? coach.offsetHeight + 14 : 20) && q.y < R.bottom - 20;
     if (!inView(p) || (adv.drag && !inView(scr(adv.drag.b.x, adv.drag.b.y)))) { if (adv.drag) panTo((adv.drag.a.x + adv.drag.b.x) / 2, (adv.drag.a.y + adv.drag.b.y) / 2, { w: Math.abs(adv.drag.a.x - adv.drag.b.x), h: Math.abs(adv.drag.a.y - adv.drag.b.y) }); else panTo(cell.x, cell.y); p = scr(cell.x, cell.y); }
     const half = a.GRID * p.z * 0.55;
