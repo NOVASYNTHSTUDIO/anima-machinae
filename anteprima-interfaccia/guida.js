@@ -41,10 +41,20 @@
   const mini = document.createElement("div"); mini.id = "mini"; $("dock-head").appendChild(mini);
   // pulsantino: riduce i pannelli a una striscia bassa (obiettivo + icone) per vedere tutta la mappa, e li riapre
   const shrink = document.createElement("button"); shrink.id = "b-shrink"; shrink.type = "button"; $("dock-head").appendChild(shrink);
-  function setMiniDock(on) { G.mini = !!on; saveG(); document.body.classList.toggle("dock-mini", G.mini);
+  function setMiniDock(on) { G.mini = !!on; saveG(); document.body.classList.toggle("dock-mini", G.mini); if (typeof setSheet === "function") setSheet(false); goalCard.classList.remove("open");
     shrink.textContent = G.mini ? T("▴ Apri", "▴ Open") : T("▾ Riduci", "▾ Shrink");
     shrink.title = G.mini ? T("Riapri i pannelli a metà schermo", "Open the panels to half screen") : T("Riduci i pannelli: la mappa prende quasi tutto lo schermo", "Shrink the panels: the map takes almost the whole screen"); }
   shrink.onclick = () => setMiniDock(!G.mini);
+  // da ridotto: un tocco su un'icona apre quella scheda sopra la striscia (max metà schermo), un altro tocco la richiude
+  let sheet = false;
+  function setSheet(on) { sheet = !!on && G.mini; document.body.classList.toggle("sheet-on", sheet); if (sheet) { sizeSheet(); cards.scrollTop = 0; } }
+  function sizeSheet() { if (!sheet) { cards.style.removeProperty("bottom"); cards.style.removeProperty("max-height"); return; }
+    const top = dock.getBoundingClientRect().top; cards.style.bottom = Math.max(0, innerHeight - top) + "px"; cards.style.maxHeight = Math.max(120, top - innerHeight * 0.5) + "px"; }
+  addEventListener("resize", sizeSheet);
+  // scelta una macchina da costruire, la scheda si richiude da sola: il foglio torna libero per posarla
+  cards.addEventListener("click", e => { if (sheet && e.target.closest('[id^="pal-"]')) setTimeout(() => setSheet(false), 0); });
+  // da ridotto: un tocco sul titolo dell'obiettivo mostra il testo intero (la striscia cresce solo verso l'alto, le icone restano ferme)
+  goalCard.addEventListener("click", e => { if (G.mini && !e.target.closest("button,a,#g-text")) toggleGoal(); });
 
   const ICO = {
     build: '<path d="M14 4l6 6-3 3-6-6zM12.5 8.5L4 17l3 3 8.5-8.5"/>',
@@ -62,7 +72,7 @@
     const b = document.createElement("button"); b.id = "tab-" + k; b.type = "button";
     b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[k] + "</svg><span>" + T(it, en) + "</span>";
     b.onclick = () => { if (k === "help") { helpOn = !coachShown; if (helpOn) helpStep = S.step; else if (S.step < AUTO_STEPS) { G.off = true; saveG(); } stuckNudge(false); lastAdv = ""; return; }
-      if (G.mini) { setMiniDock(false); setTab(k); return; } // dalla striscia bassa: un'icona riapre i pannelli su quel gruppo
+      if (G.mini) { if (sheet && G.tab === k) setSheet(false); else { setTab(k); setSheet(true); } renderTabs(); return; }
       setTab(G.tab === k ? null : k); };
     tabsEl.appendChild(b); tabBtn[k] = b;
   }
@@ -76,14 +86,14 @@
     const sel = S.selected >= 0 && S.machines.has(S.selected);
     tabBtn.panel.hidden = !sel;
     if (G.tab === "panel" && !sel) G.tab = prevTab || "build";
-    for (const [k] of TABS) if (tabBtn[k]) tabBtn[k].classList.toggle("on", k === "help" ? coachShown : G.tab === k);
+    for (const [k] of TABS) if (tabBtn[k]) tabBtn[k].classList.toggle("on", k === "help" ? coachShown : G.tab === k && (!G.mini || sheet));
     cards.querySelectorAll(":scope > .card").forEach(c => c.classList.toggle("tab-on", c === cardOf(G.tab)));
   }
   let lastSel = S.selected;
   function watchSel() {
     if (S.selected === lastSel) return; lastSel = S.selected;
-    if (S.selected >= 0) { if (G.tab !== "panel") prevTab = G.tab || prevTab; G.tab = "panel"; cards.scrollTop = 0; if (G.mini) setMiniDock(false); }
-    else if (G.tab === "panel") G.tab = prevTab || "build";
+    if (S.selected >= 0) { if (G.tab !== "panel") prevTab = G.tab || prevTab; G.tab = "panel"; cards.scrollTop = 0; if (G.mini) setSheet(true); }
+    else if (G.tab === "panel") { G.tab = prevTab || "build"; if (G.mini) setSheet(false); }
     renderTabs();
   }
   if (G.tab === "panel") G.tab = "build";
@@ -443,7 +453,7 @@
   let lastAnim = 0;
   function loop() {
     try {
-      watchSel(); renderMini(); renderTicker();
+      watchSel(); renderMini(); renderTicker(); sizeSheet();
       if (S.step !== lastStep) { if (S.step === lastStep + 1) celebrate(lastStep); lastStep = S.step; stepSince = performance.now(); lastAdv = ""; stuckNudge(false); }
       maybeTour();
       render();
