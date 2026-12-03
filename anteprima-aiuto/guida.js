@@ -194,6 +194,9 @@
     return null;
   }
   const starved = m => m.idle === "E = 0" || (S.powerK ?? 1) < 0.35;
+  // n+1 appena fatto: il consiglio sparisce e si lascia lavorare la macchina 45 s prima di chiedere ancora (coerenza 3/12)
+  const upSeen = new Map(), upDone = new Map();
+  const upWait = m => { const L = upSeen.get(m.uid); if (L !== undefined && m.level > L) { upDone.set(m.uid, ((S.simT || 0) * 1000)); upSeen.delete(m.uid); } const t = upDone.get(m.uid); return t !== undefined && ((S.simT || 0) * 1000) - t < 45000; };
   function solveMake(mat, d) {
     if (d > 6) return null; const md = a.materials[mat]; if (!md) return null;
     const sup = suppliers(mat);
@@ -220,7 +223,8 @@
             if (st) { const r = drag(f, st); if (r) { r.text = T(`La Cassa si prende ${mn(i)} che serve qui. Taglia il nastro: trascina di nuovo il dito da «${nm(f.type)}» a «${nm(st.type)}».`, `The storage takes the ${mn(i)} needed here. Cut the belt: drag again from «${nm(f.type)}» to «${nm(st.type)}».`); r.sub = ""; return r; } }
           } }
         if (c.missK === i && String(c.idle).startsWith("manca") && a.uiOn("upgrade")) { // arriva, ma troppo poco: si potenzia chi lo porta (il piu' basso)
-          const fe = linksTo(c).filter(x => makes(x, i) && !x.idle && x.level < 10).sort((u, w) => u.level - w.level)[0];
+          const fe = linksTo(c).filter(x => makes(x, i) && !x.idle && x.level < 10 && !upWait(x)).sort((u, w) => u.level - w.level)[0];
+          if (fe) upSeen.set(fe.uid, fe.level);
           if (fe && S.pools.parti >= fe.upCost()) return openM(fe, { el: "#b-up", text: T(`«${nm(fe.type)}» lavora troppo piano: premi «n + 1», porterà più ${mn(i)}.`, `«${nm(fe.type)}» is slow: press «n + 1» so it brings more ${mn(i)}.`) });
           if (fe && fe.level < 4) return { ring: ringOf(fe), text: T(`«${nm(fe.type)}» porta poco ${mn(i)}. Quando avrai ${fe.upCost()} π, tocca «${nm(fe.type)}» e premi «n + 1».`, `«${nm(fe.type)}» brings too little ${mn(i)}. When you have ${fe.upCost()} π, tap it and press «n + 1».`), sub: T("Intanto le macchine lavorano piano. Ora hai ", "Meanwhile the machines work slowly. You have ") + Math.floor(S.pools.parti) + " π" }; }
         continue; }
