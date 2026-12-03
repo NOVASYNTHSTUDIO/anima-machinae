@@ -100,3 +100,19 @@ body.ui2 #goal-strip { display: flex !important; }
 body.c-bot #coach, body.c-bot #coach * { pointer-events: none !important; }
 body.ui2 #dock-head, body.ui2 #goal-strip, #tabs { flex-shrink: 0; }
 body.ui2 #goal-strip:not(.open) #goal .g-prog { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* ---- pannelli ridotti: striscia bassa con obiettivo e icone, la mappa prende quasi tutto lo schermo ---- */
+#b-shrink { flex: 0 0 auto; border-radius: 999px; padding: 3px 12px; font-size: 0.88rem; font-weight: 600; }
+body.ui2 #dock-head { flex-wrap: nowrap; } body.ui2 #dock-head #mini { flex: 1; }
+body.ui2.dock-mini #app { flex-direction: column !important; }
+body.ui2.dock-mini #dock { flex: 0 0 auto !important; max-height: none; border-left: 0 !important; border-top: 2px solid var(--sanguine-soft); }
+body.ui2.dock-mini #cards, body.ui2.dock-mini #dock-head .title { display: none !important; }
+body.ui2.dock-mini #dock-head { padding-top: 4px; padding-bottom: 0; }
+body.ui2.dock-mini #goal-strip { padding: 3px 8px 4px; margin-bottom: 3px; }
+body.ui2.dock-mini #goal-strip #goal { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+body.ui2.dock-mini #goal-strip #goal .g-text, body.ui2.dock-mini #goal-strip #goal .g-prog, body.ui2.dock-mini #goal-strip .g-more, body.ui2.dock-mini #goal .g-head button { display: none !important; }
+body.ui2.dock-mini #goal-strip #goal .g-title { font-size: 1rem; }
+body.ui2.dock-mini #goal-strip #goal .g-bar { flex: 1 0 100%; margin-top: 1px; }
+body.ui2.dock-mini #tabs { padding-bottom: max(4px, env(safe-area-inset-bottom)); }
+@media (orientation: landscape) and (min-width: 700px) { body.ui2.dock-mini #tabs button { flex-direction: row; gap: 6px; font-size: 0.85rem; } body.ui2.dock-mini #tabs button svg { width: 22px; height: 22px; } }
+body.ui2.dock-mini #tabs button.on:not(#tab-help) { background: rgba(232, 214, 176, 0.86); color: var(--sanguine); border-color: var(--sanguine-soft); }

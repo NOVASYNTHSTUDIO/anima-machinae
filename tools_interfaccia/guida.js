@@ -30,6 +30,12 @@
   const toggleGoal = () => { goalCard.classList.toggle("open"); };
   gText.addEventListener("click", toggleGoal); more.onclick = toggleGoal;
   const mini = document.createElement("div"); mini.id = "mini"; $("dock-head").appendChild(mini);
+  // pulsantino: riduce i pannelli a una striscia bassa (obiettivo + icone) per vedere tutta la mappa, e li riapre
+  const shrink = document.createElement("button"); shrink.id = "b-shrink"; shrink.type = "button"; $("dock-head").appendChild(shrink);
+  function setMiniDock(on) { G.mini = !!on; saveG(); document.body.classList.toggle("dock-mini", G.mini);
+    shrink.textContent = G.mini ? T("▴ Apri", "▴ Open") : T("▾ Riduci", "▾ Shrink");
+    shrink.title = G.mini ? T("Riapri i pannelli a metà schermo", "Open the panels to half screen") : T("Riduci i pannelli: la mappa prende quasi tutto lo schermo", "Shrink the panels: the map takes almost the whole screen"); }
+  shrink.onclick = () => setMiniDock(!G.mini);
 
   const ICO = {
     build: '<path d="M14 4l6 6-3 3-6-6zM12.5 8.5L4 17l3 3 8.5-8.5"/>',
@@ -47,6 +53,7 @@
     const b = document.createElement("button"); b.id = "tab-" + k; b.type = "button";
     b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[k] + "</svg><span>" + T(it, en) + "</span>";
     b.onclick = () => { if (k === "help") { helpOn = !coachShown; if (helpOn) helpStep = S.step; else if (S.step < AUTO_STEPS) { G.off = true; saveG(); } stuckNudge(false); lastAdv = ""; return; }
+      if (G.mini) { setMiniDock(false); setTab(k); return; } // dalla striscia bassa: un'icona riapre i pannelli su quel gruppo
       setTab(G.tab === k ? null : k); };
     tabsEl.appendChild(b); tabBtn[k] = b;
   }
@@ -66,12 +73,12 @@
   let lastSel = S.selected;
   function watchSel() {
     if (S.selected === lastSel) return; lastSel = S.selected;
-    if (S.selected >= 0) { if (G.tab !== "panel") prevTab = G.tab || prevTab; G.tab = "panel"; cards.scrollTop = 0; }
+    if (S.selected >= 0) { if (G.tab !== "panel") prevTab = G.tab || prevTab; G.tab = "panel"; cards.scrollTop = 0; if (G.mini) setMiniDock(false); }
     else if (G.tab === "panel") G.tab = prevTab || "build";
     renderTabs();
   }
   if (G.tab === "panel") G.tab = "build";
-  renderTabs();
+  setMiniDock(G.mini); renderTabs();
 
   function renderMini() {
     const p = S.pools, out = [];
