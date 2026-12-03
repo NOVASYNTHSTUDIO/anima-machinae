@@ -68,6 +68,8 @@ body { margin: 0; background: var(--paper); color: var(--sanguine); font-family:
   padding: 8px 14px; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #5a1e0e; text-align: center; box-shadow: 0 4px 16px rgba(60, 30, 10, 0.3); max-width: 80vw; }
 #tip b { display: block; font-size: 1.5rem; line-height: 1.15; } #tip span { display: block; font-size: 0.95rem; opacity: 0.85; margin-top: 2px; }
 #tip[hidden] { display: none; }
+#b-undo { position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - 14px)); background: rgba(250, 242, 222, 0.97); border: 2px solid var(--sanguine); border-radius: 14px; padding: 8px 14px; font: 600 1rem system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #5a1e0e; box-shadow: 0 4px 16px rgba(60, 30, 10, 0.3); cursor: pointer; white-space: nowrap; }
+#b-undo[hidden] { display: none; }
 #goal .g-head { display: flex; align-items: center; gap: 8px; } #goal .g-head .g-step { white-space: nowrap; }
 #goal .g-head button { min-width: 36px; min-height: 30px; padding: 0 10px; font-weight: 700; font-size: 1.05rem; }
 #goal .g-head button:disabled { opacity: 0.3; }
@@ -190,6 +192,7 @@ body.verso #dock { background: #2e2123; } body.verso .card { background: rgba(58
   <canvas id="c" aria-label="Il foglio: mondo di gioco su papiro"></canvas>
   <div id="hint">Tocca il vuoto per costruire · trascina da una macchina all'altra per collegare · trascina il foglio per muoverti</div>
   <div id="tip" hidden></div>
+  <button id="b-undo" hidden></button>
   <button id="b-dock" class="pill">☰ Pannelli</button>
 </div>
 <div id="dock">
@@ -1440,10 +1443,27 @@ function endPtr(e) {
   if (press.from && press.moved && target && target !== press.from) { if (link(press.from.uid, target.uid)) flash("Collegato: " + press.from.def.name + " → " + target.def.name); else { unlink(press.from.uid, target.uid); Snd.link(); flash("Nastro tagliato: " + press.from.def.name + " → " + target.def.name); } }
   else if (!press.moved) {
     if (target) showPanel(target);
-    else { const m = place(S.selectedType, c.x, c.y); if (m) { const dep = S.deposits.get(key(c.x, c.y)); if (m.def.category === "estrazione" && !dep) flash("Una macchina d'estrazione va posata su un giacimento."); } }
+    else { const cst = defOf(S.selectedType) ? costOf(S.selectedType) : 0, m = place(S.selectedType, c.x, c.y); if (m) { undoOffer(m, cst); const dep = S.deposits.get(key(c.x, c.y)); if (m.def.category === "estrazione" && !dep) flash("Una macchina d'estrazione va posata su un giacimento."); } }
   }
   press = null; dragLine = null;
 }
+// appena posata, per 5 secondi la macchina si puo' annullare gratis (rimborso pieno)
+let undo = null;
+function undoOffer(m, cost) { undo = { uid: m.uid, cost, t: performance.now() }; undoPos(); }
+function undoPos() {
+  const b = $("b-undo"), m = undo && S.machines.get(undo.uid);
+  if (!m || performance.now() - undo.t > 5000 || m.face !== S.face) { b.hidden = true; if (!m || performance.now() - undo.t > 5000) undo = null; return; }
+  const left = Math.ceil(5 - (performance.now() - undo.t) / 1000);
+  b.textContent = LANG === "en" ? "Machine built, undo (" + left + ")" : "Macchina creata, annulla (" + left + ")";
+  b.style.left = Math.max(110, Math.min(W - 110, (m.x * GRID - cam.x) * cam.z + W / 2)) + "px";
+  b.style.top = Math.max(60, (m.y * GRID - GRID * 0.5 - cam.y) * cam.z + H / 2) + "px"; b.hidden = false;
+}
+$("b-undo").onclick = () => {
+  const m = undo && S.machines.get(undo.uid); if (!m || performance.now() - undo.t > 5000) { undo = null; $("b-undo").hidden = true; return; }
+  S.pools.parti += undo.cost; S.machines.delete(m.uid); S.links = S.links.filter(l => l.from !== m.uid && l.to !== m.uid);
+  if (S.selected === m.uid) showPanel(null); psiTimer = 99; undo = null; $("b-undo").hidden = true;
+  flash(LANG === "en" ? "Machine removed, parts returned." : "Macchina tolta, parti restituite.");
+};
 function tipAt(sx, sy) { // cosa c'e' sotto il dito o il mouse
   const c = cellOf(toWorld(sx, sy)), m = machineAt(c.x, c.y), tip = $("tip");
   let t = null;
@@ -2218,7 +2238,7 @@ let acc = 0, lastT = performance.now(), hudT = 0;
 function frame(now) {
   const dt = Math.min(0.25, (now - lastT) / 1000); lastT = now; acc += dt;
   while (acc >= TICK) { acc -= TICK; tick(TICK); }
-  camStep(); observe(); draw(now); Snd.frame(); arkFrame(now);
+  camStep(); observe(); draw(now); Snd.frame(); arkFrame(now); if (undo) undoPos();
   if (now - hudT > 200) { hudT = now; updateHud(); }
   requestAnimationFrame(frame);
 }
