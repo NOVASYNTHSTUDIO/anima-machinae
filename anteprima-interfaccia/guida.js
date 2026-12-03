@@ -27,16 +27,17 @@
   document.querySelectorAll(".card.compact").forEach(c => c.classList.remove("compact"));
   const more = document.createElement("button"); more.className = "g-more"; goalCard.appendChild(more);
   const gText = $("g-text");
-  const toggleGoal = () => { goalCard.classList.toggle("open"); };
+  const toggleGoal = () => { goalCard.classList.toggle("open"); if (goalCard.classList.contains("open") && !G.mini && G.tab) setTab(null); };
   gText.addEventListener("click", toggleGoal); more.onclick = toggleGoal;
   // avvisi dell'obiettivo (energia, cosa manca...): una sola riga fissa; se il testo non entra scorre di lato a ciclo, come i titoli del TG
   const gProg = $("g-prog"), ticker = document.createElement("div"); ticker.id = "g-ticker"; ticker.innerHTML = "<span></span>"; gProg.after(ticker);
-  const tSpan = ticker.firstChild;
+  const tSpan = ticker.firstChild; let tickUntil = 0;
   function renderTicker() {
     const t = gProg.textContent.replace(/\s+/g, " ").trim(); if (tSpan.dataset.t === t) return;
+    if (ticker.classList.contains("run") && Date.now() < tickUntil) return; // un avviso lungo scorre almeno 3 volte prima di cambiare
     tSpan.dataset.t = t; tSpan.textContent = t; ticker.classList.remove("run"); tSpan.style.removeProperty("--d"); tSpan.style.removeProperty("--w");
     const over = tSpan.scrollWidth - ticker.clientWidth;
-    if (over > 4) { tSpan.textContent = t + "     ·     " + t; const w = tSpan.scrollWidth / 2; tSpan.style.setProperty("--w", -w + "px"); tSpan.style.setProperty("--d", Math.max(8, w / 45) + "s"); ticker.classList.add("run"); }
+    if (over > 4) { tSpan.textContent = t + "     ·     " + t; const w = tSpan.scrollWidth / 2; tSpan.style.setProperty("--w", -w + "px"); tSpan.style.setProperty("--d", Math.max(8, w / 45) + "s"); ticker.classList.add("run"); tickUntil = Date.now() + 3 * Math.max(8, w / 45) * 1000; }
   }
   const mini = document.createElement("div"); mini.id = "mini"; $("dock-head").appendChild(mini);
   // pulsantino: riduce i pannelli a una striscia bassa (obiettivo + icone) per vedere tutta la mappa, e li riapre
@@ -54,7 +55,7 @@
   // scelta una macchina da costruire, la scheda si richiude da sola: il foglio torna libero per posarla
   cards.addEventListener("click", e => { if (sheet && e.target.closest('[id^="pal-"]')) setTimeout(() => setSheet(false), 0); });
   // da ridotto: un tocco sul titolo dell'obiettivo mostra il testo intero (la striscia cresce solo verso l'alto, le icone restano ferme)
-  goalCard.addEventListener("click", e => { if (G.mini && !e.target.closest("button,a,#g-text")) toggleGoal(); });
+  goalCard.addEventListener("click", e => { if (e.target.closest("button,a,#g-text")) return; if (!G.mini && G.tab && !goalCard.classList.contains("open")) setTab(null); toggleGoal(); });
 
   const ICO = {
     build: '<path d="M14 4l6 6-3 3-6-6zM12.5 8.5L4 17l3 3 8.5-8.5"/>',
@@ -81,7 +82,7 @@
     if (G.mini) setSheet(false); else setTab(null); });
   const cardOf = k => k === "panel" ? $("panel") : cards.querySelector('.card[data-k="' + k + '"]');
   let prevTab = "build";
-  function setTab(k) {
+  function setTab(k) { if (k && !G.mini) goalCard.classList.remove("open");
     if (k !== "panel" && G.tab !== "panel") prevTab = G.tab || prevTab;
     G.tab = k; if (k !== "panel") saveG(); renderTabs();
   }
