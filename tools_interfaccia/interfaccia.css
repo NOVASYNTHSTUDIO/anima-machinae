@@ -130,3 +130,10 @@ body.ui2 #goal-strip .g-more[hidden] { display: inline-block !important; visibil
 body.ui2.dock-mini #g-ticker { display: none; }
 @media (max-width: 640px) { body.ui2 #goal-strip #goal .g-text { height: 2.8em; } }
 @media (prefers-reduced-motion: reduce) { #g-ticker.run span { animation: none; } #g-ticker { overflow-x: auto; } }
+
+/* ---- da ridotto: la scheda toccata si apre sopra la striscia, al massimo fino a metà schermo; obiettivo e icone restano fermi ---- */
+body.ui2.dock-mini.sheet-on #cards { display: block !important; box-sizing: border-box; position: fixed; left: 0; right: 0; bottom: 0; max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; z-index: 30; padding: 8px 10px 10px; background: #dcc596; border-top: 2px solid var(--sanguine-soft); border-radius: 14px 14px 0 0; box-shadow: 0 -6px 18px rgba(40, 20, 10, 0.35); }
+body.ui2.dock-mini.sheet-on #tabs button.on:not(#tab-help) { background: var(--sanguine); color: #f3e6c8; }
+body.ui2.dock-mini #goal-strip { cursor: pointer; }
+body.ui2.dock-mini #goal-strip.open #goal .g-text { display: block !important; height: auto; max-height: 30vh; overflow-y: auto; flex: 1 0 100%; }
+body.ui2.dock-mini #goal-strip.open #goal .g-title { white-space: normal; }
