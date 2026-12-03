@@ -155,3 +155,7 @@ body.ui2 #cards > .card > header h3::after { content: "  ▾"; font-size: 0.8em;
   body.ui2.card-on #goal-strip #goal .g-text, body.ui2.card-on #goal-strip .g-more, body.ui2.card-on #g-ticker, body.ui2.card-on #goal .g-head button { display: none !important; }
   body.ui2.card-on #goal-strip { padding-top: 3px; padding-bottom: 4px; }
 }
+
+/* ---- obiettivo toccato: si espande e mostra tutto il testo (max metà schermo, poi scorre); le icone restano ferme in basso ---- */
+body.ui2 #goal-strip { cursor: pointer; }
+body.ui2 #goal-strip.open #goal .g-text { height: auto !important; max-height: 45vh; overflow-y: auto; }
