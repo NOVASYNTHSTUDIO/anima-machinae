@@ -29,6 +29,15 @@
   const gText = $("g-text");
   const toggleGoal = () => { goalCard.classList.toggle("open"); };
   gText.addEventListener("click", toggleGoal); more.onclick = toggleGoal;
+  // avvisi dell'obiettivo (energia, cosa manca...): una sola riga fissa; se il testo non entra scorre di lato a ciclo, come i titoli del TG
+  const gProg = $("g-prog"), ticker = document.createElement("div"); ticker.id = "g-ticker"; ticker.innerHTML = "<span></span>"; gProg.after(ticker);
+  const tSpan = ticker.firstChild;
+  function renderTicker() {
+    const t = gProg.textContent.replace(/\s+/g, " ").trim(); if (tSpan.dataset.t === t) return;
+    tSpan.dataset.t = t; tSpan.textContent = t; ticker.classList.remove("run"); tSpan.style.removeProperty("--d"); tSpan.style.removeProperty("--w");
+    const over = tSpan.scrollWidth - ticker.clientWidth;
+    if (over > 4) { tSpan.textContent = t + "     ·     " + t; const w = tSpan.scrollWidth / 2; tSpan.style.setProperty("--w", -w + "px"); tSpan.style.setProperty("--d", Math.max(8, w / 45) + "s"); ticker.classList.add("run"); }
+  }
   const mini = document.createElement("div"); mini.id = "mini"; $("dock-head").appendChild(mini);
   // pulsantino: riduce i pannelli a una striscia bassa (obiettivo + icone) per vedere tutta la mappa, e li riapre
   const shrink = document.createElement("button"); shrink.id = "b-shrink"; shrink.type = "button"; $("dock-head").appendChild(shrink);
@@ -434,7 +443,7 @@
   let lastAnim = 0;
   function loop() {
     try {
-      watchSel(); renderMini();
+      watchSel(); renderMini(); renderTicker();
       if (S.step !== lastStep) { if (S.step === lastStep + 1) celebrate(lastStep); lastStep = S.step; stepSince = performance.now(); lastAdv = ""; stuckNudge(false); }
       maybeTour();
       render();

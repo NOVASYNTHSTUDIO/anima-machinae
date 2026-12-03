@@ -116,3 +116,17 @@ body.ui2.dock-mini #goal-strip #goal .g-bar { flex: 1 0 100%; margin-top: 1px; }
 body.ui2.dock-mini #tabs { padding-bottom: max(4px, env(safe-area-inset-bottom)); }
 @media (orientation: landscape) and (min-width: 700px) { body.ui2.dock-mini #tabs button { flex-direction: row; gap: 6px; font-size: 0.85rem; } body.ui2.dock-mini #tabs button svg { width: 22px; height: 22px; } }
 body.ui2.dock-mini #tabs button.on:not(#tab-help) { background: rgba(232, 214, 176, 0.86); color: var(--sanguine); border-color: var(--sanguine-soft); }
+
+/* ---- finestra obiettivo ad ALTEZZA FISSA: gli avvisi non spostano mai la striscia di icone ---- */
+body.ui2 #goal-strip #goal .g-prog { display: none !important; }
+#g-ticker { height: 1.35em; line-height: 1.35em; overflow: hidden; white-space: nowrap; font-style: italic; font-weight: 600; font-size: 0.92rem; position: relative; }
+#g-ticker span { display: inline-block; white-space: pre; }
+#g-ticker.run span { animation: gtick var(--d, 12s) linear infinite; }
+@keyframes gtick { from { transform: translateX(0); } to { transform: translateX(var(--w, -50%)); } }
+body.ui2 #goal-strip #goal .g-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.ui2 #goal-strip #goal .g-text { height: 4.2em; line-height: 1.4em; }
+body.ui2 #goal-strip.open #goal .g-text { display: block; overflow-y: auto; -webkit-line-clamp: unset; overscroll-behavior: contain; }
+body.ui2 #goal-strip .g-more[hidden] { display: inline-block !important; visibility: hidden; }
+body.ui2.dock-mini #g-ticker { display: none; }
+@media (max-width: 640px) { body.ui2 #goal-strip #goal .g-text { height: 2.8em; } }
+@media (prefers-reduced-motion: reduce) { #g-ticker.run span { animation: none; } #g-ticker { overflow-x: auto; } }
