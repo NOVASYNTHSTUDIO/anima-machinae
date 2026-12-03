@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "VIBRANIAM ANIMA MACHINAE",
+  "short_name": "Anima Machinae",
+  "description": "Costruisci macchine su un papiro vivo, foglio dopo foglio, fino all'Arca che lascerà il pianeta.",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#e8d6b0",
+  "theme_color": "#9a3a20",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
