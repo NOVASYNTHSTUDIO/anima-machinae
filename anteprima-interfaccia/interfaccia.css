@@ -164,3 +164,9 @@ body.ui2 #goal-strip.open #goal .g-text { height: auto !important; max-height: 4
 #tab-rank.rank-top { left: 54px; }
 body.ui2 #coach { left: 102px !important; }
 #tabs button.c-blink { animation: cpulse 1.2s ease-in-out infinite; border-color: var(--sanguine); }
+
+/* ---- telefono: fumetto e tastini in alto più in basso, lontani dalla telecamera frontale ---- */
+@media (max-width: 640px), (max-height: 500px) {
+  body.ui2 #coach { top: calc(env(safe-area-inset-top, 0px) + 44px) !important; }
+  button.help-top { top: calc(env(safe-area-inset-top, 0px) + 44px) !important; }
+}
