@@ -7,6 +7,7 @@ const { chromium } = require('playwright');
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: +W, height: +H } });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto(URL); await p.waitForTimeout(1500);
+  if (process.env.MINI) await p.click('#b-shrink'); // pannelli ridotti
   const run = s => p.evaluate(s => { for (let i = 0; i < s * 10; i++) window.__am.tick(0.1); }, s);
   let lastStep = -1, same = 0, lastTxt = '', actions = 0, sim = 0;
   for (let it = 0; it < 3000; it++) {
