@@ -1,0 +1,102 @@
+/* ANTEPRIMA INTERFACCIA (3/12/2026): un solo pannello alla volta, scelto da una fila di icone.
+   Obiettivo e riserve principali sempre in vista. Guida con freccia lampeggiante. Attivo solo con body.ui2 (lo mette guida.js). */
+
+/* ---- struttura: il papiro prende tutto lo spazio che resta ---- */
+body.ui2 #stage { flex: 1 1 auto; }
+body.ui2 #dock { flex: 0 1 auto; max-height: 58%; }
+@media (orientation: landscape) and (min-width: 700px) {
+  body.ui2 #dock { flex: 0 0 clamp(330px, 34vw, 460px); max-height: none; }
+}
+body.ui2 #app.dock-off #dock { display: flex; }
+body.ui2 #b-dock, body.ui2 #b-hide, body.ui2 #tray, body.ui2 .card > header .x, body.ui2 .card > header .zoom { display: none !important; }
+
+/* ---- testata: grado a sinistra, riserve principali a destra ---- */
+body.ui2 #dock-head { padding-top: 6px; padding-bottom: 2px; }
+body.ui2 #dock-head .title { font-size: 1.05rem; } body.ui2 #lvl-rank { font-size: 1.1rem; }
+#mini { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; font-variant-numeric: tabular-nums; }
+#mini span { border: 1.5px solid var(--sanguine-soft); border-radius: 10px; padding: 2px 8px; font-size: 1rem; font-weight: 700; background: var(--bar-bg); white-space: nowrap; }
+#mini span i { font-style: italic; font-weight: 600; margin-right: 3px; }
+#mini span.low { border-color: var(--sanguine); animation: cpulse 1.2s ease-in-out infinite; }
+
+/* ---- obiettivo: sempre in vista sopra le icone ---- */
+body.ui2 #goal-strip { margin: 2px 10px 4px; padding: 6px 10px 8px; background: rgba(240, 226, 196, 0.95); border: 1.5px solid var(--sanguine); border-radius: 14px; display: flex; flex-direction: column; gap: 4px; }
+body.ui2 #goal-strip > header { display: none; }
+body.ui2 #goal-strip #goal .g-title { font-size: 1.2rem; }
+body.ui2 #goal-strip #goal .g-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 0.95rem; cursor: pointer; }
+body.ui2 #goal-strip.open #goal .g-text { display: block; -webkit-line-clamp: unset; }
+body.ui2 #goal-strip #goal .g-prog { font-size: 0.92rem; }
+body.ui2 #goal-strip .g-more { align-self: flex-end; font-size: 0.8rem; padding: 1px 10px; border-radius: 999px; }
+
+/* ---- fila di icone (gruppi di comandi) ---- */
+#tabs { display: flex; gap: 4px; padding: 2px 8px 6px; overflow-x: auto; scrollbar-width: none; }
+#tabs::-webkit-scrollbar { display: none; }
+#tabs button { flex: 1 0 auto; min-width: 52px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 6px 3px; border-radius: 12px; font-size: 0.74rem; line-height: 1.05; }
+#tabs button svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#tabs button.on { background: var(--sanguine); color: var(--paper); border-color: var(--sanguine); }
+#tabs button[hidden] { display: none; }
+#tabs button .dot { position: absolute; }
+body.verso #tabs button.on { background: var(--ink-verso); color: var(--verso); }
+
+/* ---- un solo pannello alla volta ---- */
+body.ui2 #cards { display: block; padding: 0 10px 10px; flex: 0 1 auto; min-height: 0; }
+body.ui2 #cards > .card { display: none !important; }
+body.ui2 #cards > .card.tab-on { display: flex !important; }
+body.ui2 #cards > .card > header h3 { font-size: 1.1rem; }
+body.ui2 #palette { max-height: none; }
+@media (orientation: landscape) and (min-width: 700px) { body.ui2 #cards { flex: 1 1 auto; } }
+
+/* ---- guida: fumetto, freccia, nastro da trascinare ---- */
+#coach { position: absolute; left: 8px; right: 8px; top: 8px; z-index: 4; display: flex; gap: 10px; align-items: flex-start; background: rgba(250, 242, 222, 0.97); border: 2px solid var(--sanguine); border-radius: 16px; padding: 10px 12px; box-shadow: 0 4px 18px rgba(60, 30, 10, 0.3); color: #5a1e0e; font-family: var(--math); }
+#coach[hidden] { display: none; }
+#coach .c-ico { font-size: 1.6rem; line-height: 1; }
+#coach .c-txt { flex: 1; font-size: 1.15rem; line-height: 1.3; font-weight: 600; }
+#coach .c-txt small { display: block; font-size: 0.88rem; font-weight: 400; font-style: italic; opacity: 0.85; margin-top: 2px; }
+#coach .c-btns { display: flex; flex-direction: column; gap: 4px; }
+#coach .c-btns button { padding: 3px 10px; font-size: 0.85rem; }
+body.ui2.coach-on #hint { visibility: hidden; }
+#c-arrow { position: fixed; z-index: 6; width: 54px; height: 54px; margin: -54px 0 0 -27px; pointer-events: none; animation: cbounce 0.9s ease-in-out infinite; filter: drop-shadow(0 2px 3px rgba(60, 30, 10, 0.35)); }
+#c-arrow.up { margin-top: 0; animation-name: cbounceUp; }
+#c-arrow.up svg { transform: rotate(180deg); }
+#c-arrow[hidden], #c-drag[hidden] { display: none; }
+#c-ring { position: fixed; z-index: 5; pointer-events: none; border: 3px solid var(--sanguine); border-radius: 50%; animation: cring 1.1s ease-out infinite; }
+#c-ring[hidden] { display: none; }
+#c-drag { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
+.c-pulse { animation: cpulse 1s ease-in-out infinite !important; position: relative; z-index: 1; }
+@keyframes cpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(154, 58, 32, 0.0); } 50% { box-shadow: 0 0 0 5px rgba(154, 58, 32, 0.75); background: rgba(154, 58, 32, 0.22); } }
+@keyframes cbounce { 0%, 100% { transform: translateY(-6px); } 50% { transform: translateY(4px); } }
+@keyframes cbounceUp { 0%, 100% { transform: translateY(6px); } 50% { transform: translateY(-4px); } }
+@keyframes cring { from { transform: scale(0.7); opacity: 1; } to { transform: scale(1.25); opacity: 0.2; } }
+
+/* ---- festa per l'obiettivo compiuto ---- */
+#c-toast { position: fixed; left: 50%; top: 28%; z-index: 6; transform: translate(-50%, -50%); pointer-events: none; text-align: center; background: rgba(250, 242, 222, 0.97); border: 2.5px solid var(--sanguine); border-radius: 18px; padding: 12px 20px; box-shadow: 0 6px 26px rgba(60, 30, 10, 0.35); color: #5a1e0e; max-width: min(92vw, 460px); animation: ctoast 3.2s ease-out forwards; }
+#c-toast b { display: block; font-family: var(--display); font-size: 1.6rem; line-height: 1.1; }
+#c-toast span { display: block; font-size: 1rem; margin-top: 4px; }
+#c-toast[hidden] { display: none; }
+@keyframes ctoast { 0% { opacity: 0; transform: translate(-50%, -40%) scale(0.9); } 10% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---- primo giro dell'interfaccia (solo la prima volta) ---- */
+#c-tour { position: fixed; inset: 0; z-index: 8; pointer-events: none; }
+#c-tour[hidden] { display: none; }
+#c-tour .hole { position: fixed; border: 3px solid var(--sanguine); border-radius: 14px; box-shadow: 0 0 0 9999px rgba(40, 20, 8, 0.45); transition: all 0.35s; }
+#c-tour .box { position: fixed; left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 28px)); pointer-events: auto; background: rgba(250, 242, 222, 0.99); border: 2px solid var(--sanguine); border-radius: 16px; padding: 12px 14px; color: #5a1e0e; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 6px 26px rgba(60, 30, 10, 0.4); }
+#c-tour .box p { margin: 0; font-size: 1.15rem; line-height: 1.35; font-weight: 600; }
+#c-tour .box .row2 { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+#c-tour .box .row2 small { opacity: 0.8; }
+
+@media (max-width: 640px) {
+  #coach { padding: 7px 9px; gap: 6px; left: 6px; right: 6px; top: 6px; } #coach .c-ico { font-size: 1.25rem; }
+  #coach .c-txt { font-size: 1.02rem; } #coach .c-txt small { font-size: 0.82rem; }
+  body.ui2 #goal-strip { margin: 0 8px 3px; padding: 4px 8px 6px; gap: 2px; }
+  body.ui2 #goal-strip #goal .g-text { -webkit-line-clamp: 2; }
+  body.ui2 #goal-strip #goal .g-step { font-size: 0.7rem; }
+  body.ui2 #goal .g-head button { min-height: 24px; min-width: 30px; padding: 0 6px; }
+  #tabs button { min-width: 46px; padding: 3px 4px 2px; font-size: 0.68rem; } #tabs button svg { width: 22px; height: 22px; }
+  #mini span { font-size: 0.92rem; padding: 1px 6px; }
+  body.ui2 #goal-strip #goal .g-title { font-size: 1.05rem; }
+  body.ui2 #goal-strip #goal .g-text { font-size: 0.88rem; }
+}
+@media (prefers-reduced-motion: reduce) { #c-arrow, #c-ring, .c-pulse, #c-toast { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; } }
+body.ui2 #goal-strip { display: flex !important; }
+body.c-bot #coach, body.c-bot #coach * { pointer-events: none !important; }
+body.ui2 #dock-head, body.ui2 #goal-strip, #tabs { flex-shrink: 0; }
+body.ui2 #goal-strip:not(.open) #goal .g-prog { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
