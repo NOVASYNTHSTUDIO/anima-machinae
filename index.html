@@ -698,7 +698,9 @@ const windShare = () => { let n = 0; for (const m of S.machines.values()) if (m.
 // energia media prodotta al secondo (mulino: media dei lotti)
 const genRate = m => -(m.def.energy_base || 0) * m.tau * m.prod() * m.batch() * ventoMult() * (m.type === "mulino_vento" ? S.wind * windShare() * (m.wear >= 1 ? 0.3 : 1 - m.wear * 0.5) : 1);
 // la riserva di Energia ha un tetto: non si accumula all'infinito
-const partiRate = () => 0.1 / SLOW * (1 + 0.05 * S.step) * tierCost();
+// 3/12: Parti piu' veloci, soprattutto all'inizio: x3 al primo obiettivo, scende piano fino a x1,5 dal livello 30 in poi
+const partiBoost = () => 1.5 + 1.5 * Math.max(0, 1 - S.step / 29);
+const partiRate = () => 0.1 / SLOW * (1 + 0.05 * S.step) * tierCost() * partiBoost();
 const energyCap = () => (150 + 40 * S.machines.size) * tierProd();
 function accepts(m, id) {
   if (isStorage(m.type)) return true;
