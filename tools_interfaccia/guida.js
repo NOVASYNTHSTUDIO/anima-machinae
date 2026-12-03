@@ -131,7 +131,7 @@
     const cost = a.costOf(t);
     if (S.pools.parti < cost) return { el: "#mini", text: T(`Per «${nm(t)}» servono ${cost} π (Parti). Ne hai ${Math.floor(S.pools.parti)}.`, `«${nm(t)}» needs ${cost} π (Parts). You have ${Math.floor(S.pools.parti)}.`), sub: T("Aspetta un poco: le Parti arrivano da sole.", "Wait a little: Parts arrive by themselves.") };
     if (on && f !== S.face) return flipFor(f, T("il giacimento di " + mn(on), "the " + mn(on) + " deposit"));
-    if (f !== S.face) return { el: "#b-flip", text: f ? T(`Gira il foglio: «${nm(t)}» va costruita sul Verso.`, `Turn the sheet: «${nm(t)}» goes on the Verso.`) : T(`Gira il foglio: «${nm(t)}» va costruita sul Recto, il lato chiaro.`, `Turn the sheet: «${nm(t)}» goes on the Recto, the light side.`) };
+    if (f !== S.face) return { el: "#b-flip", text: f ? T(`Gira il foglio: «${nm(t)}» va sul Verso.`, `Turn the sheet: «${nm(t)}» goes on the Verso.`) : T(`Gira il foglio: «${nm(t)}» va sul Recto, il lato chiaro.`, `Turn the sheet: «${nm(t)}» goes on the Recto, the light side.`) };
     if (S.selectedType !== t) return { el: "#pal-" + t, text: T(`Scegli «${nm(t)}» fra le macchine.`, `Pick «${nm(t)}» from the machines.`) };
     const c = on ? freeCell("dep", f, on, anchor || { x: 0, y: 0 }) : freeCell("free", f, null, anchor);
     if (!c) return { el: "#b-fit", text: on ? T(`Cerca un giacimento libero di ${mn(on)}: trascina il foglio o premi «Campo intero».`, `Look for a free ${mn(on)} deposit: drag the sheet or press «Whole field».`) : T("Il foglio è pieno: fai posto smontando una macchina che non serve.", "The sheet is full: make room by dismantling a machine you don't need.") };
@@ -183,14 +183,31 @@
           } }
         if (c.missK === i && String(c.idle).startsWith("manca") && a.uiOn("upgrade")) { // arriva, ma troppo poco: si potenzia chi lo porta (il piu' basso)
           const fe = linksTo(c).filter(x => makes(x, i) && !x.idle && x.level < 10).sort((u, w) => u.level - w.level)[0];
-          if (fe && S.pools.parti >= fe.upCost() + 10) return openM(fe, { el: "#b-up", text: T(`«${nm(fe.type)}» è lenta: premi «n + 1» per farle portare più ${mn(i)}.`, `«${nm(fe.type)}» is slow: press «n + 1» so it brings more ${mn(i)}.`) });
-          if (fe && fe.level < 4) return { ring: ringOf(fe), text: T(`«${nm(fe.type)}» porta poco ${mn(i)}. Quando avrai ${fe.upCost() + 10} π, toccala e premi «n + 1».`, `«${nm(fe.type)}» brings too little ${mn(i)}. When you have ${fe.upCost() + 10} π, tap it and press «n + 1».`), sub: T("Intanto le macchine lavorano piano. Ora hai ", "Meanwhile the machines work slowly. You have ") + Math.floor(S.pools.parti) + " π" }; }
+          if (fe && S.pools.parti >= fe.upCost() + 10) return openM(fe, { el: "#b-up", text: T(`«${nm(fe.type)}» lavora troppo piano: premi «n + 1», porterà più ${mn(i)}.`, `«${nm(fe.type)}» is slow: press «n + 1» so it brings more ${mn(i)}.`) });
+          if (fe && fe.level < 4) return { ring: ringOf(fe), text: T(`«${nm(fe.type)}» porta poco ${mn(i)}. Quando avrai ${fe.upCost() + 10} π, tocca «${nm(fe.type)}» e premi «n + 1».`, `«${nm(fe.type)}» brings too little ${mn(i)}. When you have ${fe.upCost() + 10} π, tap it and press «n + 1».`), sub: T("Intanto le macchine lavorano piano. Ora hai ", "Meanwhile the machines work slowly. You have ") + Math.floor(S.pools.parti) + " π" }; }
         continue; }
       const s = near(suppliers(i).filter(x => x.face === c.face || x.type === "specchio"), c) || near(ms().filter(x => a.isStorage(x.type) && x.face === c.face && (x.bin[i] || 0) > 0), c);
       if (s) { const r = drag(s, c, i); if (r) return r; }
       const r = solveMake(i, d + 1); if (r) return r;
     }
     if (starved(c)) return energy();
+    return null;
+  }
+  // Spirito: un ciclo nuovo con un Riciclatore (riporta indietro lo scarto come materia che la macchina usa)
+  const REC = { scoria: "ferrite", cenere: "carbone", fanghi: "argilla", vapore: "acqua_salmastra", anidride: "gas_palude", rottame: "ferrite" };
+  function loopAdvice() {
+    if (!S.unlocked.machines.has("riciclatore")) return null;
+    const recs = ms().filter(m => m.type === "riciclatore");
+    const has = (x, y) => S.links.some(l => l.from === x.uid && l.to === y.uid);
+    for (const m of ms()) {
+      if (m.type === "riciclatore" || a.isStorage(m.type) || !m.recipe || m.face !== 0) continue;
+      const rc = (a.materials[m.recipe] || {}).recipe; if (!rc) continue;
+      const by = Object.keys(rc.byproducts || {}).filter(k => REC[k] && rc.inputs[REC[k]] !== undefined); if (!by.length) continue;
+      if (recs.some(r => has(m, r) && has(r, m))) continue; // gia' in un ciclo col riciclatore
+      const r = recs.find(r => has(m, r) || has(r, m)) || recs.find(r => !S.links.some(l => l.from === r.uid || l.to === r.uid));
+      if (!r) { const p = place("riciclatore", null, m); if (p) p.sub = T("Un nuovo giro chiuso fa salire lo Spirito Ψ.", "A new closed loop raises the Spirit Ψ."); return p; }
+      const d = !has(m, r) ? drag(m, r, by[0]) : drag(r, m, REC[by[0]]); if (d) d.sub = T("Così si chiude un giro: lo Spirito Ψ sale.", "This closes a loop: the Spirit Ψ rises."); return d;
+    }
     return null;
   }
   const waitMsg = (gl, ring) => { const [v, n] = a.goalProgress(gl); if ((S.powerK ?? 1) < 0.85) { const e = energy(); if (e) return e; } return { ring, text: T("Tutto collegato! Ora aspetta: le macchine lavorano da sole.", "All linked! Now wait: the machines work by themselves."), sub: (typeof v === "number" ? (Number.isInteger(n) ? Math.floor(v) + " / " + n : v.toFixed(1) + " / " + n) : "") }; };
@@ -267,7 +284,7 @@
       }
       case "flip": return v0 >= n0 ? null : { el: "#b-flip", text: T("Premi «Gira il foglio».", "Press «Turn the sheet».") };
       case "borrow": return v0 >= n0 ? null : { el: "#b-borrow", text: T("Premi «Prendi 30 s dal futuro».", "Press «Take 30 s from the future».") };
-      case "psi": return v0 >= n0 ? null : { text: T("I cicli sono chiusi: aspetta che lo Spirito Ψ salga.", "The loops are closed: wait for the Spirit Ψ to rise."), sub: T("Ψ = ", "Ψ = ") + S.psi.toFixed(2) + " / " + n0 };
+      case "psi": { if (v0 >= n0) return null; const r = loopAdvice(); if (r) return r; } return { text: T("I cicli sono chiusi: aspetta che lo Spirito Ψ salga.", "The loops are closed: wait for the Spirit Ψ to rise."), sub: T("Ψ = ", "Ψ = ") + S.psi.toFixed(2) + " / " + n0 };
     }
     return null;
   }
