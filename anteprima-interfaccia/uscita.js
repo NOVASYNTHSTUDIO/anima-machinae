@@ -100,9 +100,8 @@
     setTimeout(() => { // se la finestra e' ancora aperta (browser normale): pagina di saluto
       if (window.closed) return;
       const bye = document.createElement("div"); bye.id = "ex-bye";
-      bye.innerHTML = `<div>${T("Partita salvata.", "Game saved.")}<br><small>${T("Ora puoi chiudere questa finestra.", "You can now close this window.")}</small><br><br><button id="ex-back">${T("Torna a giocare", "Back to the game")}</button></div>`;
+      bye.innerHTML = `<div>${T("Partita salvata.", "Game saved.")}<br><small>${(/Android|iPhone|iPad|iPod/.test(navigator.userAgent) ? T("Puoi chiudere l'app.", "You can now close the app.") : T("Ora puoi chiudere questa finestra.", "You can now close this window."))}</small><br><br><button id="ex-back">${T("Torna a giocare", "Back to the game")}</button></div>`;
       document.body.appendChild(bye); document.getElementById("ex-back").onclick = () => bye.remove();
-      if (/Android/.test(navigator.userAgent) && matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches) history.go(-history.length); // app Android: indietro fino all'uscita
     }, 400);
   };
 

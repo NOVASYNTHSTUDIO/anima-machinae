@@ -16,6 +16,11 @@ for f in ['manifest.webmanifest', 'privacy.html', 'mappa.js', 'uscita.js', 'assi
     shutil.copy(f, os.path.join(OUT, f))
 for d in ['icons', 'legal', 'torre']:
     shutil.copytree(d, os.path.join(OUT, d), dirs_exist_ok=True)
+# uscita sul telefono: un sito non puo' chiudere l'app; niente "indietro" (mandava il gioco di lato), solo il messaggio
+u = open(os.path.join(OUT, 'uscita.js'), encoding='utf-8').read()
+u = rep(u, '      if (/Android/.test(navigator.userAgent) && matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches) history.go(-history.length); // app Android: indietro fino all\'uscita\n', '')
+u = rep(u, 'T("Ora puoi chiudere questa finestra.", "You can now close this window.")', '(/Android|iPhone|iPad|iPod/.test(navigator.userAgent) ? T("Puoi chiudere l\'app.", "You can now close the app.") : T("Ora puoi chiudere questa finestra.", "You can now close this window."))')
+open(os.path.join(OUT, 'uscita.js'), 'w', encoding='utf-8').write(u)
 for f in ['interfaccia.css', 'guida.js']:
     shutil.copy(os.path.join('tools_interfaccia', f), os.path.join(OUT, f))
 
