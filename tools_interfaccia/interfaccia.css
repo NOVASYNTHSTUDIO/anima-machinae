@@ -142,10 +142,10 @@ body.ui2.dock-mini #goal-strip.open #goal .g-title { white-space: normal; }
 #mini { display: grid !important; grid-template-columns: repeat(2, auto); gap: 4px 6px; justify-content: end; }
 #mini span { text-align: center; }
 body.ui2.dock-mini #mini { grid-template-columns: repeat(4, auto); }
-#tab-help.help-top { position: fixed; top: 8px; left: 8px; z-index: 40; width: 40px; height: 40px; min-width: 0; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(250, 242, 222, 0.96); color: var(--sanguine); border: 2px solid var(--sanguine); box-shadow: 0 2px 6px rgba(40, 20, 10, 0.3); }
-#tab-help.help-top span { display: none; }
-#tab-help.help-top svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-#tab-help.help-top.on { background: var(--sanguine); color: var(--paper); }
+button.help-top { position: fixed; top: 8px; left: 8px; z-index: 40; width: 40px; height: 40px; min-width: 0; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(250, 242, 222, 0.96); color: var(--sanguine); border: 2px solid var(--sanguine); box-shadow: 0 2px 6px rgba(40, 20, 10, 0.3); }
+button.help-top span { display: none; }
+button.help-top svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+button.help-top.on { background: var(--sanguine); color: var(--paper); }
 body.ui2 #coach { left: 56px !important; }
 body.ui2 #cards > .card > header { cursor: pointer; }
 body.ui2 #cards > .card > header h3::after { content: "  ▾"; font-size: 0.8em; opacity: 0.7; }
@@ -159,3 +159,14 @@ body.ui2 #cards > .card > header h3::after { content: "  ▾"; font-size: 0.8em;
 /* ---- obiettivo toccato: si espande e mostra tutto il testo (max metà schermo, poi scorre); le icone restano ferme in basso ---- */
 body.ui2 #goal-strip { cursor: pointer; }
 body.ui2 #goal-strip.open #goal .g-text { height: auto !important; max-height: 45vh; overflow-y: auto; }
+
+/* ---- Classifica: pallino piccolo in alto accanto ad Aiuto; icona Macchina sempre nella striscia e lampeggia sulle macchine nuove da impostare ---- */
+#tab-rank.rank-top { left: 54px; }
+body.ui2 #coach { left: 102px !important; }
+#tabs button.c-blink { animation: cpulse 1.2s ease-in-out infinite; border-color: var(--sanguine); }
+
+/* ---- telefono: fumetto e tastini in alto più in basso, lontani dalla telecamera frontale ---- */
+@media (max-width: 640px), (max-height: 500px) {
+  body.ui2 #coach { top: calc(env(safe-area-inset-top, 0px) + 44px) !important; }
+  button.help-top { top: calc(env(safe-area-inset-top, 0px) + 44px) !important; }
+}
