@@ -238,7 +238,7 @@ body.verso #dock { background: #2e2123; } body.verso .card { background: rgba(58
       </div>
     </section>
     <section class="card" data-k="rank" data-name="Classifica"><header><h3>Classifica</h3><span class="hb"><button class="zoom">⤢ Ingrandisci</button><button class="x">✕</button></span></header>
-      <div class="grid" id="ev-row"><button id="b-eventi">🎉 Eventi · SOON</button><button id="b-sfide">🗼 Torre di Vibranium</button></div>
+      <div class="grid" id="ev-row"><button id="b-eventi">🎉 Eventi · SOON</button><button id="b-sfide">🗼 Torre di Vibraniam</button></div>
       <div id="rank-me"></div><ol id="rank" aria-live="off"></ol>
       <div class="rank-note" id="rank-note"></div><div class="grid"><button id="b-rank">↻ Aggiorna classifica</button></div>
     </section>
@@ -395,7 +395,7 @@ const EN_PHRASES = [
  ["Il pagamento passa da Google Play. Gli sblocchi restano tuoi anche se reinstalli il gioco.", "Payment goes through Google Play. Unlocks stay yours even if you reinstall the game."],
  ["Gli sblocchi si comprano nella versione del gioco scaricata da Google Play o dal Microsoft Store.", "Unlocks can be bought in the version of the game downloaded from Google Play or the Microsoft Store."],
  ["↻ Ripristina acquisti", "↻ Restore purchases"], ["Acquisti ripristinati.", "Purchases restored."], ["Nessun acquisto da ripristinare.", "No purchases to restore."], ["Grazie! Sblocco attivo:", "Thank you! Unlock active:"], ["Acquisto non completato.", "Purchase not completed."],
- ["🌐 English", "🌐 Italiano"], ["📜 Termini e privacy", "📜 Terms & privacy"], ["🗼 Torre di Vibranium", "🗼 Vibranium Tower"],
+ ["🌐 English", "🌐 Italiano"], ["📜 Termini e privacy", "📜 Terms & privacy"], ["🗼 Torre di Vibraniam", "🗼 Vibraniam Tower"],
  // classifica, avatar, eventi e sfide
  ["Classifica", "Leaderboard"], ["↻ Aggiorna classifica", "↻ Refresh leaderboard"], ["👤 Nome avatar", "👤 Avatar name"],
  ["Il tuo nome di avatar", "Your avatar name"], ["Comparirà nella classifica pubblica, accanto al tuo grado e a dove giochi (Windows, Android o web). Non usare il tuo nome vero.", "It will appear on the public leaderboard, next to your rank and where you play (Windows, Android or web). Don't use your real name."],
@@ -1811,7 +1811,7 @@ const evNext = tipo => EVS.filter(e => e.tipo === tipo && Date.parse(e.inizio) >
 function renderEvents() {
   const ev = evNow("evento").length, sf = evNow("sfida").length;
   $("b-eventi").textContent = ev ? "🎉 Eventi · EVENTO ATTIVO" : "🎉 Eventi · SOON"; $("b-eventi").classList.toggle("live", !!ev);
-  $("b-sfide").textContent = "🗼 Torre di Vibranium"; $("b-sfide").classList.add("live");
+  $("b-sfide").textContent = "🗼 Torre di Vibraniam"; $("b-sfide").classList.add("live");
 }
 function showEvents(tipo) {
   const L = LANG === "en" ? "en" : "it", fmt = d => new Date(d).toLocaleDateString(L === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
@@ -2202,7 +2202,7 @@ function evHub() {
 }
 renderEvents = function () { const cur = evCurrent();
   $("b-eventi").textContent = "🎉 " + EVT("Eventi", "Events") + " · " + cur[EL() ? "en" : "it"] + " · ⏳ " + evLeft(); $("b-eventi").classList.add("live");
-  $("b-sfide").textContent = "🗼 Torre di Vibranium"; $("b-sfide").classList.add("live"); };
+  $("b-sfide").textContent = "🗼 Torre di Vibraniam"; $("b-sfide").classList.add("live"); };
 $("b-eventi").onclick = evHub;
 if (navigator.webdriver || EV_PROVA) window.__ev = { EVR, EV_LIST, META }; // aggancio per i test: chiuso per i giocatori (aperto con ?tutti o dal robot)
 renderEvents();

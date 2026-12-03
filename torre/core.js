@@ -1,4 +1,4 @@
-// TORRE DI VIBRANIUM (solo prova): il cuore condiviso fra il gioco e la pagina della Torre.
+// TORRE DI VIBRANIAM (solo prova): il cuore condiviso fra il gioco e la pagina della Torre.
 // Conta i minuti in cui il gioco resta aperto (di fila valgono doppio dopo la prima ora), calcola quante linee ha la Torre,
 // pubblica la Torre col nome del giocatore (collezione "torri" su Firebase) e consegna al gioco i semi vinti difendendola.
 // Nel gioco (prova/index.html) aggiunge solo un pulsantino a forma di torre accanto alla Mappa.

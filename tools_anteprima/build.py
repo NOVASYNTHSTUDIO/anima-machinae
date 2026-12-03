@@ -15,7 +15,7 @@ os.makedirs('anteprima', exist_ok=True)
 src = rep(src, '@keyframes inFade { to { opacity: 1; } }', '@keyframes inFade { to { opacity: 1; } }\n#in-legal { margin: 0; font-size: 0.9rem; opacity: 0.85; } #in-legal a { color: #8a2d16; }')
 src = rep(src, '        <button id="b-avatar">👤 Nome avatar</button>\n', '        <button id="b-avatar">👤 Nome avatar</button>\n        <button id="b-legal">📜 Termini e privacy</button>\n')
 src = rep(src, '<button id="in-go" class="pill">▶ Tocca per iniziare</button></div></div>', '<button id="in-go" class="pill">▶ Tocca per iniziare</button><p id="in-legal"></p></div></div>')
-src = rep(src, ' ["🌐 English", "🌐 Italiano"],', ' ["🌐 English", "🌐 Italiano"], ["📜 Termini e privacy", "📜 Terms & privacy"], ["🗼 Torre di Vibranium", "🗼 Vibranium Tower"],')
+src = rep(src, ' ["🌐 English", "🌐 Italiano"],', ' ["🌐 English", "🌐 Italiano"], ["📜 Termini e privacy", "📜 Terms & privacy"], ["🗼 Torre di Vibraniam", "🗼 Vibraniam Tower"],')
 src = rep(src, '$("b-avatar").onclick = () => askAvatar(() => renderRank());\n', '''$("b-avatar").onclick = () => askAvatar(() => renderRank());
 // note legali: Termini, Privacy, Premium, Regole classifica (pagine in legal/, si aprono a parte senza chiudere il gioco)
 const LEGAL = f => "legal/" + f + (LANG === "it" ? "#it" : "");
@@ -26,8 +26,8 @@ $("b-legal").onclick = () => window.open(LEGAL("index.html"), "_blank", "noopene
 ''')
 
 # ---- Torre al posto di "Sfide · SOON" ----
-TORRE = '$("b-sfide").textContent = "🗼 Torre di Vibranium"; $("b-sfide").classList.add("live");'
-src = rep(src, '<button id="b-sfide">⚔ Sfide · SOON</button>', '<button id="b-sfide">🗼 Torre di Vibranium</button>')
+TORRE = '$("b-sfide").textContent = "🗼 Torre di Vibraniam"; $("b-sfide").classList.add("live");'
+src = rep(src, '<button id="b-sfide">⚔ Sfide · SOON</button>', '<button id="b-sfide">🗼 Torre di Vibraniam</button>')
 src = rep(src, '  $("b-sfide").textContent = sf ? "⚔ Sfide · SFIDA ATTIVA" : "⚔ Sfide · SOON"; $("b-sfide").classList.toggle("live", !!sf);\n', '  ' + TORRE + '\n')
 src = rep(src, '$("b-sfide").onclick = () => showEvents("sfida");', '$("b-sfide").onclick = () => { try { Snd.click(); } catch (e) {} location.href = "torre/" + (window.__torre && window.__torre.attackReady() ? "?difesa" : ""); };')
 
