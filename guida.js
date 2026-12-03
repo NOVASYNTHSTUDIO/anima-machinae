@@ -17,6 +17,13 @@
   const saveG = () => { try { localStorage.setItem(GKEY, JSON.stringify(G)); } catch (e) {} };
   const fmt = v => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + "M" : Math.abs(v) >= 1e4 ? Math.round(v / 1e3) + "k" : Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + "k" : String(Math.floor(v));
   window.__guida = { log: [], errors: 0 }; // per il robot di prova
+  // aiuti piu' calmi (prova 3/12): un consiglio non sparisce a meta'; pausa fra un consiglio e l'altro; dal livello 30 l'Aiuto costa poche π (gratis col Premium)
+  const HOLD = 25000, GAP = 4000, PAY_FROM = 29;
+  let shown = null, held = null, shownAt = 0, userAct = 0, gapUntil = 0, helpPaid = false;
+  const idOf = v => v ? (v.text || "") + "|" + (v.el || "") : "";
+  addEventListener("pointerdown", () => { userAct = performance.now(); }, true); addEventListener("keydown", () => { userAct = performance.now(); }, true);
+  const premium = () => { const p = a.META && a.META.premium; return !!p && Object.values(p).some(Boolean); };
+  const helpCost = () => S.step < PAY_FROM || premium() || BOT ? 0 : Math.max(5, Math.ceil(a.partiRate() * 300));
   let collapsedFor = "", helpOn = false, helpStep = -1, coachShown = false, lastAdv = "", pulsed = null, panKey = "", panT = 0, cur = null;
 
   // ---------------- PANNELLI A ICONE ----------------
@@ -73,7 +80,8 @@
     const b = document.createElement("button"); b.id = "tab-" + k; b.type = "button";
     b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[k] + "</svg><span>" + T(it, en) + "</span>";
     b.onclick = () => { if (k === "panel" && !(S.selected >= 0 && S.machines.has(S.selected))) { const m = S.machines.get(newM) || [...S.machines.values()].pop(); if (m) a.showPanel(m); return; }
-      if (k === "help") { helpOn = !coachShown; if (helpOn) helpStep = S.step; else if (S.step < AUTO_STEPS) { G.off = true; saveG(); } stuckNudge(false); lastAdv = ""; return; }
+      if (k === "help") { if (!coachShown) { const c = helpCost(); if (c > 0) { if (S.pools.parti < c) { showToast("<b>💡 " + T("Aiuto: servono ", "Help: you need ") + c + " π</b><span>" + T("Ne hai ", "You have ") + Math.floor(S.pools.parti) + ". " + T("Con il Premium gli aiuti sono gratis.", "With Premium, help is free.") + "</span>"); return; } S.pools.parti -= c; showToast("<b>💡 " + T("Aiuto: −", "Help: −") + c + " π</b>"); } helpPaid = c > 0; }
+        helpOn = !coachShown; if (helpOn) helpStep = S.step; else if (S.step < AUTO_STEPS) { G.off = true; saveG(); } stuckNudge(false); lastAdv = ""; return; }
       if (G.mini) { if (sheet && G.tab === k) setSheet(false); else { setTab(k); setSheet(true); } renderTabs(); return; }
       setTab(G.tab === k ? null : k); };
     if (k === "help" || k === "rank") { b.classList.add("help-top"); if (k === "rank") b.classList.add("rank-top"); document.body.appendChild(b); } else tabsEl.appendChild(b); tabBtn[k] = b;
@@ -160,24 +168,24 @@
     if (best) memo[mk] = { x: best.x, y: best.y };
     return best ? { x: best.x, y: best.y } : null;
   }
-  const flipFor = (f, why) => f !== S.face ? { el: "#b-flip", text: f ? T("Gira il foglio: " + why + " è sul Verso.", "Turn the sheet: " + why + " is on the Verso.") : T("Gira il foglio: " + why + " è sul Recto.", "Turn the sheet: " + why + " is on the Recto.") } : null;
+  const flipFor = (f, why) => f !== S.face ? { prep: 1, el: "#b-flip", text: f ? T("Gira il foglio: " + why + " è sul Verso.", "Turn the sheet: " + why + " is on the Verso.") : T("Gira il foglio: " + why + " è sul Recto.", "Turn the sheet: " + why + " is on the Recto.") } : null;
 
   function place(t, on, anchor, faceHint) {
     if (!S.unlocked.machines.has(t)) return null;
     const both = (a.defOf(t) || {}).category === "verso"; // lo Specchio sta su entrambe le facce
     const f = on ? matFace(on) : both ? S.face : faceHint !== undefined ? faceHint : anchor && anchor.face !== undefined ? anchor.face : 0;
     const cost = a.costOf(t);
-    if (S.pools.parti < cost) return { el: "#mini", text: T(`Per «${nm(t)}» servono ${cost} π (Parti). Ne hai ${Math.floor(S.pools.parti)}.`, `«${nm(t)}» needs ${cost} π (Parts). You have ${Math.floor(S.pools.parti)}.`), sub: T("Aspetta un poco: le Parti arrivano da sole.", "Wait a little: Parts arrive by themselves.") };
+    if (S.pools.parti < cost) return { wait: 1, el: "#mini", text: T(`Per «${nm(t)}» servono ${cost} π (Parti). Ne hai ${Math.floor(S.pools.parti)}.`, `«${nm(t)}» needs ${cost} π (Parts). You have ${Math.floor(S.pools.parti)}.`), sub: T("Aspetta un poco: le Parti arrivano da sole.", "Wait a little: Parts arrive by themselves.") };
     if (on && f !== S.face) return flipFor(f, T("il giacimento di " + mn(on), "the " + mn(on) + " deposit"));
     if (f !== S.face) return { el: "#b-flip", text: f ? T(`Gira il foglio: «${nm(t)}» va sul Verso.`, `Turn the sheet: «${nm(t)}» goes on the Verso.`) : T(`Gira il foglio: «${nm(t)}» va sul Recto, il lato chiaro.`, `Turn the sheet: «${nm(t)}» goes on the Recto, the light side.`) };
-    if (S.selectedType !== t) return { el: "#pal-" + t, text: T(`Scegli «${nm(t)}» fra le macchine.`, `Pick «${nm(t)}» from the machines.`) };
+    if (S.selectedType !== t) return { prep: 1, el: "#pal-" + t, text: T(`Scegli «${nm(t)}» fra le macchine.`, `Pick «${nm(t)}» from the machines.`) };
     const c = on ? freeCell("dep", f, on, anchor || { x: 0, y: 0 }) : freeCell("free", f, null, anchor);
     if (!c) return { el: "#b-fit", text: on ? T(`Cerca un giacimento libero di ${mn(on)}: trascina il foglio o premi «Campo intero».`, `Look for a free ${mn(on)} deposit: drag the sheet or press «Whole field».`) : T("Il foglio è pieno: fai posto smontando una macchina che non serve.", "The sheet is full: make room by dismantling a machine you don't need.") };
     return { cell: c, text: on ? T(`Tocca il giacimento di ${mn(on)} indicato dalla freccia: ci posi «${nm(t)}».`, `Tap the ${mn(on)} deposit under the arrow: «${nm(t)}» goes there.`) : T(`Tocca il punto vuoto indicato dalla freccia: ci posi «${nm(t)}».`, `Tap the empty spot under the arrow: «${nm(t)}» goes there.`) };
   }
   function openM(m, then) { // prima si apre la macchina, poi il pulsante
     const fl = flipFor(m.face, nm(m.type)); if (fl && m.type !== "specchio") return fl;
-    if (S.selected !== m.uid) return { cell: { x: m.x, y: m.y }, text: T(`Tocca «${nm(m.type)}» per aprire la sua scheda.`, `Tap «${nm(m.type)}» to open its card.`) };
+    if (S.selected !== m.uid) return { prep: 1, cell: { x: m.x, y: m.y }, text: T(`Tocca «${nm(m.type)}» per aprire la sua scheda.`, `Tap «${nm(m.type)}» to open its card.`) };
     return then;
   }
   const setRecipe = (m, r) => openM(m, { el: "#p-recipe", text: T(`Nella scheda scegli la ricetta «${mn(r)}».`, `In the card choose the recipe «${mn(r)}».`) });
@@ -226,7 +234,7 @@
           const fe = linksTo(c).filter(x => makes(x, i) && !x.idle && x.level < 10 && !upWait(x)).sort((u, w) => u.level - w.level)[0];
           if (fe) upSeen.set(fe.uid, fe.level);
           if (fe && S.pools.parti >= fe.upCost()) return openM(fe, { el: "#b-up", text: T(`«${nm(fe.type)}» lavora troppo piano: premi «n + 1», porterà più ${mn(i)}.`, `«${nm(fe.type)}» is slow: press «n + 1» so it brings more ${mn(i)}.`) });
-          if (fe && fe.level < 4) return { ring: ringOf(fe), text: T(`«${nm(fe.type)}» porta poco ${mn(i)}. Quando avrai ${fe.upCost()} π, tocca «${nm(fe.type)}» e premi «n + 1».`, `«${nm(fe.type)}» brings too little ${mn(i)}. When you have ${fe.upCost()} π, tap it and press «n + 1».`), sub: T("Intanto le macchine lavorano piano. Ora hai ", "Meanwhile the machines work slowly. You have ") + Math.floor(S.pools.parti) + " π" }; }
+          if (fe && fe.level < 4) return { wait: 1, ring: ringOf(fe), text: T(`«${nm(fe.type)}» porta poco ${mn(i)}. Quando avrai ${fe.upCost()} π, tocca «${nm(fe.type)}» e premi «n + 1».`, `«${nm(fe.type)}» brings too little ${mn(i)}. When you have ${fe.upCost()} π, tap it and press «n + 1».`), sub: T("Intanto le macchine lavorano piano. Ora hai ", "Meanwhile the machines work slowly. You have ") + Math.floor(S.pools.parti) + " π" }; }
         continue; }
       const s = near(suppliers(i).filter(x => x.face === c.face || x.type === "specchio"), c) || near(ms().filter(x => a.isStorage(x.type) && x.face === c.face && (x.bin[i] || 0) > 0), c);
       if (s) { const r = drag(s, c, i); if (r) return r; }
@@ -252,7 +260,7 @@
     }
     return null;
   }
-  const waitMsg = (gl, ring) => { const [v, n] = a.goalProgress(gl); if ((S.powerK ?? 1) < 0.85) { const e = energy(); if (e) return e; } return { ring, text: T("Tutto collegato! Ora aspetta: le macchine lavorano da sole.", "All linked! Now wait: the machines work by themselves."), sub: (typeof v === "number" ? (Number.isInteger(n) ? Math.floor(v) + " / " + n : v.toFixed(1) + " / " + n) : "") }; };
+  const waitMsg = (gl, ring) => { const [v, n] = a.goalProgress(gl); if ((S.powerK ?? 1) < 0.85) { const e = energy(); if (e) return e; } return { wait: 1, ring, text: T("Tutto collegato! Ora aspetta: le macchine lavorano da sole.", "All linked! Now wait: the machines work by themselves."), sub: (typeof v === "number" ? (Number.isInteger(n) ? Math.floor(v) + " / " + n : v.toFixed(1) + " / " + n) : "") }; };
   const ringOf = m => m ? { x: m.x, y: m.y, f: m.face } : null;
   function solve(gl, d) {
     if (!gl || d > 3) return null;
@@ -376,11 +384,23 @@
     arrow.style.left = (r.left + r.width / 2) + "px"; arrow.style.top = (up ? r.bottom + 4 : r.top - 2) + "px";
   }
   function hideMarks() { arrow.hidden = true; ring.hidden = true; svg.setAttribute("hidden", ""); setPulse(null); }
+  function hideCoach() { if (coachShown) { coach.hidden = true; document.body.classList.remove("coach-on"); hideMarks(); coachShown = false; renderTabs(); } }
   function render() {
     const want = !dialogOpen() && (helpOn || (!G.off && S.step < AUTO_STEPS));
     if (helpOn && helpStep !== S.step) helpOn = false;
+    if (want && performance.now() < gapUntil) { window.__guida.act = { kind: "off" }; hideCoach(); return; }
+    if (want) { // un consiglio mostrato resta finche' il giocatore non lo esegue (o al massimo HOLD); poi una breve pausa prima del prossimo
+      let nx = advise(); const now = performance.now(), nid = idOf(nx);
+      if (shown && nid !== idOf(shown)) {
+        const acted = userAct > shownAt + 600;
+        if (acted && !shown.prep && !shown.wait) { shown = null; if (helpOn && helpPaid) { helpOn = false; helpPaid = false; } else gapUntil = now + (BOT ? 0 : GAP); if (!BOT) { hideCoach(); return; } }
+        else if (!acted && !shown.wait && now - shownAt < HOLD) nx = shown;
+      }
+      if (!shown || idOf(nx) !== idOf(shown)) shownAt = now;
+      shown = nx; held = nx;
+    } else shown = null;
     if (!want) { window.__guida.act = { kind: "off" }; if (coachShown) { coach.hidden = true; document.body.classList.remove("coach-on"); hideMarks(); coachShown = false; renderTabs(); } return; }
-    const adv = cur = advise();
+    const adv = cur = held;
     const key = JSON.stringify(adv);
     if (key !== lastAdv) { lastAdv = key; coach.querySelector(".c-txt").innerHTML = esc(adv.text) + (adv.sub ? "<small>" + esc(adv.sub) + "</small>" : ""); window.__guida.log.push([S.step, adv.text]); if (window.__guida.log.length > 400) window.__guida.log.shift(); }
     if (!coachShown) { coach.hidden = false; document.body.classList.add("coach-on"); coachShown = true; renderTabs(); }
@@ -421,6 +441,7 @@
 
   // ---------------- FESTA PER L'OBIETTIVO COMPIUTO ----------------
   let lastStep = S.step, toastT = 0;
+  function showToast(h) { toast.innerHTML = h; toast.hidden = true; void toast.offsetWidth; toast.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => toast.hidden = true, 3300); }
   function celebrate(i) {
     const st = a.PROG.steps[i]; if (!st) return;
     const stars = (S.stars || [])[i] || 1, u = st.unlock || {};
@@ -469,6 +490,7 @@
   function loop() {
     try {
       watchSel(); watchNew(); renderMini(); renderTicker(); sizeSheet();
+      { const c = helpCost(), sp = tabBtn.help.querySelector("span"), t = T("Aiuto", "Help") + (c && !coachShown ? " " + c + "π" : ""); if (sp && sp.textContent !== t) sp.textContent = t; }
       if (S.step !== lastStep) { if (S.step === lastStep + 1) celebrate(lastStep); lastStep = S.step; stepSince = performance.now(); lastAdv = ""; stuckNudge(false); }
       maybeTour();
       render();
