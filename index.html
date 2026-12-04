@@ -134,6 +134,8 @@ button .f { font-style: italic; opacity: 0.75; margin-left: 6px; font-size: 0.85
 #arkview h2 { margin: 0; font-family: var(--display); font-size: 1.8rem; } #arkview p { margin: 0; font-size: 1.05rem; font-style: italic; }
 #intro { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; padding: 16px; overflow-y: auto; background: radial-gradient(ellipse at 50% 40%, #efe0bd 0%, #e3cfa4 55%, #c8ab72 100%); transition: opacity 1.2s; }
 #intro.out { opacity: 0; pointer-events: none; }
+#in-skip[hidden] { display: none; }
+#in-skip { position: fixed; left: 6px; top: 84px; z-index: 42; min-width: 0; padding: 3px 9px; font-size: 0.8rem; border-radius: 13px; } /* 4/12: salta l'introduzione, sotto i due pulsanti a sinistra */
 #intro .in-box { max-width: 560px; display: flex; flex-direction: column; gap: 14px; align-items: center; text-align: center; }
 #intro h1 { margin: 0; font-family: var(--display); font-weight: 700; letter-spacing: 0.1em; font-size: clamp(2rem, 8vw, 3rem); line-height: 1.1; }
 #intro h1 span { display: block; font-size: 0.62em; letter-spacing: 0.22em; opacity: 0.85; }
@@ -259,6 +261,7 @@ body.verso #dock { background: #2e2123; } body.verso .card { background: rgba(58
 <div id="intro" role="dialog" aria-label="Introduzione"><div class="in-box">
   <h1>VIBRANIAM<span>ANIMA MACHINAE</span></h1><div id="in-text"><p class="lead">Una missione per l'evoluzione della specie.</p></div>
   <button id="in-go" class="pill">▶ Tocca per iniziare</button><p id="in-legal"></p></div></div>
+<button id="in-skip" type="button" aria-label="Skip">Skip</button>
 <div id="shop" class="dlg" hidden role="dialog" aria-labelledby="shop-title">
   <h2 id="shop-title">★ Premium</h2>
   <div id="shop-list"></div><p class="rb-note" id="shop-note"></p>
@@ -376,7 +379,7 @@ const EN_PHRASES = [
  ["Estrae:", "Extracts:"], ["ne ha", "has"], ["controlla", "check"], ["nessuna macchina collegata gliene porta", "no linked machine brings it any"], ["lo produce", "makes it"], ["ferma:", "stopped:"], ["nessun nastro lo porta qui, collega chi lo produce", "no belt brings it here, link the machine that makes it"], ["manca combustibile", "no fuel"], ["niente da riciclare", "nothing to recycle"], ["senza munizioni", "no ammunition"], ["nessuna ricetta", "no recipe"], ["nessun giacimento", "no deposit"], ["solo sul Verso", "Verso only"], ["manca", "missing"], ["serve", "needs"], ["ciclo", "cycle"],
  // messaggi
  ["Questa macchina non è ancora stata scoperta.", "This machine has not been discovered yet."], ["Fuori dal foglio: il papiro si srotola ogni 4 obiettivi e a ogni rinascita.", "Off the sheet: the papyrus unrolls every 4 objectives and at every rebirth."],
- ["Servono", "You need"], ["π di parti", "π of parts"], ["Il papiro si è lacerato: |B| > 400. Produci sul Verso o annichila.", "The papyrus has torn: |B| > 400. Produce on the Verso or annihilate."], ["Il papiro si ricuce.", "The papyrus mends."],
+ ["Servono", "You need"], ["π di parti", "π of parts"], ["Il papiro si è lacerato: |B| > 400. Produci sul Verso o annichila.", "The papyrus has torn: |B| > 400. Produce on the Verso or annihilate."], ["Il papiro si ricuce.", "The papyrus mends."], ["Papiro lacerato: gli Erosori ti tolgono metà dei π. Costruisci un Annichilatore sul Recto o smonta macchine del Recto che non servono, finché |B| ≤ 400.", "Papyrus torn: the tears take half of your π. Build an Annihilator on the Recto or dismantle Recto machines you don't need, until |B| ≤ 400."], ["Papiro lacerato: gli Erosori ti tolgono metà dei π. Produci sul Verso finché |B| ≤ 400.", "Papyrus torn: the tears take half of your π. Produce on the Verso until |B| ≤ 400."],
  ["Compiuto:", "Done:"], ["✦ La Rinascita è aperta.", "✦ Rebirth is open."], ["Scoperto:", "Discovered:"], ["macchine da scoprire", "machines to discover"],
  ["piena", "full"], ["quello che arriva ora va sprecato. Costruisci un altro magazzino, collega le macchine che ne usano il contenuto o premi Svuota.", "whatever arrives now is wasted. Build another storage, link the machines that use its contents or press Empty."],
  ["svuotata: il contenuto è perso, ma c'è di nuovo posto.", "emptied: the contents are lost, but there is room again."], ["riparata.", "repaired."], ["Un Automa lavora nella macchina: produzione +50% finché c'è Cibo.", "An Automaton works in the machine: production +50% as long as there is Food."],
@@ -665,7 +668,7 @@ function runMachine0(m, edt, dt) {
         if (!f) { m.idle = "manca combustibile"; return; }
         m.progress += edt * m.prod(); if (m.progress >= 2) { m.progress = 0; m.bin[f] = Math.max(0, m.bin[f] - m.batch()); emit(m, "anidride", 1); }
       } else if (m.type === "annichilatore") {
-        const take = Math.min(Math.abs(S.balance), (Math.abs(S.balance) * 0.02 + 5) * edt * m.prod() * m.batch()); S.balance -= Math.sign(S.balance) * take; S.pools.energia += take * 2; return;
+        const take = Math.min(Math.abs(S.balance), (Math.abs(S.balance) * 0.02 + 5) * edt * SLOW * m.prod() * m.batch()); S.balance -= Math.sign(S.balance) * take; S.pools.energia += take * 2; return; // 4/12: non rallentato (x SLOW), altrimenti a n=1 non abbassava B
       }
       if (m.type === "mulino_vento") { m.progress += edt * m.prod(); if (m.progress >= 4) { m.progress -= 4; S.pools.energia += -(m.def.energy_base) * 4 * m.batch() * ventoMult() * S.wind * windShare() * tierProd() * manoMult(); m.pulse = 1; } return; }
       S.pools.energia += genRate(m) * dt; return;
@@ -810,7 +813,9 @@ function tick(dt) {
   } else if (S.tears.length) { S.heal = (S.heal || 0) + dt; if (S.heal >= 8) { S.heal = 0; S.tears.pop(); flash("Il papiro si ricuce."); } }
   // Erosori: ogni lacerazione erode le parti, se non ci sono torrette armate
   const armed = [...S.machines.values()].some(m => m.type === "torretta" && m.armed);
-  if (!armed) S.pools.parti = Math.max(0, S.pools.parti - S.tears.length * 0.02 * dt * 10);
+  if (!armed && S.tears.length) S.pools.parti = Math.max(0, S.pools.parti - Math.min(S.tears.length * 0.02 * dt * 10, 0.5 * partiRate() * dt)); // 4/12: al massimo meta' della rendita, mai blocco a 0
+  // 4/12: suggerimento chiaro quando il papiro e' lacerato
+  if (S.tears.length) { S.tearHintT = (S.tearHintT || 0) + dt; if (S.tearHintT > 25) { S.tearHintT = 0; flash(S.unlocked.machines.has("annichilatore") ? "Papiro lacerato: gli Erosori ti tolgono metà dei π. Costruisci un Annichilatore sul Recto o smonta macchine del Recto che non servono, finché |B| ≤ 400." : "Papiro lacerato: gli Erosori ti tolgono metà dei π. Produci sul Verso finché |B| ≤ 400."); } } else S.tearHintT = 20;
   psiTimer += dt; if (psiTimer > 2) { psiTimer = 0; recomputePsi(); }
   { const tg = S.psiTarget || 0, old = S.psi; S.psi += (tg - S.psi) * Math.min(1, dt * 0.6); if (Math.abs(tg - S.psi) < 0.005) S.psi = tg;
     S.psiRate = (S.psi - old) / dt; S.psiMax = Math.max(S.psiMax || 0, S.psi); if (Math.abs(S.psi - old) > 0.02) Snd.retune(); }
@@ -1664,14 +1669,20 @@ function arkFrame(now) { const t = now / 1000; if (arkOpen) ARK.draw($("ark-big"
 // ---------------- INTRO ----------------
 const INTRO = ["Sei stato reclutato.", "Non per combattere: per pensare.", "La specie deve evolvere, e l'evoluzione passa da te. Ogni schema che risolvi accende un poco di più la tua intelligenza.", "Con il vento, il carbone, il Tempo e lo Spirito costruirai le macchine. Foglio dopo foglio monterai l'Arca che ci porterà oltre questo mondo.", "Non tutto ti sarà spiegato. In certi momenti nessuno ti indicherà la strada: dovrai trovarla da solo.", "Il papiro è pronto. La missione comincia."];
 function startIntro(hasSave) {
-  if (BOT) { $("intro").hidden = true; return; }
+  if (BOT) { $("intro").hidden = true; $("in-skip").hidden = true; return; }
   const box = $("in-text"), go = $("in-go"); let stage = 0;
+  const enter = () => { $("intro").classList.add("out"); setTimeout(() => $("intro").hidden = true, 1200); Snd.wake(); setTimeout(soundLabel, 150); Music.fade(8); }; // il gioco comincia: la musica sfuma piano piano
   Music.play(); // se il browser lo permette parte subito; altrimenti al primo tocco in qualunque punto
   const first = () => { if (!$("intro").classList.contains("out")) Music.play(); }; window.addEventListener("pointerdown", first, { once: true, capture: true });
+  const placeSkip = () => { const sk = $("in-skip"), r = $("tab-rank"); if (sk.hidden || !r) return; const rr = r.getBoundingClientRect(); if (!rr.height) return; // sotto i due pulsanti a sinistra
+    const top = rr.bottom + 8; // esattamente sotto i due pulsanti (sopra il pallino della legenda finché c'è l'intro)
+    sk.style.left = Math.max(4, rr.left) + "px"; sk.style.top = top + "px"; };
+  placeSkip(); setTimeout(placeSkip, 300); setTimeout(placeSkip, 1500); window.addEventListener("resize", placeSkip);
+  $("in-skip").onclick = () => { $("in-skip").hidden = true; stage = 2; if (!AV.name) askAvatar(enter); else enter(); }; // 4/12: Skip salta subito l'intro
   go.onclick = () => {
     if (stage === 0) { stage = 1; Music.play(); box.innerHTML = INTRO.map((l, i) => `<p style="animation-delay:${0.4 + i * 2.6}s">${l}</p>`).join("");
       go.textContent = hasSave ? "Continua la missione" : "Inizia la missione"; go.classList.add("later"); return; }
-    const enter = () => { $("intro").classList.add("out"); setTimeout(() => $("intro").hidden = true, 1200); Snd.wake(); setTimeout(soundLabel, 150); Music.fade(8); }; // il gioco comincia: la musica sfuma piano piano
+    $("in-skip").hidden = true;
     if (!AV.name) askAvatar(enter); else enter(); // la prima volta: nome avatar per la classifica
   };
 }
