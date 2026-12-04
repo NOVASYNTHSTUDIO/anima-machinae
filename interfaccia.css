@@ -180,3 +180,6 @@ body.ui2 #coach { left: 46px !important; }
   button.help-top { top: calc(env(safe-area-inset-top, 0px) + 44px) !important; }
   button.help-top.rank-top { top: calc(env(safe-area-inset-top, 0px) + 82px) !important; }
 }
+
+/* Verso (foglio girato): la striscia dell'obiettivo resta su papiro chiaro, quindi le scritte restano scure e dritte, ben leggibili */
+body.ui2.verso #goal-strip, body.ui2.verso #goal-strip #goal, body.ui2.verso #goal-strip .g-title, body.ui2.verso #goal-strip .g-text, body.ui2.verso #goal-strip .g-prog, body.ui2.verso #goal-strip .g-bar { color: var(--sanguine); }
