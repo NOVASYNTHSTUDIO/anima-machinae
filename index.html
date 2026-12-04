@@ -599,7 +599,7 @@ function place(type, x, y, free) {
   const cost = costOf(type);
   if (!free && S.pools.parti < cost) { flash("Servono " + cost + " π di parti"); return null; }
   if (!free) S.pools.parti -= cost;
-  const m = new Machine(type, x, y, S.face); S.machines.set(m.uid, m); Snd.place(); return m;
+  const m = new Machine(type, x, y, S.face); m.spent = free ? 0 : cost; S.machines.set(m.uid, m); Snd.place(); return m;
 }
 function unlink(a, b) {
   const n = S.links.length; S.links = S.links.filter(l => !(l.from === a && l.to === b));
@@ -703,7 +703,8 @@ const genRate = m => -(m.def.energy_base || 0) * m.tau * m.prod() * m.batch() * 
 // la riserva di Energia ha un tetto: non si accumula all'infinito
 // 3/12: Parti piu' veloci, soprattutto all'inizio: x3 al primo obiettivo, scende piano fino a x1,5 dal livello 30 in poi
 const partiBoost = () => 1.5 + 1.5 * Math.max(0, 1 - S.step / 29);
-const partiRate = () => 0.1 / SLOW * (1 + 0.05 * S.step) * tierCost() * partiBoost();
+const PI_ONLINE = 2; // 4/12: Parti (π) doppie mentre si gioca online
+const partiRate = () => PI_ONLINE * 0.1 / SLOW * (1 + 0.05 * S.step) * tierCost() * partiBoost();
 const energyCap = () => (150 + 40 * S.machines.size) * tierProd();
 function accepts(m, id) {
   if (isStorage(m.type)) return true;
@@ -1169,6 +1170,9 @@ function drawMachine(m, now, GA0 = 1) {
   if (ROUND_MOD.includes(cat)) ornaments(m, r * 1.1, ink, fill, GA);
   if (m.pulse > 0) { g.beginPath(); g.arc(0, 0, r * (1.2 + (1 - m.pulse) * 0.5), 0, Math.PI * 2); g.globalAlpha = GA * m.pulse * 0.5; g.stroke(); g.globalAlpha = GA; m.pulse = Math.max(0, m.pulse - 0.04); }
   if (!m.observed) { g.beginPath(); g.arc(0, 0, r * 1.3, 0, Math.PI * 2); g.strokeStyle = "rgba(91,63,126,0.45)"; g.lineWidth = 2; g.setLineDash([2, 5]); g.stroke(); g.setLineDash([]); }
+  { const mk = markOf(m); if (mk) { const Hm = GRID * 0.47 + 5; g.globalAlpha = 1; g.beginPath();
+    if (ROUND_MOD.includes(cat)) g.arc(0, 0, Hm, 0, Math.PI * 2); else g.roundRect(-Hm, -Hm, 2 * Hm, 2 * Hm, 16);
+    g.strokeStyle = mk === "verde" ? "rgba(30,140,60,0.95)" : "rgba(205,160,20,0.95)"; g.lineWidth = 6; g.setLineDash(mk === "verde" ? [] : [10, 6]); g.stroke(); g.setLineDash([]); g.globalAlpha = GA; } }
   g.restore(); g.globalAlpha = GA0; // le scritte restano leggibili
   // annotazioni: nome sopra, formula (o stato) sotto, ognuno nella sua fascia della cella, mai sopra i moduli vicini
   g.fillStyle = ink; g.textBaseline = "alphabetic"; g.textAlign = "center";
@@ -1235,7 +1239,8 @@ function draw(now) {
     ax += ux * GRID * 0.38; ay += uy * GRID * 0.38; bx -= ux * GRID * 0.38; by -= uy * GRID * 0.38;
     const nx = -uy * 10, ny = ux * 10, mx = (ax + bx) / 2 + nx, my = (ay + by) / 2 + ny;
     const hi = S.selected >= 0 && (l.from === S.selected || l.to === S.selected); // nastri della macchina toccata
-    g.beginPath(); g.moveTo(ax, ay); g.quadraticCurveTo(mx, my, bx, by); g.strokeStyle = f ? ink : (hi ? "#4a1808" : "#7a2a14"); g.lineWidth = hi ? 2.6 : 1.3; g.stroke();
+    g.beginPath(); g.moveTo(ax, ay); g.quadraticCurveTo(mx, my, bx, by); const lk = [markOf(a), markOf(b)], lc = lk.includes("verde") ? "#1e8c3c" : lk.includes("giallo") ? "#cda014" : "";
+    g.strokeStyle = lc || (f ? ink : (hi ? "#4a1808" : "#7a2a14")); g.lineWidth = lc ? (hi ? 3.2 : 2.4) : (hi ? 2.6 : 1.3); g.stroke();
     const ang = Math.atan2(by - my, bx - mx); g.beginPath(); g.moveTo(bx, by); g.lineTo(bx - Math.cos(ang - 0.4) * 9, by - Math.sin(ang - 0.4) * 9); g.moveTo(bx, by); g.lineTo(bx - Math.cos(ang + 0.4) * 9, by - Math.sin(ang + 0.4) * 9); g.stroke();
     if (l.flow > 0.05) { const t = (now / 1000 * (0.8 + a.tau * 0.3)) % 1, qx = (1 - t) * (1 - t) * ax + 2 * (1 - t) * t * mx + t * t * bx, qy = (1 - t) * (1 - t) * ay + 2 * (1 - t) * t * my + t * t * by;
       g.beginPath(); g.arc(qx, qy, 2.6, 0, Math.PI * 2); g.fillStyle = ink; g.fill(); l.flow *= 0.97; }
@@ -1335,8 +1340,9 @@ function updateHud() {
   $("panel").hidden = false;
   $("p-name").textContent = m.def.name; $("p-formula").textContent = m.def.formula;
   const list = (o) => Object.entries(o).filter(([, v]) => v > 0.01).map(([k, v]) => sym(k) + ":" + v.toFixed(0)).join("  ") || "—";
-  $("p-kv").innerHTML = `n = ${m.level}   τ = ${m.tau}   usura = ${(m.wear * 100).toFixed(0)}%<br>Ψ<sub>locale</sub> = ${m.psi.toFixed(2)}   lotto = ×${m.batch()}   ciclo = ${m.cycle() ? (m.cycle() * SLOW / (m.prod() * m.tau)).toFixed(1) + " s" : "—"}   C(n) = ${m.cons().toFixed(2)}<br>dE/dt = ${(-m.energyPerSec() / SLOW).toFixed(2)} J/s   stato: ${m.observed ? "osservata |ψ⟩ collassato" : "sovrapposta"}<br>in: ${list(m.bin)}<br>out: ${list(m.bout)}${m.automi ? `<br>α × ${m.automi}: produzione +${m.automi * 50}%${S.fed ? "" : ", ma senza Cibo"}` : ""}${extractLine(m)}<br>${m.idle ? "∅ " + m.idle : "in funzione"}${missHint(m)}   ·   n+1 costa ${m.upCost()} π${m.wear > 0.6 ? "<br>⚠ usura alta: a 100% si guasta e va al 30%" : ""}`;
+  $("p-kv").innerHTML = `n = ${m.level}   τ = ${m.tau}   usura = ${(m.wear * 100).toFixed(0)}%<br>Ψ<sub>locale</sub> = ${m.psi.toFixed(2)}   lotto = ×${m.batch()}   ciclo = ${m.cycle() ? (m.cycle() * SLOW / (m.prod() * m.tau)).toFixed(1) + " s" : "—"}   C(n) = ${m.cons().toFixed(2)}<br>dE/dt = ${(-m.energyPerSec() / SLOW).toFixed(2)} J/s   stato: ${m.observed ? "osservata |ψ⟩ collassato" : "sovrapposta"}<br>in: ${list(m.bin)}<br>out: ${list(m.bout)}${m.automi ? `<br>α × ${m.automi}: produzione +${m.automi * 50}%${S.fed ? "" : ", ma senza Cibo"}` : ""}${extractLine(m)}${markLine(m)}<br>${m.idle ? "∅ " + m.idle : "in funzione"}${missHint(m)}   ·   n+1 costa ${m.upCost()} π${m.wear > 0.6 ? "<br>⚠ usura alta: a 100% si guasta e va al 30%" : ""}`;
   $("b-empty").hidden = !isStorage(m.type); $("b-empty").disabled = m.stored() < 1;
+  $("b-del").textContent = (LANG === "en" ? "Dismantle" : "Smonta") + " (+" + refundOf(m) + " π)";
   $("b-fix").hidden = !uiOn("tau"); $("b-fix").textContent = "Ripara (" + m.fixCost() + " π)"; $("b-fix").disabled = m.wear < 0.05 || S.pools.parti < m.fixCost();
   $("b-up").disabled = S.pools.parti < m.upCost() || m.level >= 10; $("b-up").textContent = m.level >= 10 ? "n massimo" : "n + 1 (" + m.upCost() + " π)";
   $("b-auto").disabled = S.pools.automi < 1 || m.automi >= 3 || isStorage(m.type);
@@ -1348,13 +1354,56 @@ function showPanel(m) {
   updateHud();
 }
 $("p-recipe").onchange = e => { const m = S.machines.get(S.selected); if (m) { m.recipe = e.target.value; m.progress = 0; } };
-$("b-up").onclick = () => { const m = S.machines.get(S.selected); if (m && S.pools.parti >= m.upCost() && m.level < 10) { S.pools.parti -= m.upCost(); m.level++; Snd.era(); } };
+$("b-up").onclick = () => { const m = S.machines.get(S.selected); if (m && S.pools.parti >= m.upCost() && m.level < 10) { const uc = m.upCost(); S.pools.parti -= uc; m.spent = spentOf(m) + uc; m.level++; Snd.era(); } };
 $("b-tfast").onclick = () => { const m = S.machines.get(S.selected); if (m) m.tau = Math.min(uiOn("tau8") ? 8 : 4, m.tau * 2); };
 $("b-tslow").onclick = () => { const m = S.machines.get(S.selected); if (m) m.tau = Math.max(0.25, m.tau / 2); };
 // svuotare un magazzino butta via quello che contiene (scorie, avanzi): libera posto, ma il materiale e' perso
 $("b-empty").onclick = () => { const m = S.machines.get(S.selected); if (!m || !isStorage(m.type)) return; m.bin = {}; Snd.link(); flash(m.def.name + " svuotata: il contenuto è perso, ma c'è di nuovo posto."); };
 $("b-fix").onclick = () => { const m = S.machines.get(S.selected); if (!m || S.pools.parti < m.fixCost()) return; S.pools.parti -= m.fixCost(); m.wear = 0; Snd.place(); flash(m.def.name + " riparata."); };
-$("b-del").onclick = () => { const m = S.machines.get(S.selected); if (!m) return; S.pools.parti += Math.floor(baseCost(m.type) * tierCost() / 2); S.machines.delete(m.uid); S.links = S.links.filter(l => l.from !== m.uid && l.to !== m.uid); showPanel(null); psiTimer = 99; };
+// ---- Smonta: restituisce 3/4 di quanto speso davvero per la macchina (costruzione + ogni n + 1) ----
+// m.spent si salva con la partita; per le macchine costruite prima si stima (prima copia + n + 1 fatti)
+function spentOf(m) {
+  if (typeof m.spent === "number") return m.spent;
+  let t = Math.ceil(baseCost(m.type) * tierCost());
+  for (let l = 1; l < (m.level || 1); l++) t += Math.ceil(baseCost(m.type) * 1.5 * Math.pow(2, l) * tierCost());
+  return t;
+}
+const refundOf = m => Math.floor(spentOf(m) * 0.75);
+// ---- VERDE: macchine che non servono piu' a nessun obiettivo da qui alla fine del foglio ----
+// verde  = il suo prodotto non serve piu' a nessun obiettivo e non porta a Energia, Cibo o Munizioni: si puo' smontare
+// giallo = non serve piu' agli obiettivi, ma il prodotto puo' ancora dare Parti π, Energia o Spirito (scegli tu)
+// niente = serve ancora (anche piu' avanti), oppure da' Energia/Cibo/Munizioni, oppure e' un magazzino
+const NEED = (() => {
+  const last = {}, mark = (id, k, seen = new Set()) => { if (!id || seen.has(id)) return; seen.add(id); last[id] = Math.max(last[id] ?? -1, k);
+    const r = materials[id] && materials[id].recipe; if (r) for (const i in r.inputs) if (materials[i]) mark(i, k, seen); };
+  PROG.steps.forEach((st, k) => { for (const gl of [st.goal, ...(st.goal.also || [])]) {
+    if (gl.material) mark(gl.material, k); for (const f of ["on", "from_on", "recipe", "from_recipe", "to_recipe"]) if (gl[f]) mark(gl[f], k); } });
+  // catene che servono sempre: Energia (generatore, combustibili), Cibo, Munizioni
+  const feeds = (targets) => { const out = new Set(); const go = id => { if (out.has(id) || !materials[id]) return; out.add(id); const r = materials[id].recipe; if (r) for (const i in r.inputs) go(i); }; targets.forEach(go); return out; };
+  const poolMats = k => MAT.materials.filter(m => m.pool && m.pool[k]).map(m => m.id);
+  const always = feeds(["generatore", ...Object.keys(FUELS), ...poolMats("cibo"), "proiettile"]);
+  const maybe = feeds([...poolMats("parti"), ...poolMats("automi"), ...poolMats("energia"), ...poolMats("munizioni")]);
+  return { last, always, maybe };
+})();
+let markT = -1e9, markC = new Map();
+function markOf(m) { // "verde", "giallo" o ""
+  const now = performance.now();
+  if (now - markT > 1000) { markT = now; markC = new Map(); }
+  if (markC.has(m.uid)) return markC.get(m.uid);
+  let r = "";
+  const out = EXTRACT.includes(m.type) ? S.deposits.get(key(m.x, m.y)) : m.recipe;
+  if (S.step < PROG.steps.length && out && !isStorage(m.type) && (NEED.last[out] ?? -1) < S.step && !NEED.always.has(out)) {
+    const psiUse = (m.def.psi_base || 0) > 0 || m.psi > (m.def.psi_base || 0) + 1e-6; // da' Spirito: utile fino all'obiettivo Ψ 30
+    r = NEED.maybe.has(out) || (psiUse && S.step < 98) ? "giallo" : "verde";
+  }
+  markC.set(m.uid, r); return r;
+}
+function markLine(m) {
+  const k = markOf(m); if (!k) return "";
+  return k === "verde" ? (LANG === "en" ? "<br>🟢 No longer needed for any objective: you can dismantle it." : "<br>🟢 Non serve più a nessun obiettivo: puoi smontarla.")
+    : (LANG === "en" ? "<br>🟡 No longer needed for objectives, but it can still give Parts, Energy or Spirit." : "<br>🟡 Non serve più agli obiettivi, ma può ancora dare Parti, Energia o Spirito.");
+}
+$("b-del").onclick = () => { const m = S.machines.get(S.selected); if (!m) return; const back = refundOf(m); S.pools.parti += back; S.machines.delete(m.uid); S.links = S.links.filter(l => l.from !== m.uid && l.to !== m.uid); showPanel(null); psiTimer = 99; };
 $("b-auto").onclick = () => { const m = S.machines.get(S.selected); if (assignAutoma(m)) { Snd.era(); flash("Un Automa lavora nella macchina: produzione +50% finché c'è Cibo."); } };
 function renderReborn() {
   const gain = seedGain(), merit = meritNow(), pc = Math.min(100, S.step), after = Math.min(ARK_PIECES * 100, META.arkP + pc);
@@ -1863,7 +1912,7 @@ const EV_EPOCH = Date.UTC(2026, 10, 23); // lunedi' 23/11/2026: la settimana del
 const EV_WEEK = 7 * 86400000;
 // premi dimezzati (2/12, utente): +0,1% a livello nuovo, +0,025% a record della settimana, max +4% per evento,
 // tetto GLOBALE +6% per risorsa (utente, 2/12) sommando tutti gli eventi. Il bonus e' un fattore unico (1 + somma) che moltiplica gli altri.
-const EV_FIRST = 0.001, EV_WEEKREC = 0.00025, EV_PER = 0.04, EV_GLOBAL = 0.06;
+const EV_FIRST = 0.002, EV_WEEKREC = 0.0005, EV_PER = 0.08, /* 4/12: premi doppi */ EV_GLOBAL = 0.06;
 const EV_CAP = { energia: EV_GLOBAL, spirito: EV_GLOBAL, semi: EV_GLOBAL };
 META.ev ||= {}; META.ev.bonus = { energia: 0, spirito: 0, semi: 0, ...(META.ev.bonus || {}) }; META.ev.runs ||= {};
 for (const k in META.ev.bonus) META.ev.bonus[k] = Math.min(EV_GLOBAL, META.ev.bonus[k] || 0); // salvataggi con i vecchi valori: riportati sotto il tetto
@@ -2234,7 +2283,37 @@ renderEvents();
 }
 // ---------------- AVVIO: un foglio quasi vuoto ----------------
 generateWorld(1508);
-window.__am = { saveGame, Music, materials, pools, capOf, energyCap, windShare, partiRate, inSheet, META, meritNow, seedGain, sheetR, costOf, rebirth, S, Snd, stopCam: () => { camGoal = null; }, fitAll, focusMachine, place, link, unlink, assignAutoma, tick, showPanel, cam, recomputePsi, energyBalance, goalProgress, PROG, GRID, defOf, recipesOn, recipesFor, matOn, uiOn, isStorage, machineAt, EXTRACT, goalProgress0, linkedOut, key, partiRate, LANG, MAC }; // + aiuti per la guida (interfaccia 3/12) // aggancio per test e screenshot
+// pallino della legenda: si accende quando ci sono macchine verdi; toccandolo: legenda + consiglio del giorno
+(() => {
+  const T = (it, en) => LANG === "en" ? en : it;
+  const TIPS = [
+    ["I nastri verdi partono o arrivano a macchine che non servono più: per tagliarli ritrascinali fra le due macchine.", "Green belts start or end at machines that are no longer needed: to cut one, drag it again between the two machines."],
+    ["Smonta restituisce 3/4 di quello che hai speso per la macchina, compresi gli n + 1.", "Dismantle gives back 3/4 of what you spent on the machine, n + 1 upgrades included."],
+    ["Un magazzino pieno spreca quello che arriva: svuotalo o aggiungine un altro.", "A full storage wastes what arrives: empty it or add another one."],
+    ["Una macchina ferma perché le manca materiale consuma comunque il 20% dell'energia.", "A machine stopped for lack of material still uses 20% of its energy."],
+    ["Un ciclo chiuso di nastri fra due macchine fa nascere lo Spirito Ψ.", "A closed loop of belts between two machines gives birth to the Spirit Ψ."],
+    ["τ × 2 fa andare una macchina il doppio più veloce, ma la consuma quattro volte di più.", "τ × 2 makes a machine run twice as fast, but it wears out four times faster."],
+    ["Un Automa in una macchina dà +50% di produzione, ma mangia Cibo.", "An Automaton in a machine gives +50% production, but eats Food."],
+    ["Il Gruppo d'orologeria serve di nuovo più avanti: non smontare le macchine che lo fanno.", "The Clockwork group is needed again later: do not dismantle the machines that make it."],
+  ];
+  const b = document.createElement("button"); b.id = "leg-dot"; b.type = "button";
+  b.style.cssText = "position:fixed;left:10px;top:124px;z-index:40;width:24px;height:24px;min-width:0;padding:0;border-radius:50%;border:2px solid #1e8c3c;background:rgba(250,242,222,0.96);box-shadow:0 2px 6px rgba(40,20,10,0.3);font:700 11px/20px sans-serif;color:#fff;text-align:center;";
+  const box = document.createElement("div"); box.id = "leg-box"; box.hidden = true;
+  box.style.cssText = "position:fixed;left:8px;top:156px;z-index:41;width:min(300px,calc(100vw - 16px));background:rgba(250,242,222,0.99);border:2px solid #7a2a14;border-radius:14px;padding:10px 12px;color:#5a1e0e;font-size:15px;line-height:1.35;box-shadow:0 6px 20px rgba(40,20,10,0.35);";
+  document.body.append(b, box);
+  const tip = () => { const d = new Date(), n = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5); const t = TIPS[n % TIPS.length]; return T(t[0], t[1]); };
+  const fill = () => { box.innerHTML = `<b>${T("Legenda", "Legend")}</b><br>`
+    + `<span style="color:#1e8c3c">●</span> ${T("Verde: non serve più a nessun obiettivo. Puoi scollegarla, smontarla o riciclarla.", "Green: no longer needed for any objective. You can unlink, dismantle or recycle it.")}<br>`
+    + `<span style="color:#cda014">●</span> ${T("Giallo: non serve più agli obiettivi, ma può ancora dare Parti, Energia o Spirito.", "Yellow: no longer needed for objectives, but it can still give Parts, Energy or Spirit.")}<br>`
+    + `${T("Senza colore: serve ancora, anche più avanti.", "No colour: still needed, also later on.")}<br><br>`
+    + `<b>💡 ${T("Consiglio del giorno", "Tip of the day")}</b><br>${tip()}`; };
+  b.onclick = e => { e.stopPropagation(); box.hidden = !box.hidden; if (!box.hidden) fill(); };
+  box.onclick = () => { box.hidden = true; };
+  setInterval(() => { let n = 0; for (const m of S.machines.values()) if (onFace(m, S.face) && markOf(m) === "verde") n++;
+    b.style.background = n ? "#1e8c3c" : "rgba(250,242,222,0.96)"; b.textContent = n ? (n > 9 ? "9+" : n) : "";
+    b.title = T("Legenda dei colori e consiglio del giorno", "Colour legend and tip of the day"); }, 1000);
+})();
+window.__am = { markOf, spentOf, refundOf, place, link, machinesDef,  saveGame, Music, materials, pools, capOf, energyCap, windShare, partiRate, inSheet, META, meritNow, seedGain, sheetR, costOf, rebirth, S, Snd, stopCam: () => { camGoal = null; }, fitAll, focusMachine, place, link, unlink, assignAutoma, tick, showPanel, cam, recomputePsi, energyBalance, goalProgress, PROG, GRID, defOf, recipesOn, recipesFor, matOn, uiOn, isStorage, machineAt, EXTRACT, goalProgress0, linkedOut, key, partiRate, LANG, MAC }; // + aiuti per la guida (interfaccia 3/12) // aggancio per test e screenshot
 const resumed = loadGame(); if (!resumed) scaleStart(); updateSheet(); layoutUi(); startIntro(resumed);
 resize(); if (W < 640 && !resumed) { cam.z = 0.6; cam.x = 0; cam.y = 0; } buildPalette(); applyUi(); updateHud();
 let acc = 0, lastT = performance.now(), hudT = 0;
