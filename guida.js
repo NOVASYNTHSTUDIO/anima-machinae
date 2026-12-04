@@ -17,13 +17,14 @@
   const saveG = () => { try { localStorage.setItem(GKEY, JSON.stringify(G)); } catch (e) {} };
   const fmt = v => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + "M" : Math.abs(v) >= 1e4 ? Math.round(v / 1e3) + "k" : Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + "k" : String(Math.floor(v));
   window.__guida = { log: [], errors: 0 }; // per il robot di prova
-  // aiuti piu' calmi (prova 3/12): un consiglio non sparisce a meta'; pausa fra un consiglio e l'altro; dal livello 30 l'Aiuto costa poche π (gratis col Premium)
+  // aiuti piu' calmi (prova 3/12): un consiglio non sparisce a meta'; pausa fra un consiglio e l'altro; dal livello 30 l'Aiuto costa 8 π (1 π col Premium, 4/12)
   const HOLD = 25000, GAP = 4000, PAY_FROM = 29;
   let shown = null, held = null, shownAt = 0, userAct = 0, gapUntil = 0, helpPaid = false;
   const idOf = v => v ? (v.text || "") + "|" + (v.el || "") : "";
   addEventListener("pointerdown", () => { userAct = performance.now(); }, true); addEventListener("keydown", () => { userAct = performance.now(); }, true);
   const premium = () => { const p = a.META && a.META.premium; return !!p && Object.values(p).some(Boolean); };
-  const helpCost = () => S.step < PAY_FROM || premium() || BOT ? 0 : Math.max(5, Math.ceil(a.partiRate() * 300));
+  const HELP_COST = 8, HELP_COST_PREMIUM = 1;
+  const helpCost = () => S.step < PAY_FROM || BOT ? 0 : premium() ? HELP_COST_PREMIUM : HELP_COST;
   let collapsedFor = "", helpOn = false, helpStep = -1, coachShown = false, lastAdv = "", pulsed = null, panKey = "", panT = 0, cur = null;
 
   // ---------------- PANNELLI A ICONE ----------------
@@ -80,7 +81,7 @@
     const b = document.createElement("button"); b.id = "tab-" + k; b.type = "button";
     b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[k] + "</svg><span>" + T(it, en) + "</span>";
     b.onclick = () => { if (k === "panel" && !(S.selected >= 0 && S.machines.has(S.selected))) { const m = S.machines.get(newM) || [...S.machines.values()].pop(); if (m) a.showPanel(m); return; }
-      if (k === "help") { if (!coachShown) { const c = helpCost(); if (c > 0) { if (S.pools.parti < c) { showToast("<b>💡 " + T("Aiuto: servono ", "Help: you need ") + c + " π</b><span>" + T("Ne hai ", "You have ") + Math.floor(S.pools.parti) + ". " + T("Con il Premium gli aiuti sono gratis.", "With Premium, help is free.") + "</span>"); return; } S.pools.parti -= c; showToast("<b>💡 " + T("Aiuto: −", "Help: −") + c + " π</b>"); } helpPaid = c > 0; }
+      if (k === "help") { if (!coachShown) { const c = helpCost(); if (c > 0) { if (S.pools.parti < c) { showToast("<b>💡 " + T("Aiuto: servono ", "Help: you need ") + c + " π</b><span>" + T("Ne hai ", "You have ") + Math.floor(S.pools.parti) + ". " + T("Con il Premium un aiuto costa 1 π.", "With Premium, help costs 1 π.") + "</span>"); return; } S.pools.parti -= c; showToast("<b>💡 " + T("Aiuto: −", "Help: −") + c + " π</b>"); } helpPaid = c > 0; }
         helpOn = !coachShown; if (helpOn) helpStep = S.step; else if (S.step < AUTO_STEPS) { G.off = true; saveG(); } stuckNudge(false); lastAdv = ""; return; }
       if (G.mini) { if (sheet && G.tab === k) setSheet(false); else { setTab(k); setSheet(true); } renderTabs(); return; }
       setTab(G.tab === k ? null : k); };

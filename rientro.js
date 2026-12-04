@@ -87,9 +87,10 @@
     // dono del giorno
     const today = dayKey(new Date()), y = new Date(); y.setDate(y.getDate() - 1);
     let gift = 0;
+    const extra = 1 + Math.floor((M.playTime || 0) / 36000); // regola interna 4/12: +1 a ogni bonus, +1 ogni 10 ore di gioco
     if (!R.day || R.day < today) {
       R.streak = R.day === dayKey(y) ? (R.streak || 0) + 1 : 1; R.day = today;
-      gift = DAILY[Math.min(R.streak, DAILY.length) - 1]; M.seeds = (M.seeds || 0) + gift;
+      gift = DAILY[Math.min(R.streak, DAILY.length) - 1] + extra; M.seeds = (M.seeds || 0) + gift;
       lines.push([T("Dono del giorno", "Daily gift") + " · " + T("giorno", "day") + " " + R.streak, "+" + gift + " " + T("Semi di Spirito", "Spirit Seeds")]);
     }
     // guadagni di quando era via
@@ -99,8 +100,8 @@
       const t = Math.min(away, MAX_H * 3600), prem = !!(M.premium && M.premium.raddoppio_permanente), f = prem ? FRAC_PREMIUM : FRAC;
       const eRate = Math.max(0, a.energyBalance ? a.energyBalance() : 0), cap = a.energyCap ? a.energyCap() : 0;
       const dE = Math.max(0, Math.min(cap - S.pools.energia, eRate * f * t));
-      const pRate = Math.max(R.rp || 0, a.partiRate ? a.partiRate() : 0);
-      const dP = Math.floor(pRate * f * t);
+      const half = a.partiRate ? a.partiRate() / 2 : 0, pRate = Math.max((R.rp || 0) - half, half); // prova 4/12: il raddoppio delle Parti vale solo online
+      const dP = Math.floor(pRate * f * t) + extra;
       if (dE >= 1 || dP >= 1) {
         S.pools.energia += dE; S.pools.parti += dP; awayShown = t;
         if (dE >= 1) lines.push([T("Energia", "Energy") + " (E)", "+" + fmt(dE) + " J"]);
