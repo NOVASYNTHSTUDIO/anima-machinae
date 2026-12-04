@@ -1,0 +1,92 @@
+inizio {"step":0,"title":"Il primo respiro","pools":{"automi":0,"cibo":0,"energia":40,"munizioni":0,"parti":12},"psi":0,"net":0,"n":0}
+[OK] passo 1 dopo 0s simulati · tempo totale 0s {"step":1,"title":"Scavare","pools":{"automi":0,"cibo":0,"energia":40,"munizioni":0,"parti":14},"psi":0,"net":0.6,"n":1}
+[OK] passo 2 dopo 5s simulati · tempo totale 5s {"step":2,"title":"Il primo nastro","pools":{"automi":0,"cibo":0,"energia":39,"munizioni":0,"parti":17},"psi":0,"net":0.5,"n":2}
+[OK] passo 3 dopo 0s simulati · tempo totale 5s {"step":3,"title":"Accumulare","pools":{"automi":0,"cibo":0,"energia":38,"munizioni":0,"parti":13},"psi":0,"net":0.4,"n":3}
+[OK] passo 4 dopo 115s simulati · tempo totale 120s {"step":4,"title":"Il carbone","pools":{"automi":0,"cibo":0,"energia":81,"munizioni":0,"parti":27},"psi":0,"net":0.2,"n":3}
+[OK] passo 5 dopo 5s simulati · tempo totale 125s {"step":5,"title":"Il fuoco","pools":{"automi":0,"cibo":0,"energia":138,"munizioni":0,"parti":39},"psi":0,"net":0,"n":4}
+[OK] passo 6 dopo 250s simulati · tempo totale 375s {"step":6,"title":"Più vento","pools":{"automi":0,"cibo":0,"energia":114,"munizioni":0,"parti":58},"psi":0,"net":-0.3,"n":5}
+  !! costruzione fallita mulino_vento -5 0 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -5,0 K = 1.00
+  + mulino nuovo -5,0 K = 1.00
+  !! costruzione fallita mulino_vento -5 -1 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -5,-1 K = 1.00
+[OK] passo 7 dopo 5s simulati · tempo totale 396s {"step":7,"title":"Lo Spirito","pools":{"automi":0,"cibo":0,"energia":113,"munizioni":0,"parti":57},"psi":0,"net":0,"n":5}
+[OK] passo 8 dopo 5s simulati · tempo totale 401s {"step":8,"title":"Lavorare il metallo","pools":{"automi":0,"cibo":0,"energia":107,"munizioni":0,"parti":65},"psi":2.03,"net":-0.1,"n":6}
+  + raddoppio il collo di bottiglia: forno (ferro) in -1,-1
+[OK] passo 9 dopo 50s simulati · tempo totale 451s {"step":9,"title":"Il tempo locale","pools":{"automi":0,"cibo":0,"energia":80,"munizioni":0,"parti":63},"psi":2.6,"net":-0.2,"n":8}
+[OK] passo 10 dopo 0s simulati · tempo totale 451s {"step":10,"title":"L'acqua","pools":{"automi":0,"cibo":0,"energia":79,"munizioni":0,"parti":93},"psi":2.6,"net":-0.3,"n":8}
+  energia prima dell'acqua -0.3
+  + mulino nuovo -5,0 K = 0.94
+  !! costruzione fallita mulino_vento -5 -1 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -5,-1 K = 0.81
+  + mulino nuovo -5,0 K = 0.70
+  !! costruzione fallita mulino_vento -5 -1 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -5,-1 K = 0.44
+  + mulino nuovo -5,0 K = 0.63
+  !! costruzione fallita mulino_vento -5 -1 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -5,-1 K = 0.34
+  + mulino nuovo -5,0 K = 0.56
+  !! costruzione fallita mulino_vento -5 -1 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -5,-1 K = 0.46
+  + mulino nuovo -5,0 K = 0.52
+  !! costruzione fallita mulino_vento -5 -1 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -5,-1 K = 0.35
+[OK] passo 11 dopo 140s simulati · tempo totale 641s {"step":11,"title":"La vita","pools":{"automi":0,"cibo":0,"energia":4,"munizioni":0,"parti":118},"psi":2.44,"net":-1.1,"n":10}
+  + mulino nuovo -5,0 K = 0.65
+  !! costruzione fallita mulino_vento -5 -1 Costruisci: Mulino eolico · Energia piccola ma gratuita.
+     diag {"el":null,"sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -5,-1 K = 1.00
+  !! scelta fallita mulino_vento locator.scrollIntoViewIfNeeded: Timeout 467.61599999999453ms exceeded. / Call log: / [2m  - attempting scroll into view action[22m / [2m    - waiting for element to be stable[22m / 
+  !! costruzione fallita mulino_vento -5 -1 Tocca il vuoto per costruire · trascina da una macchina all'altra per collegare · trascina il foglio per muoverti
+     diag {"el":null,"sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -5,-1 K = 1.00
+  + mulino nuovo -5,-1 K = 0.97
+  + mulino nuovo -5,1 K = 0.94
+  !! costruzione fallita mulino_vento -4 0 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -4,0 K = 0.68
+  + mulino nuovo -5,1 K = 0.82
+  !! costruzione fallita mulino_vento -4 0 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -4,0 K = 0.66
+[OK] passo 12 dopo 100s simulati · tempo totale 781s {"step":12,"title":"Il cibo","pools":{"automi":0,"cibo":0,"energia":26,"munizioni":0,"parti":131},"psi":3.18,"net":-0.5,"n":14}
+  energia dopo la cucina -0.6 parti 100
+  !! costruzione fallita mulino_vento -5 1 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -5,1 K = 0.57
+  + mulino nuovo -5,1 K = 0.43
+  !! costruzione fallita mulino_vento -4 0 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -4,0 K = 0.32
+  + mulino nuovo -5,1 K = 0.72
+  + raddoppio il collo di bottiglia: alambicco (acqua_pura) in -2,2
+  + raddoppio il collo di bottiglia: forno (ferro) in -1,0
+  + raddoppio il collo di bottiglia: alambicco (acqua_pura) in -2,3
+  !! costruzione fallita mulino_vento -4 0 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -4,0 K = 0.71
+  + mulino nuovo -5,1 K = 0.59
+  !! costruzione fallita mulino_vento -4 0 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -4,0 K = 0.85
+  + mulino nuovo -5,1 K = 1.00
+  !! costruzione fallita mulino_vento -4 0 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -4,0 K = 0.99
+  + mulino nuovo -5,1 K = 0.92
+  + mulino nuovo -4,0 K = 1.00
+  + mulino nuovo -6,-1 K = 0.66
+  + mulino nuovo -6,1 K = 0.82
+[OK] passo 13 dopo 415s simulati · tempo totale 1261s {"step":13,"title":"Il Verso","pools":{"automi":0,"cibo":10,"energia":13,"munizioni":0,"parti":48},"psi":3.09,"net":0.1,"n":25}
+[OK] passo 14 dopo 0s simulati · tempo totale 1261s {"step":14,"title":"Le leghe","pools":{"automi":0,"cibo":10,"energia":10,"munizioni":0,"parti":79},"psi":3.06,"net":-0.4,"n":25}
+  !! scelta fallita forno locator.scrollIntoViewIfNeeded: Timeout 1383.244000000006ms exceeded. / Call log: / [2m  - attempting scroll into view action[22m / [2m    - waiting for element to be stable[22m / 
+  !! costruzione fallita forno 0 2 Tocca il vuoto per costruire · trascina da una macchina all'altra per collegare · trascina il foglio per muoverti
+     diag {"el":"c","sel":"pal-crogiolo","at":["crogiolo",0],"face":0}
+ERRORE copione: page.selectOption: Timeout 30000ms exceeded.

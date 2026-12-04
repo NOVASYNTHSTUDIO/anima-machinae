@@ -1,0 +1,143 @@
+inizio {"step":0,"title":"Il primo respiro","pools":{"automi":0,"cibo":0,"energia":40,"munizioni":0,"parti":12},"psi":0,"net":0,"n":0}
+[OK] passo 1 dopo 0s simulati · tempo totale 0s {"step":1,"title":"Scavare","pools":{"automi":0,"cibo":0,"energia":40,"munizioni":0,"parti":14},"psi":0,"net":0.6,"n":1}
+[OK] passo 2 dopo 5s simulati · tempo totale 5s {"step":2,"title":"Il primo nastro","pools":{"automi":0,"cibo":0,"energia":39,"munizioni":0,"parti":17},"psi":0,"net":0.5,"n":2}
+[OK] passo 3 dopo 0s simulati · tempo totale 5s {"step":3,"title":"Accumulare","pools":{"automi":0,"cibo":0,"energia":38,"munizioni":0,"parti":14},"psi":0,"net":0.4,"n":3}
+[OK] passo 4 dopo 115s simulati · tempo totale 120s {"step":4,"title":"Il carbone","pools":{"automi":0,"cibo":0,"energia":81,"munizioni":0,"parti":31},"psi":0,"net":0.2,"n":3}
+[OK] passo 5 dopo 5s simulati · tempo totale 125s {"step":5,"title":"Il fuoco","pools":{"automi":0,"cibo":0,"energia":138,"munizioni":0,"parti":44},"psi":0,"net":0.1,"n":4}
+[OK] passo 6 dopo 250s simulati · tempo totale 375s {"step":6,"title":"Più vento","pools":{"automi":0,"cibo":0,"energia":115,"munizioni":0,"parti":71},"psi":0,"net":-0.3,"n":5}
+  !! costruzione fallita mulino_vento -5 0 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -5,0 K = 1.00
+  + mulino nuovo -5,0 K = 1.00
+  !! costruzione fallita mulino_vento -5 -1 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -5,-1 K = 1.00
+  + mulino nuovo -5,0 K = 1.00
+[OK] passo 7 dopo 10s simulati · tempo totale 406s {"step":7,"title":"Lo Spirito","pools":{"automi":0,"cibo":0,"energia":110,"munizioni":0,"parti":65},"psi":0,"net":0.7,"n":6}
+[OK] passo 8 dopo 0s simulati · tempo totale 406s {"step":8,"title":"Lavorare il metallo","pools":{"automi":0,"cibo":0,"energia":107,"munizioni":0,"parti":73},"psi":0.75,"net":0.2,"n":7}
+  + raddoppio il collo di bottiglia: forno (ferro) in -1,-1
+[OK] passo 9 dopo 45s simulati · tempo totale 451s {"step":9,"title":"Il tempo locale","pools":{"automi":0,"cibo":0,"energia":97,"munizioni":0,"parti":73},"psi":2.51,"net":0.2,"n":9}
+[OK] passo 10 dopo 0s simulati · tempo totale 451s {"step":10,"title":"L'acqua","pools":{"automi":0,"cibo":0,"energia":96,"munizioni":0,"parti":103},"psi":2.51,"net":0.1,"n":9}
+  energia prima dell'acqua 0.1
+[OK] passo 11 dopo 170s simulati · tempo totale 621s {"step":11,"title":"La vita","pools":{"automi":0,"cibo":0,"energia":33,"munizioni":0,"parti":133},"psi":2.38,"net":-0.8,"n":11}
+  !! costruzione fallita mulino_vento -5 -1 Costruisci: Mulino eolico · Energia piccola ma gratuita.
+     diag {"el":null,"sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -5,-1 K = 1.00
+  !! costruzione fallita mulino_vento -5 -1 Costruisci: Mulino eolico · Energia piccola ma gratuita.
+     diag {"el":null,"sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -5,-1 K = 0.94
+  + mulino nuovo -5,-1 K = 1.00
+[OK] passo 12 dopo 120s simulati · tempo totale 756s {"step":12,"title":"Il cibo","pools":{"automi":0,"cibo":0,"energia":18,"munizioni":0,"parti":157},"psi":3.2,"net":-1.1,"n":14}
+  energia dopo la cucina -1.1 parti 127
+  !! costruzione fallita mulino_vento -5 1 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -5,1 K = 0.77
+  + mulino nuovo -5,1 K = 0.89
+  !! costruzione fallita mulino_vento -4 0 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -4,0 K = 0.72
+  + mulino nuovo -5,1 K = 1.00
+  + raddoppio il collo di bottiglia: alambicco (sale) in 2,2
+  !! costruzione fallita mulino_vento -4 0 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -4,0 K = 0.66
+  + mulino nuovo -5,1 K = 0.70
+  !! costruzione fallita mulino_vento -4 0 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -4,0 K = 0.57
+  + mulino nuovo -5,1 K = 0.45
+  !! costruzione fallita mulino_vento -4 0 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -4,0 K = 0.80
+  + raddoppio il collo di bottiglia: alambicco (acqua_pura) in -2,2
+  + mulino nuovo -5,1 K = 1.00
+  + raddoppio il collo di bottiglia: forno (ferro) in -1,0
+  + raddoppio il collo di bottiglia: alambicco (sale) in 2,3
+  !! costruzione fallita mulino_vento -4 0 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -4,0 K = 0.60
+  + mulino nuovo -5,1 K = 0.66
+  !! costruzione fallita mulino_vento -4 0 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -4,0 K = 0.73
+  + mulino nuovo -5,1 K = 0.77
+  !! costruzione fallita mulino_vento -4 0 Macchina tolta, parti restituite.
+     diag {"el":"c","sel":"pal-mulino_vento","face":0}
+  + mulino nuovo -4,0 K = 0.86
+  + mulino nuovo -5,1 K = 0.82
+[OK] passo 13 dopo 300s simulati · tempo totale 1136s {"step":13,"title":"Il Verso","pools":{"automi":0,"cibo":10,"energia":72,"munizioni":0,"parti":112},"psi":3.19,"net":0.8,"n":23}
+[OK] passo 14 dopo 0s simulati · tempo totale 1136s {"step":14,"title":"Le leghe","pools":{"automi":0,"cibo":10,"energia":69,"munizioni":0,"parti":142},"psi":3.19,"net":0.4,"n":23}
+  energia dopo il crogiolo -0.6 parti 114
+  + mulino nuovo -4,0 K = 0.98
+  + raddoppio il collo di bottiglia: alambicco (acqua_pura) in -2,3
+  + mulino potenziato -5,0
+  + mulino potenziato -5,-1
+[OK] passo 15 dopo 425s simulati · tempo totale 1576s {"step":15,"title":"Il debito col futuro","pools":{"automi":0,"cibo":24,"energia":245,"munizioni":0,"parti":93},"psi":3.1,"net":2.4,"n":29}
+[OK] passo 16 dopo 0s simulati · tempo totale 1576s {"step":16,"title":"Il foglio è tuo","pools":{"automi":0,"cibo":24,"energia":307,"munizioni":0,"parti":155},"psi":3.26,"net":-0.3,"n":29}
+[OK] passo 17 dopo 5s simulati · tempo totale 1581s {"step":17,"title":"Il bronzo","pools":{"automi":0,"cibo":24,"energia":279,"munizioni":0,"parti":171},"psi":5.26,"net":0.2,"n":31}
+  + raddoppio il collo di bottiglia: forno (rame) in 6,-4
+  + raddoppio il collo di bottiglia: serra (biomassa) in 0,3
+[OK] passo 18 dopo 310s simulati · tempo totale 1891s {"step":18,"title":"Il collo di bottiglia","pools":{"automi":0,"cibo":28,"energia":16,"munizioni":0,"parti":136},"psi":6,"net":-1.1,"n":39}
+[OK] passo 19 dopo 0s simulati · tempo totale 2476s {"step":19,"title":"Ingranaggi e molle","pools":{"automi":0,"cibo":40,"energia":0,"munizioni":0,"parti":1},"psi":5.83,"net":-1.4,"n":39}
+[OK] passo 20 dopo 25s simulati · tempo totale 2941s {"step":20,"title":"Lo scappamento","pools":{"automi":0,"cibo":48,"energia":0,"munizioni":0,"parti":63},"psi":5.79,"net":-3.3,"n":41}
+  + mulino potenziato -4,3
+[OK] passo 21 dopo 20s simulati · tempo totale 2966s {"step":21,"title":"Il cuscinetto","pools":{"automi":0,"cibo":48,"energia":14,"munizioni":0,"parti":93},"psi":5.95,"net":-2.6,"n":42}
+  + mulino potenziato -5,1
+  + mulino potenziato -6,-3
+  + mulino potenziato -6,4
+  + raddoppio il collo di bottiglia: crogiolo (acciaio) in 1,-3
+  + potenzio trivella -2,1 a n=2 (forno manca Carbone fossile (Cₙ))
+  + potenzio falce_botanica 0,4 a n=2 (serra manca Acqua pura (H₂O))
+  + potenzio pompa_vite -3,3 a n=2 (alambicco manca Acqua salmastra (H₂O+ξ))
+  + potenzio trivella 2,4 a n=2 (alambicco manca Acqua pura (H₂O))
+  + potenzio trivella 6,1 a n=2 (forno manca Cassiterite (SnO₂))
+  + potenzio trivella 6,3 a n=2 (forno manca Cassiterite (SnO₂))
+  + mulino potenziato -6,4
+[BLOCCATO] passo 22 dopo 1200s simulati · tempo totale 4186s {"step":21,"title":"Il cuscinetto","pools":{"automi":0,"cibo":80,"energia":52,"munizioni":0,"parti":32},"psi":6.14,"net":-0.5,"n":43}
+mulino_vento@-4,-1 [] in={} out={}
+trivella@-2,-1 [] in={} out={}
+cassa@2,0 [] in={"ferrite":63.4,"carbone":13.1,"scoria":4.4,"anidride":19,"lamiera":7} out={}
+trivella@-2,1 [] in={} out={}
+forno@0,0 [manca Carbone fossile (Cₙ)] in={"ferrite":24.1,"carbone":3.9} out={}
+mulino_vento@-5,0 [] in={} out={}
+riciclatore@0,-2 [] in={"anidride":0.6} out={"ferrite":1,"gas_palude":67}
+tornio@4,0 [manca Ferro (Fe)] in={"ferro":1.7} out={}
+forno@-1,-1 [manca Carbone fossile (Cₙ)] in={"ferrite":18.9,"carbone":0.6} out={}
+pompa_vite@-3,3 [] in={} out={}
+alambicco@-1,3 [manca Acqua salmastra (H₂O+ξ)] in={} out={"fanghi":42}
+falce_botanica@0,4 [] in={} out={"spore":79.9}
+serra@1,3 [manca Acqua pura (H₂O)] in={"acqua_pura":1,"spore":20} out={}
+mulino_vento@-5,-1 [] in={} out={}
+trivella@2,4 [] in={} out={"salgemma":67}
+alambicco@3,3 [manca Acqua pura (H₂O)] in={"acqua_pura":1,"salgemma":20} out={}
+cucina@3,2 [manca Biomassa (σ₁)] in={"sale":17} out={}
+mulino_vento@-4,3 [] in={} out={}
+alambicco@2,2 [manca Acqua pura (H₂O)] in={"salgemma":20,"acqua_pura":1} out={}
+alambicco@-2,2 [manca Acqua salmastra (H₂O+ξ)] in={} out={"fanghi":32}
+forno@-1,0 [] in={"ferrite":20.1,"carbone":1.1} out={}
+alambicco@2,3 [manca Acqua pura (H₂O)] in={"salgemma":20,"acqua_pura":0.3} out={}
+mulino_vento@-5,1 [] in={} out={}
+forno@0,2 [manca Carbone fossile (Cₙ)] in={"carbone":1} out={"gas_palude":17,"cenere":17}
+crogiolo@2,-2 [manca Coke (C∞)] in={"ferro":16} out={}
+mulino_vento@-6,-3 [] in={} out={}
+mulino_vento@-6,4 [] in={} out={}
+mulino_vento@-4,0 [] in={} out={}
+alambicco@-2,3 [manca Acqua salmastra (H₂O+ξ)] in={} out={"fanghi":27}
+caldaia@-2,-3 [manca combustibile] in={} out={}
+silo@4,-2 [] in={"scoria":17} out={}
+trivella@6,-3 [] in={} out={}
+trivella@6,1 [] in={} out={}
+trivella@6,3 [] in={} out={"carbone":45.9}
+forno@7,-3 [manca Rame nativo (Cu⁰)] in={"rame_nativo":2} out={"scoria":46}
+forno@7,1 [] in={"cassiterite":3,"carbone":20.1} out={"stagno":20,"scoria":69}
+crogiolo@8,-1 [] in={"rame":4,"stagno":20} out={"bronzo":20.2}
+forno@6,-4 [] in={"rame_nativo":2} out={"scoria":45}
+serra@0,3 [manca Acqua pura (H₂O)] in={"spore":20,"acqua_pura":0.8} out={}
+tornio@5,-1 [manca Acciaio (Fe₁₋ₓCₓ)] in={"acciaio":0.7} out={"ingranaggio":1.8}
+tornio@3,-4 [] in={"acciaio":1.3} out={}
+assemblatore@5,-4 [manca Ingranaggio (z = d/m)] in={"ingranaggio":0.2,"molla":7} out={"scappamento":7}
+crogiolo@1,-3 [manca Coke (C∞)] in={"ferro":10.2} out={}
+   obiettivo: 0 di 2 prodotte   ⚠ Energia finita: le macchine si fermano. Aspetta il vento, ripara i Mulini consumati, costruiscine un altro o tocca un Mulino e premi n + 1. | suggerimento: Tocca il vuoto per costruire · trascina da una macchina all'altra per collegare · trascina il foglio per muoverti
+guida: {"errori":0,"ultimo":"","consigli":64}
+errori JS: nessuno
+tempo simulato totale 4186 s
