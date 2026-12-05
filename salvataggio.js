@@ -9,6 +9,8 @@
   "use strict";
   const BOT = !!navigator.webdriver && !location.search.includes("umano");
   const EN = document.documentElement.lang === "en", T = (it, en) => EN ? en : it;
+  // App iPhone/iPad (Apple): niente "Accedi con Google" (Apple chiederebbe Accedi con Apple e cancellazione account). Resta il codice di recupero.
+  const APPLE_APP = !!(window.__animaAppleIAP || (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.appleIAP));
   const FB = { key: "AIzaSyBJxb0dIqbhUFnwWqPDifO0cXq65O5Fnkw", project: "anima-machinae" };
   const DOCS = `https://firestore.googleapis.com/v1/projects/${FB.project}/databases/(default)/documents`;
   const AUTH_KEY = "anima_machinae_auth_v1", CLOUD_KEY = "anima_machinae_cloud_v1", BACKUP_KEY = "anima_machinae_riserva_v1",
@@ -208,12 +210,13 @@
   function render() {
     const d = document.getElementById("sv-dlg"); if (!d) return;
     const g = d.querySelector("#sv-g");
-    if (CL.on) g.innerHTML = `<p>✅ ${T("Collegato con Google", "Connected with Google")}${CL.email ? ": <b>" + esc(CL.email) + "</b>" : ""}</p>
+    if (APPLE_APP && !CL.on) g.innerHTML = "";
+    else if (CL.on) g.innerHTML = `<p>✅ ${T("Collegato con Google", "Connected with Google")}${CL.email ? ": <b>" + esc(CL.email) + "</b>" : ""}</p>
       <p><small>${T("La partita si salva online da sola. Ultimo salvataggio online:", "Your game saves online by itself. Last online save:")} ${when(CL.at)}</small></p>
       <div class="row"><button id="sv-now">☁ ${T("Salva online ora", "Save online now")}</button></div>`;
     else g.innerHTML = `<p>${T("Accedi con Google: ritrovi la partita su qualunque dispositivo.", "Sign in with Google: get your game back on any device.")}</p><div id="sv-gbtn"></div>`;
     const now = d.querySelector("#sv-now"); if (now) now.onclick = async () => { CL.lastSig = ""; status(T("Salvo…", "Saving…")); await autoSync(false); status(CL.at && Date.now() - CL.at < 10000 ? T("Salvata online.", "Saved online.") : T("Non riesco a salvare online adesso.", "Can't save online right now.")); };
-    if (!CL.on) {
+    if (!CL.on && !APPLE_APP) {
       const box = d.querySelector("#sv-gbtn");
       Promise.all([loadGis(), clientId()]).then(([, cid]) => {
         if (!cid) throw new Error("noprov");
