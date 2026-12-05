@@ -1187,7 +1187,7 @@ function drawMachine(m, now, GA0 = 1) {
   g.fillStyle = ink; g.textBaseline = "alphabetic"; g.textAlign = "center";
   const top = cy - GRID * 0.47 * MODS, bot = cy + GRID * 0.47 * MODS, maxW = GRID - 6;
   const dn = GA0 === 1 && !isStorage(m.type) && Math.abs(m.x) % 2 === 1, sy = dn ? top - 5 : bot + 15; // colonne alterne: nome sopra / nome sotto, cosi' i nomi grandi di macchine vicine non si toccano
-  if (GA0 === 1) BIG.push([d.name + (m.level > 1 ? " n=" + m.level : ""), cx, dn ? bot + 2 : top - 2, 51, "600", "--display", !dn, ink, f, GA, m.uid, 11]); // nome grande (3x), scritto sopra a tutto
+  if (GA0 === 1) BIG.push([d.name + (m.level > 1 ? " n=" + m.level : ""), cx, dn ? bot + 2 : top - 2, 31, "600", "--display", !dn, ink, f, GA, m.uid, 11]); // nome grande (1,8x), scritto sopra a tutto
   else labelFit(d.name + (m.level > 1 ? " n=" + m.level : ""), cx, top - 5, 17, "600", "--display", maxW);
   if (isStorage(m.type)) { const st = m.stored(), cap = capOf(m), full = st >= cap - 0.5;
     g.globalAlpha = GA; labelFit((full ? "⚠ PIENA · sprecati " + Math.floor(m.wasted || 0) : Math.floor(st) + " / " + cap), cx, bot + 15, 13, full ? "700" : "italic", "--math", maxW);
@@ -1195,7 +1195,7 @@ function drawMachine(m, now, GA0 = 1) {
     if (full && !m.fullWarned) { m.fullWarned = true; flash(m.def.name + " piena (" + cap + "): quello che arriva ora va sprecato. Costruisci un altro magazzino, collega le macchine che ne usano il contenuto o premi Svuota."); } else if (!full) m.fullWarned = false; }
   else if (m.wear >= 1 && !m.idle) { g.globalAlpha = GA0 * 0.85; labelFit("⚠ guasta: riparala", cx, sy, 13, "italic", "--math", maxW); g.globalAlpha = GA0; }
   else if (m.idle) { g.globalAlpha = GA0 * 0.85; labelFit("∅ " + m.idle, cx, sy, 13, "italic", "--math", maxW); g.globalAlpha = GA0; }
-  else if (EXTRACT.includes(m.type) && S.deposits.get(key(m.x, m.y)) && GA0 === 1) BIG.push(["⛏ " + materials[S.deposits.get(key(m.x, m.y))].name + (m.tau !== 1 ? "  τ=" + m.tau : ""), cx, dn ? top - 2 : bot + 2, 39, "italic 600", "--math", dn, ink, f, GA, m.uid, 12]);
+  else if (EXTRACT.includes(m.type) && S.deposits.get(key(m.x, m.y)) && GA0 === 1) BIG.push(["⛏ " + materials[S.deposits.get(key(m.x, m.y))].name + (m.tau !== 1 ? "  τ=" + m.tau : ""), cx, dn ? top - 2 : bot + 2, 23, "italic 600", "--math", dn, ink, f, GA, m.uid, 12]);
   else if (EXTRACT.includes(m.type) && S.deposits.get(key(m.x, m.y))) labelFit("⛏ " + materials[S.deposits.get(key(m.x, m.y))].name + (m.tau !== 1 ? "  τ=" + m.tau : ""), cx, bot + 15, 13, "italic", "--math", maxW);
   else labelFit(d.formula + (m.tau !== 1 ? "  τ=" + m.tau : ""), cx, sy, 13, "italic", "--math", maxW);
   g.textAlign = "left";
@@ -1223,7 +1223,8 @@ function drawBig() { // nomi grandi fino a 3 volte; dove toccherebbero un'altra 
     const t = LANG === "en" ? TR(t0) : t0; let px = px0, L = bigLay(t, x, y, px, w, fam, up);
     while (px > pmin && (placed.some(b => hit(L.box, b)) || mods.some(r => r[4] !== own && hit(L.box, r)))) { px = Math.max(pmin, px * 0.92); L = bigLay(t, x, y, px, w, fam, up); }
     placed.push(L.box);
-    g.globalAlpha = 0.86 * ga; g.fillStyle = face ? "#3a2a2c" : "#f4e6c6"; g.beginPath(); g.roundRect(...L.box, 8); g.fill();
+    g.globalAlpha = ga; g.fillStyle = face ? "rgba(58,40,38,0.7)" : "rgba(222,196,146,0.7)"; g.beginPath(); g.roundRect(...L.box, 8); g.fill(); // papiro invecchiato, un po' trasparente
+    g.strokeStyle = face ? "rgba(20,10,8,0.4)" : "rgba(120,78,36,0.4)"; g.lineWidth = 1.5; g.stroke();
     g.globalAlpha = ga; g.fillStyle = ink; g.font = L.font; g.textAlign = "center"; g.textBaseline = "alphabetic";
     L.lines.forEach((l, i) => g.fillText(l, x, L.y0 + (i + 1) * L.px - L.px * 0.2));
   }
@@ -1261,7 +1262,7 @@ function draw(now) {
       const tm = g.measureText(sym(id)), bw = (tm.actualBoundingBoxLeft + tm.actualBoundingBoxRight) || mw, bh = (tm.actualBoundingBoxAscent + tm.actualBoundingBoxDescent) || 70;
       const k = Math.min(1.8 * R / bw, 1.65 * R / bh), fs = 100 * k; g.font = "italic " + fs.toFixed(1) + "px " + fm; // il riquadro del simbolo tocca il bordo del cerchio
       g.fillStyle = ink; g.globalAlpha = 1; g.textAlign = "left"; g.fillText(sym(id), px - k * (tm.actualBoundingBoxRight - tm.actualBoundingBoxLeft) / 2, py + k * (tm.actualBoundingBoxAscent - tm.actualBoundingBoxDescent) / 2); g.textAlign = "center"; }
-    BIG.push([materials[id].name, px, py + GRID * 0.28 + 4, 39, "600", "--display", false, ink, f, 0.95, -1, 13]);
+    BIG.push([materials[id].name, px, py + GRID * 0.28 + 4, 23, "600", "--display", false, ink, f, 0.95, -1, 13]);
   }
   g.textAlign = "left";
   if (f === 1) for (const [k, v] of S.shadows) { const [x, y] = k.split(",").map(Number); g.beginPath(); g.arc(x * GRID, y * GRID, Math.min(44, 6 + Math.sqrt(v) * 2.2), 0, Math.PI * 2); g.fillStyle = "rgba(10,0,14,0.35)"; g.fill(); }
