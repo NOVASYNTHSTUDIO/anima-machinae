@@ -24,7 +24,10 @@
   addEventListener("pointerdown", () => { userAct = performance.now(); }, true); addEventListener("keydown", () => { userAct = performance.now(); }, true);
   const premium = () => { const p = a.META && a.META.premium; return !!p && Object.values(p).some(Boolean); };
   const HELP_COST = 8, HELP_COST_PREMIUM = 1;
-  const helpCost = () => S.step < PAY_FROM || BOT ? 0 : premium() ? HELP_COST_PREMIUM : HELP_COST;
+  // 5/12: dopo la prima Rinascita l'Aiuto si paga sempre e i consigli automatici non tornano (prima ripartivano gratis a ogni Rinascita)
+  const reborn = () => !!(a.META && a.META.rebirths > 0);
+  const autoOn = () => !G.off && !reborn() && S.step < AUTO_STEPS;
+  const helpCost = () => BOT || (S.step < PAY_FROM && !reborn()) ? 0 : premium() ? HELP_COST_PREMIUM : HELP_COST;
   let collapsedFor = "", helpOn = false, helpStep = -1, coachShown = false, lastAdv = "", pulsed = null, panKey = "", panT = 0, cur = null;
 
   // ---------------- PANNELLI A ICONE ----------------
@@ -81,8 +84,8 @@
     const b = document.createElement("button"); b.id = "tab-" + k; b.type = "button";
     b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[k] + "</svg><span>" + T(it, en) + "</span>";
     b.onclick = () => { if (k === "panel" && !(S.selected >= 0 && S.machines.has(S.selected))) { const m = S.machines.get(newM) || [...S.machines.values()].pop(); if (m) a.showPanel(m); return; }
-      if (k === "help") { if (!coachShown) { const c = helpCost(); if (c > 0) { if (S.pools.parti < c) { showToast("<b>💡 " + T("Aiuto: servono ", "Help: you need ") + c + " π</b><span>" + T("Ne hai ", "You have ") + Math.floor(S.pools.parti) + ". " + T("Con il Premium un aiuto costa 1 π.", "With Premium, help costs 1 π.") + "</span>"); return; } S.pools.parti -= c; showToast("<b>💡 " + T("Aiuto: −", "Help: −") + c + " π</b>"); } helpPaid = c > 0; }
-        helpOn = !coachShown; if (helpOn) helpStep = S.step; else if (S.step < AUTO_STEPS) { G.off = true; saveG(); } stuckNudge(false); lastAdv = ""; return; }
+      if (k === "help") { if (!coachShown) { const c = helpCost(); if (c > 0) { if (S.pools.parti < c) { showToast("<b>💡 " + T("Aiuto: servono ", "Help: you need ") + c + " π</b><span>" + T("Ne hai ", "You have ") + Math.floor(S.pools.parti) + ". " + T("Con il Premium un aiuto costa 1 π.", "With Premium, help costs 1 π.") + "</span>"); return; } S.pools.parti -= c; showToast("<b>💡 " + T("Aiuto: −", "Help: −") + c + " π</b>"); } helpPaid = true; } // ogni tocco su Aiuto (gratis o pagato) = un solo consiglio
+        helpOn = !coachShown; if (helpOn) helpStep = S.step; else if (autoOn()) { G.off = true; saveG(); } stuckNudge(false); lastAdv = ""; return; }
       if (G.mini) { if (sheet && G.tab === k) setSheet(false); else { setTab(k); setSheet(true); } renderTabs(); return; }
       setTab(G.tab === k ? null : k); };
     if (k === "help" || k === "rank") { b.classList.add("help-top"); if (k === "rank") b.classList.add("rank-top"); document.body.appendChild(b); } else tabsEl.appendChild(b); tabBtn[k] = b;
@@ -387,8 +390,8 @@
   function hideMarks() { arrow.hidden = true; ring.hidden = true; svg.setAttribute("hidden", ""); setPulse(null); }
   function hideCoach() { if (coachShown) { coach.hidden = true; document.body.classList.remove("coach-on"); hideMarks(); coachShown = false; renderTabs(); } }
   function render() {
-    const want = !dialogOpen() && (helpOn || (!G.off && S.step < AUTO_STEPS));
-    if (helpOn && helpStep !== S.step) helpOn = false;
+    const want = !dialogOpen() && (helpOn || autoOn());
+    if (helpOn && helpStep !== S.step) { helpOn = false; helpPaid = false; }
     if (want && performance.now() < gapUntil) { window.__guida.act = { kind: "off" }; hideCoach(); return; }
     if (want) { // un consiglio mostrato resta finche' il giocatore non lo esegue (o al massimo HOLD); poi una breve pausa prima del prossimo
       let nx = advise(); const now = performance.now(), nid = idOf(nx);
@@ -396,6 +399,7 @@
         const acted = userAct > shownAt + 600;
         if (acted && !shown.prep && !shown.wait) { shown = null; if (helpOn && helpPaid) { helpOn = false; helpPaid = false; } else gapUntil = now + (BOT ? 0 : GAP); if (!BOT) { hideCoach(); return; } }
         else if (!acted && !shown.wait && now - shownAt < HOLD) nx = shown;
+        else if (helpOn && helpPaid && !shown.prep && !shown.wait) { shown = null; helpOn = false; helpPaid = false; if (!BOT) { hideCoach(); return; } } // consiglio richiesto scaduto: non ne parte un altro da solo
       }
       if (!shown || idOf(nx) !== idOf(shown)) shownAt = now;
       shown = nx; held = nx;
@@ -495,7 +499,7 @@
       if (S.step !== lastStep) { if (S.step === lastStep + 1) celebrate(lastStep); lastStep = S.step; stepSince = performance.now(); lastAdv = ""; stuckNudge(false); }
       maybeTour();
       render();
-      if (!coachShown && S.step >= AUTO_STEPS && performance.now() - stepSince > 150000 && !BOT) stuckNudge(true);
+      if (!coachShown && !autoOn() && performance.now() - stepSince > 150000 && !BOT) stuckNudge(true);
     } catch (e) { window.__guida.errors++; window.__guida.lastError = String(e && e.message || e); }
   }
   setInterval(loop, 350);
