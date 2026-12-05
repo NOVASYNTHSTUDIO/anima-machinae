@@ -1186,21 +1186,49 @@ function drawMachine(m, now, GA0 = 1) {
   // annotazioni: nome sopra, formula (o stato) sotto, ognuno nella sua fascia della cella, mai sopra i moduli vicini
   g.fillStyle = ink; g.textBaseline = "alphabetic"; g.textAlign = "center";
   const top = cy - GRID * 0.47 * MODS, bot = cy + GRID * 0.47 * MODS, maxW = GRID - 6;
-  labelFit(d.name + (m.level > 1 ? " n=" + m.level : ""), cx, top - 5, 17, "600", "--display", maxW);
+  const dn = GA0 === 1 && !isStorage(m.type) && Math.abs(m.x) % 2 === 1, sy = dn ? top - 5 : bot + 15; // colonne alterne: nome sopra / nome sotto, cosi' i nomi grandi di macchine vicine non si toccano
+  if (GA0 === 1) BIG.push([d.name + (m.level > 1 ? " n=" + m.level : ""), cx, dn ? bot + 2 : top - 2, 51, "600", "--display", !dn, ink, f, GA, m.uid, 11]); // nome grande (3x), scritto sopra a tutto
+  else labelFit(d.name + (m.level > 1 ? " n=" + m.level : ""), cx, top - 5, 17, "600", "--display", maxW);
   if (isStorage(m.type)) { const st = m.stored(), cap = capOf(m), full = st >= cap - 0.5;
     g.globalAlpha = GA; labelFit((full ? "⚠ PIENA · sprecati " + Math.floor(m.wasted || 0) : Math.floor(st) + " / " + cap), cx, bot + 15, 13, full ? "700" : "italic", "--math", maxW);
     g.fillStyle = full ? "#b02010" : ink; const bw = GRID * 0.7; g.globalAlpha = GA * 0.25; g.fillRect(cx - bw / 2, bot + 20, bw, 5); g.globalAlpha = GA; g.fillRect(cx - bw / 2, bot + 20, bw * Math.min(1, st / cap), 5); g.fillStyle = ink;
     if (full && !m.fullWarned) { m.fullWarned = true; flash(m.def.name + " piena (" + cap + "): quello che arriva ora va sprecato. Costruisci un altro magazzino, collega le macchine che ne usano il contenuto o premi Svuota."); } else if (!full) m.fullWarned = false; }
-  else if (m.wear >= 1 && !m.idle) { g.globalAlpha = GA0 * 0.85; labelFit("⚠ guasta: riparala", cx, bot + 15, 13, "italic", "--math", maxW); g.globalAlpha = GA0; }
-  else if (m.idle) { g.globalAlpha = GA0 * 0.85; labelFit("∅ " + m.idle, cx, bot + 15, 13, "italic", "--math", maxW); g.globalAlpha = GA0; }
+  else if (m.wear >= 1 && !m.idle) { g.globalAlpha = GA0 * 0.85; labelFit("⚠ guasta: riparala", cx, sy, 13, "italic", "--math", maxW); g.globalAlpha = GA0; }
+  else if (m.idle) { g.globalAlpha = GA0 * 0.85; labelFit("∅ " + m.idle, cx, sy, 13, "italic", "--math", maxW); g.globalAlpha = GA0; }
+  else if (EXTRACT.includes(m.type) && S.deposits.get(key(m.x, m.y)) && GA0 === 1) BIG.push(["⛏ " + materials[S.deposits.get(key(m.x, m.y))].name + (m.tau !== 1 ? "  τ=" + m.tau : ""), cx, dn ? top - 2 : bot + 2, 39, "italic 600", "--math", dn, ink, f, GA, m.uid, 12]);
   else if (EXTRACT.includes(m.type) && S.deposits.get(key(m.x, m.y))) labelFit("⛏ " + materials[S.deposits.get(key(m.x, m.y))].name + (m.tau !== 1 ? "  τ=" + m.tau : ""), cx, bot + 15, 13, "italic", "--math", maxW);
-  else labelFit(d.formula + (m.tau !== 1 ? "  τ=" + m.tau : ""), cx, bot + 15, 13, "italic", "--math", maxW);
+  else labelFit(d.formula + (m.tau !== 1 ? "  τ=" + m.tau : ""), cx, sy, 13, "italic", "--math", maxW);
   g.textAlign = "left";
   if (m.uid === S.selected) { g.beginPath(); g.arc(cx, cy, GRID * 0.6, 0, Math.PI * 2); g.lineWidth = 1.5; g.strokeStyle = ink; g.stroke(); }
 }
 let dragLine = null;
 const MODS = 0.74; // il disegno occupa il 74% della cella; il resto e' per le scritte
 const FONTS = {}; const fontOf = v => FONTS[v] || (FONTS[v] = getComputedStyle(document.body).getPropertyValue(v));
+const BIG = []; // scritte grandi (nomi di macchine e giacimenti): a capo per parole, su fondo di papiro
+function bigLay(t, x, y, px, w, fam, up) { // impagina una scritta: a capo per parole, larga al massimo quasi due celle
+  const maxW = GRID * 1.9; g.font = w + " " + px.toFixed(1) + "px " + fontOf(fam);
+  const lines = []; let cur = "";
+  for (const wd of t.split(" ")) { if (!wd) continue; const tt = cur ? cur + " " + wd : wd; if (cur && g.measureText(tt).width > maxW) { lines.push(cur); cur = wd; } else cur = tt; }
+  if (cur) lines.push(cur);
+  let wmax = Math.max(...lines.map(l => g.measureText(l).width));
+  if (wmax > maxW) { px *= maxW / wmax; g.font = w + " " + px.toFixed(1) + "px " + fontOf(fam); wmax = maxW; }
+  const hgt = lines.length * px, y0 = up ? y - hgt : y;
+  return { lines, px, font: g.font, box: [x - wmax / 2 - 6, y0 - 1, wmax + 12, hgt + 3], y0 };
+}
+function drawBig() { // nomi grandi fino a 3 volte; dove toccherebbero un'altra scritta o un'altra macchina si rimpiccioliscono, mai sotto la misura di prima
+  const hit = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+  const H = GRID * 0.47 * MODS, mods = [...S.machines.values()].filter(m => onFace(m, S.face)).map(m => [m.x * GRID - H, m.y * GRID - H, 2 * H, 2 * H, m.uid]);
+  const placed = [];
+  for (const [t0, x, y, px0, w, fam, up, ink, face, ga, own, pmin] of BIG.sort((a, b) => a[11] - b[11] || 0)) {
+    const t = LANG === "en" ? TR(t0) : t0; let px = px0, L = bigLay(t, x, y, px, w, fam, up);
+    while (px > pmin && (placed.some(b => hit(L.box, b)) || mods.some(r => r[4] !== own && hit(L.box, r)))) { px = Math.max(pmin, px * 0.92); L = bigLay(t, x, y, px, w, fam, up); }
+    placed.push(L.box);
+    g.globalAlpha = 0.86 * ga; g.fillStyle = face ? "#3a2a2c" : "#f4e6c6"; g.beginPath(); g.roundRect(...L.box, 8); g.fill();
+    g.globalAlpha = ga; g.fillStyle = ink; g.font = L.font; g.textAlign = "center"; g.textBaseline = "alphabetic";
+    L.lines.forEach((l, i) => g.fillText(l, x, L.y0 + (i + 1) * L.px - L.px * 0.2));
+  }
+  g.globalAlpha = 1; g.textAlign = "left"; BIG.length = 0;
+}
 function labelFit(t, x, y, px, w, fam, maxW) { // scritta a mano, rimpicciolita solo se non entra nella sua fascia
   g.font = w + " " + px + "px " + fontOf(fam); let tw = g.measureText(t).width;
   if (tw > maxW) { px = Math.max(10, px * maxW / tw); g.font = w + " " + px.toFixed(1) + "px " + fontOf(fam); }
@@ -1229,8 +1257,11 @@ function draw(now) {
     const [x, y] = k.split(",").map(Number), px = x * GRID, py = y * GRID; if (px < tl.x - GRID || px > br.x + GRID || py < tl.y - GRID || py > br.y + GRID) continue;
     if (machineAt(x, y)) continue;
     g.beginPath(); g.arc(px, py, GRID * 0.28, 0, Math.PI * 2); g.strokeStyle = ink; g.globalAlpha = 0.5; g.lineWidth = 1.2; g.stroke(); g.globalAlpha = 1;
-    g.fillStyle = ink; g.globalAlpha = 1; g.fillText(sym(id), px, py + 4); g.globalAlpha = 0.95; g.font = "600 13px " + getComputedStyle(document.body).getPropertyValue("--display");
-    g.fillText(materials[id].name, px, py + GRID * 0.28 + 12); g.font = "italic 13px " + getComputedStyle(document.body).getPropertyValue("--math"); g.globalAlpha = 1;
+    { const R = GRID * 0.28, fm = fontOf("--math"); g.font = "italic 100px " + fm; g.textAlign = "left"; const mw = g.measureText(sym(id)).width || 1; // simbolo grande fino al bordo del cerchio
+      const tm = g.measureText(sym(id)), bw = (tm.actualBoundingBoxLeft + tm.actualBoundingBoxRight) || mw, bh = (tm.actualBoundingBoxAscent + tm.actualBoundingBoxDescent) || 70;
+      const k = Math.min(1.8 * R / bw, 1.65 * R / bh), fs = 100 * k; g.font = "italic " + fs.toFixed(1) + "px " + fm; // il riquadro del simbolo tocca il bordo del cerchio
+      g.fillStyle = ink; g.globalAlpha = 1; g.textAlign = "left"; g.fillText(sym(id), px - k * (tm.actualBoundingBoxRight - tm.actualBoundingBoxLeft) / 2, py + k * (tm.actualBoundingBoxAscent - tm.actualBoundingBoxDescent) / 2); g.textAlign = "center"; }
+    BIG.push([materials[id].name, px, py + GRID * 0.28 + 4, 39, "600", "--display", false, ink, f, 0.95, -1, 13]);
   }
   g.textAlign = "left";
   if (f === 1) for (const [k, v] of S.shadows) { const [x, y] = k.split(",").map(Number); g.beginPath(); g.arc(x * GRID, y * GRID, Math.min(44, 6 + Math.sqrt(v) * 2.2), 0, Math.PI * 2); g.fillStyle = "rgba(10,0,14,0.35)"; g.fill(); }
@@ -1258,6 +1289,7 @@ function draw(now) {
   if (f === 1) for (const m of S.machines.values()) if (m.face === 0 && m.type !== "specchio") { g.save(); g.translate(m.x * GRID * 2, 0); g.scale(-1, 1); drawMachine(m, now, 0.32); g.restore(); }
   for (const m of S.machines.values()) if (onFace(m, f)) drawMachine(m, now);
   g.globalAlpha = 1;
+  drawBig();
   if (dragLine) { g.setLineDash([5, 5]); g.beginPath(); g.moveTo(dragLine.ax, dragLine.ay); g.lineTo(dragLine.bx, dragLine.by); g.strokeStyle = ink; g.lineWidth = 1; g.stroke(); g.setLineDash([]); }
   g.restore();
   // vignetta brunita
