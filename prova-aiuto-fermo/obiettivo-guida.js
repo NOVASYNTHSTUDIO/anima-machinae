@@ -99,16 +99,17 @@ body.ui2.dock-mini #goal-strip:not(.open) #goal.has-todo #g-todo{display:none!im
 #g-todo .td{display:block}#g-todo .td::before{content:"☐ ";color:#1e5bd8}
 #g-todo .wn{display:block;color:#a3261a;font-weight:600}
 #g-todo .sl{display:block;color:#1d6b2a;font-weight:600}
+#g-todo .dt{display:block;font-size:.86em;opacity:.85}
 #g-lines{position:absolute;inset:0;pointer-events:none;z-index:1}`;
   document.head.appendChild(css);
   const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
   let P = null, sig = "", cycle0 = performance.now(), helpT = 0;
   function refresh() {
     try { P = plan(); } catch (e) { P = null; }
-    if (!P || (!P.todo.length && !P.warn.length)) { goal.classList.remove("has-todo"); box.innerHTML = ""; sig = ""; return; }
+    if (!P || (!P.todo.length && !P.warn.length)) { ETA = null; goal.classList.remove("has-todo"); box.innerHTML = ""; sig = ""; return; }
     const items = P.todo.map(t => `<span class="td">${esc(t.text)}</span>`), w = P.warn.map(x => `<span class="wn">⚠ ${esc(x)}</span>`);
     const last = P.todo.length && /^(Produci|Raccogli|Produce|Collect|Porta|Bring)/.test(P.todo[P.todo.length - 1].text) ? items.pop() : null;
-    const sl = slowNote(P), html = items.join("") + w.join("") + (sl ? `<span class="${sl.c}">${esc(sl.t)}</span>` : "") + (last || "");
+    const sl = slowNote(P), html = items.join("") + w.join("") + (sl ? `<span class="${sl.c}">${esc(sl.t)}</span>` + (sl.d ? `<span class="dt">${esc(sl.d)}</span>` : "") : "") + (last || "");
     const s2 = P.todo.map(t => t.text).join("|"); if (s2 !== sig) { sig = s2; cycle0 = performance.now(); } // cambia qualcosa: la linea blu lampeggia subito
     if (box.innerHTML !== html) box.innerHTML = html;
     goal.classList.add("has-todo"); goal.classList.toggle("keep-text", !P.own);
@@ -117,28 +118,60 @@ body.ui2.dock-mini #goal-strip:not(.open) #goal.has-todo #g-todo{display:none!im
   //      Se invece da 60 s non arriva niente, lampeggia l'Aiuto.
   let hist = [], histStep = -1, stopT = 0, pick = {};
   const lowest = list => list.filter(m => m.level < 10).sort((u, w) => u.level - w.level)[0];
+  let ETA = null;
+  function partOf(m) { // quanto e' avanti il prossimo pezzo dentro la macchina (0..1)
+    const r = m.recipe && a.materials[m.recipe] && a.materials[m.recipe].recipe; if (!r || isExt(m.type)) return { m, f: 0, out: 1, r: null, txt: "" };
+    const ks = Object.keys(r.inputs || {}); let sum = 0; const bits = [];
+    for (const k of ks) { const need = r.inputs[k], have = a.pools[k] ? (S.pools[k] || 0) : ((m.bin || {})[k] || 0); sum += Math.min(1, have / need); if (!a.pools[k]) bits.push(`${mn(k)} ${Math.min(need, Math.floor(have))}/${need}`); }
+    const inF = ks.length ? sum / ks.length : 1, pf = Math.min(1, (m.progress || 0) / (r.time || 1)), ok = inF >= 1 - 1e-9;
+    const f = ok ? 0.5 + 0.5 * pf : 0.5 * inF;
+    return { m, f, out: r.output || 1, r, txt: bits.join(" · ") + (ok ? T(` · lavorazione ${Math.round(pf * 100)}%`, ` · working ${Math.round(pf * 100)}%`) : T(" · raccoglie gli ingredienti", " · gathering ingredients")) };
+  }
+  // 8/12 (utente): cerchietto con il conto alla rovescia sotto la «A»; un tocco apre la spiegazione, un altro la chiude
+  const tm = document.createElement("button"); tm.id = "g-timer"; tm.type = "button"; tm.hidden = true; document.body.appendChild(tm);
+  const tp = document.createElement("div"); tp.id = "g-timer-pop"; tp.hidden = true; document.body.appendChild(tp);
+  tp.textContent = T("Il tempo di completamento è variabile e approssimativo: serve solo per un'idea generale di quanto manca. Può cambiare quando cambiano le condizioni (vento, energia, usura, macchine potenziate): non fidarti troppo.",
+    "The completion time is variable and approximate: it only gives a general idea of how long is left. It can change when conditions change (wind, energy, wear, upgraded machines): don't rely on it too much.");
+  tm.onclick = e => { e.stopPropagation(); tp.hidden = !tp.hidden; placeTimer(); };
+  const tcss = document.createElement("style");
+  tcss.textContent = `#g-timer{position:fixed;z-index:30;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 .72rem/1 var(--display,serif);background:rgba(250,242,222,.95);color:#5a1e0e;border:2px solid var(--sanguine,#8b2b14);font-variant-numeric:tabular-nums}
+#g-timer[hidden],#g-timer-pop[hidden]{display:none!important}
+#g-timer-pop{position:fixed;z-index:31;max-width:min(78vw,320px);background:rgba(250,242,222,.98);border:2px solid var(--sanguine,#8b2b14);border-radius:12px;padding:8px 11px;font-size:.9rem;color:#5a1e0e;box-shadow:0 4px 16px rgba(60,30,10,.3)}`;
+  document.head.appendChild(tcss);
+  function placeTimer() { const A = $("b-autofix"); if (!A || tm.hidden) { tp.hidden = true; return; } const r = A.getBoundingClientRect(); if (!r.width) { tm.hidden = true; return; }
+    Object.assign(tm.style, { left: r.left + "px", top: r.bottom + 8 + "px", width: r.width + "px", height: r.height + "px" });
+    if (!tp.hidden) Object.assign(tp.style, { left: r.right + 8 + "px", top: r.bottom + 8 + "px" }); }
+  function fmtS(x) { x = Math.max(0, Math.round(x)); return x < 1000 ? x + "s" : x < 6000 ? Math.round(x / 60) + "m" : Math.round(x / 3600) + "h"; }
+  setInterval(() => { const intro = $("intro"); const show = !!ETA && !(intro && !intro.hidden && !intro.classList.contains("out"));
+    tm.hidden = !show; if (show) { const left = ETA.s === null ? null : ETA.s - (performance.now() - ETA.at) / 1000; tm.textContent = left === null ? "—" : fmtS(left);
+      tm.title = T("Tempo stimato per finire l'obiettivo (approssimativo)", "Estimated time to finish the objective (approximate)"); } placeTimer(); }, 1000);
   // 8/12 (utente): riga di STATO sempre visibile: funziona (con % e tempo se affidabile) / va piano / ferma / guasta
   function slowNote(P) {
-    const st = a.PROG.steps[S.step], g = st && st.goal; if (!g || !/^(produce|store)$/.test(g.type)) { hist = []; return null; }
-    const [v, n] = a.goalProgress(g), now = S.simT || 0; if (v >= n) return null;
+    const st = a.PROG.steps[S.step], g = st && st.goal; if (!g || !/^(produce|store)$/.test(g.type)) { hist = []; ETA = null; return null; }
+    const [v0n, n] = a.goalProgress(g), now = S.simT || 0; if (v0n >= n) { ETA = null; return null; }
+    const mk = ms().filter(m => makes(m, g.material)); if (!mk.length) { ETA = null; return null; } // manca ancora la macchina: lo dice la lista "da fare"
+    // 8/12: anche il pezzo in lavorazione conta (ingredienti raccolti + lavoro fatto), cosi' si vede crescere anche un compito da 1 pezzo
+    const part = mk.map(partOf).sort((u, w) => w.f - u.f)[0]; let v = Math.min(n, v0n + (part ? part.f * part.out : 0));
     if (histStep !== S.step) { hist = []; histStep = S.step; stopT = 0; }
+    if (hist.length && v < hist[hist.length - 1][1]) v = hist[hist.length - 1][1]; // il lotto appena uscito e' in viaggio sul nastro: la percentuale non torna indietro
     hist.push([now, v]); while (hist.length > 2 && now - hist[0][0] > 120) hist.shift();
-    const mk = ms().filter(m => makes(m, g.material)); if (!mk.length) return null; // manca ancora la macchina: lo dice la lista "da fare"
-    const br = mk.find(m => m.broken); if (br) return { c: "wn", t: T(`⚠ Guasta: «Ripara» ${label(br)}, ora lavora al 30%.`, `⚠ Broken: «Repair» ${label(br)}, it now runs at 30%.`) };
-    const sk = mk.find(stuck); if (sk) { const help = document.getElementById("tab-help"), t0 = hist[0][0];
+    const det = part && part.r && n - v0n <= 5 ? " " + T(`Dentro ${label(part.m)}: `, `Inside ${label(part.m)}: `) + part.txt : "";
+    const br = mk.find(m => m.broken); if (br) ETA = { s: null, at: performance.now() }; if (br) return { c: "wn", t: T(`⚠ Guasta: «Ripara» ${label(br)}, ora lavora al 30%.`, `⚠ Broken: «Repair» ${label(br)}, it now runs at 30%.`) };
+    const sk = mk.find(stuck); if (sk) { ETA = { s: null, at: performance.now() }; const help = document.getElementById("tab-help"), t0 = hist[0][0];
       if (now - t0 >= 60 && hist[0][1] >= v && help && !(window.__guida.helpOn && window.__guida.helpOn())) help.classList.add("c-pulse");
       return { c: "wn", t: T(`⛔ Ferma: ${label(sk)} aspetta ${sk.missK ? mn(sk.missK) : sk.idle}.`, `⛔ Stopped: ${label(sk)} is waiting for ${sk.missK ? mn(sk.missK) : sk.idle}.`) }; }
-    if (P.todo.length !== 1) return null; // ci sono ancora nastri o macchine da sistemare: lo dice la lista
+    if (P.todo.length !== 1) { ETA = null; return null; } // ci sono ancora nastri o macchine da sistemare: lo dice la lista
     const pct = Math.floor(100 * v / n), [t0, v0] = hist[0], dt = now - t0, rate = dt > 0 ? (v - v0) / dt : 0;
     const wo = mk.filter(m => m.wear >= 0.5).sort((u, w) => w.wear - u.wear)[0], woT = wo ? T(` ${label(wo)} è consumata (${Math.round(wo.wear * 100)}%): riparala per farla andare più veloce.`, ` ${label(wo)} is worn (${Math.round(wo.wear * 100)}%): repair it to make it faster.`) : "";
-    if (dt < 30 || rate <= 0) return { c: "sl", t: T(`⏳ Le macchine lavorano (${pct}% fatto): il prossimo lotto sta arrivando.`, `⏳ The machines are working (${pct}% done): the next batch is on its way.`) + woT };
+    ETA = rate > 0 && dt >= 60 ? { s: (n - v) / rate, at: performance.now() } : { s: null, at: performance.now() };
+    if (dt < 30 || rate <= 0) return { c: "sl", d: det, t: T(`⏳ Le macchine lavorano (${pct}% fatto): il prossimo lotto sta arrivando.`, `⏳ The machines are working (${pct}% done): the next batch is on its way.`) + woT };
     const eta = (n - v) / rate, sure = dt >= 60, min = Math.max(1, Math.round(eta / 60));
-    if (eta <= 600) return { c: "sl", t: T(`✓ Tutto funziona: ${pct}% fatto`, `✓ Everything works: ${pct}% done`) + (sure ? T(`, arriva tra circa ${min} min.`, `, about ${min} min to go.`) : ".") + woT };
+    if (eta <= 600) return { c: "sl", d: det, t: T(`✓ Tutto funziona: ${pct}% fatto`, `✓ Everything works: ${pct}% done`) + (sure ? T(`, arriva tra circa ${min} min.`, `, about ${min} min to go.`) : ".") + woT };
     let b = mk.find(m => m.idle && /^manca/.test(m.idle)) ? null : lowest(mk);
     if (!b) { const lack = mk.find(m => m.idle && /^manca/.test(m.idle)); const need = lack && lack.missK; b = need ? lowest(ms().filter(m => makes(m, need))) : null; }
     const kept = pick.step === S.step && S.machines.get(pick.uid); // resta sulla stessa macchina finché non le dai +1 unità
     if (kept && kept.level === pick.lvl && kept.level < 10) b = kept; else if (b) pick = { uid: b.uid, lvl: b.level, step: S.step };
-    return { c: "sl", t: T(`🐢 Tutto funziona ma va piano (${pct}% fatto${sure && eta <= 10800 ? ", circa " + min + " min" : ""}).`, `🐢 Everything works but it is slow (${pct}% done${sure && eta <= 10800 ? ", about " + min + " min" : ""}).`) +
+    return { c: "sl", d: det, t: T(`🐢 Tutto funziona ma va piano (${pct}% fatto${sure && eta <= 10800 ? ", circa " + min + " min" : ""}).`, `🐢 Everything works but it is slow (${pct}% done${sure && eta <= 10800 ? ", about " + min + " min" : ""}).`) +
       (b ? T(` Per arrivare prima, forse conviene «+1 unità» su ${label(b)}.`, ` To get there sooner, maybe give «+1 unit» to ${label(b)}.`) : T(" Per arrivare prima, forse conviene «+1 unità» alle macchine della catena.", " To get there sooner, maybe give «+1 unit» to the machines in the chain.")) + woT };
   }
   setInterval(refresh, 500); refresh();

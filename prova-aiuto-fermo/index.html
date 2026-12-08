@@ -994,8 +994,8 @@ const Snd = (() => {
     sheet(open) { if (!ctx || ctx.state !== "running") return; const t = ctx.currentTime, n = Math.floor(ctx.sampleRate * 0.24), b = ctx.createBuffer(1, n, ctx.sampleRate), ch = b.getChannelData(0); // 8/12: fruscio di carta, scheda che si apre (sale) o si chiude (scende)
       for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / n);
       const sr = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); bp.type = "bandpass"; bp.Q.value = 1.4; sr.buffer = b;
-      bp.frequency.setValueAtTime(open ? 700 : 2600, t); bp.frequency.exponentialRampToValueAtTime(open ? 2600 : 700, t + 0.22); g.gain.value = 0.16;
-      sr.connect(bp); bp.connect(g); g.connect(master); sr.start(t); },
+      bp.frequency.setValueAtTime(open ? 700 : 2600, t); bp.frequency.exponentialRampToValueAtTime(open ? 2600 : 700, t + 0.22); g.gain.value = 0.016;
+      sr.connect(bp); bp.connect(g); g.connect(master); sr.start(t); }, // 8/12: volume ridotto del 90% (utente): appena percettibile
     collapse() { if (!ctx) return; [440, 442.6, 445.2, 448].forEach(f => tone(f, 0.9, 0.03)); },
     tear() { tone(30, 3, 0.3); tone(233, 1.5, 0.08, "sawtooth"); },
     era() { [220, 329.6, 440].forEach((f, i) => setTimeout(() => tone(f, 1.4, 0.12, "triangle"), i * 160)); },
