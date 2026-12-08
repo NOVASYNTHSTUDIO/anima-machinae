@@ -293,6 +293,9 @@
     for (const i of ins) {
       if (hasInput(c, i)) { // collegato: ma chi lo porta lavora davvero? se gli manca qualcosa, si risale la catena
         if (String(c.idle).startsWith("manca")) { const fe = linksTo(c).filter(x => makes(x, i)); if (fe.length && fe.every(x => String(x.idle).startsWith("manca") || x.idle === "nessun giacimento")) { const r = solveMake(i, d + 1); if (r) return r; } }
+        if (c.missK === i && String(c.idle).startsWith("manca") && !linksTo(c).some(x => makes(x, i))) { // 8/12: arriva solo da una Cassa (quasi vuota): si collega direttamente chi lo produce
+          const pr = near(suppliers(i).filter(x => x.face === c.face || x.type === "specchio" || c.type === "specchio"), c);
+          if (pr) { const r = drag(pr, c, i); if (r) { r.text = T(`«${nm(c.type)}» riceve ${mn(i)} solo da una Cassa, che ne ha poco. Trascina un nastro da «${nm(pr.type)}» a «${nm(c.type)}».`, `«${nm(c.type)}» gets ${mn(i)} only from a storage that has little. Drag a belt from «${nm(pr.type)}» to «${nm(c.type)}».`); return r; } } }
         if (c.missK === i && String(c.idle).startsWith("manca")) { // la Cassa si prende meta' del materiale: si taglia quel nastro
           for (const f of linksTo(c).filter(x => makes(x, i))) {
             const st = S.links.map(l => l.from === f.uid && S.machines.get(l.to)).find(x => x && a.isStorage(x.type) && (x.bin[i] || 0) >= 5);
@@ -409,6 +412,7 @@
     }
     return null;
   }
+  window.__guida.advise = () => advise(); // per le prove
   function advise() {
     const st = a.PROG.steps[S.step];
     if (!st) return { el: "#b-reborn", text: T("Foglio compiuto! Premi «✦ Rinascita» per ricominciare più forte.", "Sheet complete! Press «✦ Rebirth» to start again stronger.") };
