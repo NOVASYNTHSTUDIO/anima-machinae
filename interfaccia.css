@@ -183,3 +183,25 @@ body.ui2 #coach { left: 46px !important; }
 
 /* Verso (foglio girato): la striscia dell'obiettivo resta su papiro chiaro, quindi le scritte restano scure e dritte, ben leggibili */
 body.ui2.verso #goal-strip, body.ui2.verso #goal-strip #goal, body.ui2.verso #goal-strip .g-title, body.ui2.verso #goal-strip .g-text, body.ui2.verso #goal-strip .g-prog, body.ui2.verso #goal-strip .g-bar { color: var(--sanguine); }
+/* 8/12: scheda Macchina o Costruisci aperta -> Obiettivo ridotto a una riga (titolo + barra) */
+body.ui2.goal-min #goal-strip #goal .g-text, body.ui2.goal-min #goal-strip #g-todo, body.ui2.goal-min #goal-strip #goal .g-prog, body.ui2.goal-min #goal-strip #g-ticker, body.ui2.goal-min #goal-strip .g-more { display: none !important; }
+body.ui2.goal-min #goal-strip { padding-top: 3px; padding-bottom: 4px; gap: 2px; }
+/* Costruisci aperta: grande, per trovare subito l'icona; scelta l'icona si richiude da sola */
+body.ui2.build-big:not(.dock-mini) #dock { max-height: 94%; flex: 1 1 auto; }
+@media (orientation: landscape) and (min-width: 700px) { body.ui2.build-big:not(.dock-mini) #dock { flex: 0 0 clamp(420px, 46vw, 640px); max-height: none; } }
+
+/* 8/12 (regola utente): le schede NON cambiano altezza quando cambiano le scritte. Altezze fisse; il testo in piu' scorre DENTRO la scheda.
+   Cosi' le icone delle schede e il foglio non si spostano mai da soli (si muovono solo se apri/chiudi una scheda). */
+body.ui2:not(.dock-mini):not(.goal-min) #goal-strip { height: clamp(130px, 25vh, 230px); overflow-y: auto; overscroll-behavior: contain; }
+body.ui2:not(.dock-mini):not(.goal-min) #goal-strip > * { flex-shrink: 0; }
+body.ui2 #goal-strip .g-more { position: sticky; bottom: 0; background: rgba(240, 226, 196, 0.97); }
+body.ui2.goal-min:not(.dock-mini) #goal-strip { height: auto; overflow: hidden; }
+body.ui2 #cards { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+@media not ((orientation: landscape) and (min-width: 700px)) {
+  body.ui2.sheet-on:not(.dock-mini) #dock { flex: 0 0 58%; height: 58%; max-height: 58%; }
+  body.ui2.sheet-on.build-big:not(.dock-mini) #dock { flex: 0 0 94%; height: 94%; max-height: 94%; }
+  body.ui2.sheet-on:not(.dock-mini) #cards { flex: 1 1 0; }
+}
+body.ui2.goal-min:not(.dock-mini) #goal-strip > :not(#goal), body.ui2.goal-min:not(.dock-mini) #goal > :not(.g-head):not(.g-title):not(.g-bar) { display: none !important; }
+body.ui2.dock-mini #goal-strip { height: 84px; overflow-y: auto; overscroll-behavior: contain; flex-wrap: nowrap; }
+body.ui2.dock-mini #goal-strip > * { flex-shrink: 0; }

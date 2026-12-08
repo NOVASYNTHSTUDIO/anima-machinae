@@ -72,3 +72,22 @@
   }
   addEventListener("resize", place); setInterval(tick, 1000); tick();
 })();
+
+// 8/12: avviso discreto "nuova versione disponibile". Non interrompe: compare un pulsantino; al tocco salva e ricarica.
+(() => {
+  const a = window.__am || {}, EN = a.LANG === "en";
+  const ver = async () => { try { const r = await fetch("sw.js?v=" + Date.now(), { cache: "no-store" }); const m = (await r.text()).match(/VERSION\s*=\s*"([^"]+)"/); return m ? m[1] : null; } catch (e) { return null; } };
+  let mine = null, pill = null;
+  async function check() {
+    if (!navigator.onLine) return; const v = await ver(); if (!v) return;
+    if (mine === null) { mine = v; return; }
+    if (v !== mine && !pill) {
+      pill = document.createElement("button"); pill.type = "button"; pill.id = "c-update";
+      pill.textContent = EN ? "✦ New version ready · tap to update (your game is kept)" : "✦ Nuova versione pronta · tocca per aggiornare (la partita resta)";
+      pill.style.cssText = "position:fixed;left:48px;right:8px;margin:0 auto;width:max-content;top:calc(env(safe-area-inset-top,0px) + 40px);z-index:40;max-width:calc(100vw - 56px);padding:6px 14px;border-radius:999px;border:2px solid var(--sanguine,#8b2b14);background:rgba(250,242,222,.97);color:#5a1e0e;font:600 .85rem/1.2 var(--display,serif);box-shadow:0 3px 12px rgba(60,30,10,.3)";
+      pill.addEventListener("click", () => { try { a.saveGame && a.saveGame(); } catch (e) {} location.reload(); });
+      document.body.appendChild(pill);
+    }
+  }
+  check(); setInterval(check, 10 * 60 * 1000); document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+})();
