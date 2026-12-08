@@ -1389,7 +1389,7 @@ function updateHud() {
     const names = o => Object.entries(o).filter(([, v]) => v > 0.01).map(([k, v]) => nameOf(k) + " " + v.toFixed(0)).join(", ") || "—";
     const cyc = m.cycle() ? (m.cycle() * SLOW / (m.prod() * m.tau)).toLocaleString(LANG === "en" ? "en" : "it", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : null, e = m.energyPerSec() / SLOW, out = [];
     out.push(m.idle ? "✖ " + L("Ferma", "Stopped") + ": " + m.idle + missHint(m) : "✔ " + L("Al lavoro", "Working"));
-    out.push(L("Usura", "Wear") + " " + (m.wear * 100).toFixed(0) + "%" + (m.wear > 0.6 ? L(": al 100% si guasta e va al 30%.", ": at 100% it breaks and runs at 30%.") : ""));
+    if (m.wear > 0.6) out.push(L("Al 100% di usura si guasta e va al 30%.", "At 100% wear it breaks and runs at 30%.")); // 8/12: la percentuale ora sta nel titolo
     out.push(L("Riceve", "Receives") + ": " + names(m.bin) + " · " + L("Pronto", "Ready") + ": " + names(m.bout));
     if (cyc) out.push(L(`Un giro dura ${cyc} secondi e fa ${m.batch()} ${m.batch() > 1 ? "pezzi" : "pezzo"}.`, `One round takes ${cyc} seconds and makes ${m.batch()} piece${m.batch() > 1 ? "s" : ""}.`));
     out.push(e > 0 ? L(`Usa ${num(e)} di Energia al secondo.`, `Uses ${num(e)} Energy per second.`) : e < 0 ? L("Produce Energia (dipende dal vento e dal livello).", "Makes Energy (depends on wind and level).") : L("Non usa Energia.", "Uses no Energy."));
@@ -1397,7 +1397,7 @@ function updateHud() {
     if (m.automi) out.push(L(`Automi: ${m.automi}, produzione +${m.automi * 50}%`, `Automata: ${m.automi}, production +${m.automi * 50}%`) + (S.fed ? "" : L(", ma senza Cibo non aiutano", ", but without Food they do not help")));
     out.push(m.observed ? L("Sullo schermo: lavora regolare.", "On screen: works steadily.") : L("Fuori dallo schermo: la velocità oscilla un po'.", "Off screen: its speed wobbles a little."));
     $("p-kv").innerHTML = out.join("<br>") + extractLine(m) + markLine(m);
-    $("p-name").textContent = m.def.name + " · " + L("livello", "level") + " " + m.level;
+    $("p-name").textContent = m.def.name + " · " + L("livello", "level") + " " + m.level + " · " + L("Usura", "Wear") + " " + (m.wear * 100).toFixed(0) + "%"; // 8/12: usura sulla stessa riga
     $("b-tfast").textContent = L("Velocità × 2", "Speed × 2"); $("b-tslow").textContent = L("Velocità ÷ 2", "Speed ÷ 2"); }
   $("b-empty").hidden = !isStorage(m.type); $("b-empty").disabled = m.stored() < 1;
   $("b-del").textContent = (LANG === "en" ? "Dismantle" : "Smonta") + " (+" + refundOf(m) + " π)";
