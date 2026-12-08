@@ -19,6 +19,8 @@
   const d2 = (p, q) => (p.x - q.x) ** 2 + (p.y - q.y) ** 2;
   const near = (list, p) => list.sort((u, w) => d2(u, p) - d2(w, p))[0];
   const typeFor = k => ((a.MAC && a.MAC.machines) || []).map(d => d.id).find(t => !isExt(t) && a.recipesFor(t).includes(k));
+  // ferma davvero: non solo in attesa che una macchina collegata, che sta lavorando, le porti il materiale
+  const stuck = m => !!m.idle && !(m.missK && into(m).some(s => makes(s, m.missK) && !s.idle));
   const label = m => nm(m.type) + (m.recipe ? " (" + mn(m.recipe) + ")" : isExt(m.type) && dep(m) ? " (" + mn(dep(m)) + ")" : "");
 
   // ---- sottocompiti del compito attuale: [{ text, done }], linee da collegare, macchine da controllare
@@ -82,7 +84,7 @@
     // risorse che mancano alle macchine del compito (e a chi le rifornisce)
     const warn = [], seen = new Set();
     for (const m of watch) { if (seen.has(m.uid)) continue; seen.add(m.uid);
-      if (m.idle && /^manca|E = 0|nessun/.test(m.idle)) warn.push(nm(m.type) + ": " + m.idle); }
+      if (m.idle && /^manca|E = 0|nessun/.test(m.idle) && stuck(m)) warn.push(nm(m.type) + ": " + m.idle); }
     return { own, todo: todo.filter(t => !t.done), warn, lines: lines.filter(([p, q]) => p && q && p !== q) };
   }
 
@@ -96,6 +98,7 @@
 body.ui2.dock-mini #goal-strip:not(.open) #goal.has-todo #g-todo{display:none!important}
 #g-todo .td{display:block}#g-todo .td::before{content:"☐ ";color:#1e5bd8}
 #g-todo .wn{display:block;color:#a3261a;font-weight:600}
+#g-todo .sl{display:block;color:#1d6b2a;font-weight:600}
 #g-lines{position:absolute;inset:0;pointer-events:none;z-index:1}`;
   document.head.appendChild(css);
   const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
@@ -105,10 +108,33 @@ body.ui2.dock-mini #goal-strip:not(.open) #goal.has-todo #g-todo{display:none!im
     if (!P || (!P.todo.length && !P.warn.length)) { goal.classList.remove("has-todo"); box.innerHTML = ""; sig = ""; return; }
     const items = P.todo.map(t => `<span class="td">${esc(t.text)}</span>`), w = P.warn.map(x => `<span class="wn">⚠ ${esc(x)}</span>`);
     const last = P.todo.length && /^(Produci|Raccogli|Produce|Collect|Porta|Bring)/.test(P.todo[P.todo.length - 1].text) ? items.pop() : null;
-    const html = items.join("") + w.join("") + (last || "");
+    const sl = slowNote(P), html = items.join("") + w.join("") + (sl ? `<span class="sl">${esc(sl)}</span>` : "") + (last || "");
     const s2 = P.todo.map(t => t.text).join("|"); if (s2 !== sig) { sig = s2; cycle0 = performance.now(); } // cambia qualcosa: la linea blu lampeggia subito
     if (box.innerHTML !== html) box.innerHTML = html;
     goal.classList.add("has-todo"); goal.classList.toggle("keep-text", !P.own);
+  }
+  // ---- 8/12: tutto collegato e funziona, ma va piano -> avviso calmo + quale macchina potenziare.
+  //      Se invece da 60 s non arriva niente, lampeggia l'Aiuto.
+  let hist = [], histStep = -1, stopT = 0, pick = {};
+  const lowest = list => list.filter(m => m.level < 10).sort((u, w) => u.level - w.level)[0];
+  function slowNote(P) {
+    const st = a.PROG.steps[S.step], g = st && st.goal; if (!g || !/^(produce|store)$/.test(g.type) || P.warn.length) { hist = []; return ""; }
+    if (P.todo.length !== 1) { hist = []; return ""; } // resta solo "Produci N": tutto il resto è fatto
+    const [v, n] = a.goalProgress(g), now = S.simT || 0; if (v >= n) return "";
+    if (histStep !== S.step) { hist = []; histStep = S.step; stopT = 0; }
+    hist.push([now, v]); while (hist.length > 2 && now - hist[0][0] > 90) hist.shift();
+    const [t0, v0] = hist[0], dt = now - t0; if (dt < 30) return "";
+    const mk = ms().filter(m => makes(m, g.material)); if (!mk.length || mk.some(m => m.broken || m.wear >= 0.5)) return ""; // guaste o consumate: ci pensa l'Aiuto («Ripara»)
+    const rate = (v - v0) / dt, help = document.getElementById("tab-help");
+    if (rate <= 0 && mk.some(stuck)) { if (dt >= 60 && help && !(window.__guida.helpOn && window.__guida.helpOn())) help.classList.add("c-pulse"); return ""; } // non arriva niente: l'Aiuto lampeggia
+    const eta = rate > 0 ? (n - v) / rate : Infinity; if (eta < 60) return "";
+    let b = mk.find(m => m.idle && /^manca/.test(m.idle)) ? null : lowest(mk);
+    if (!b) { const lack = mk.find(m => m.idle && /^manca/.test(m.idle)); const need = lack && lack.missK;
+      b = need ? lowest(ms().filter(m => makes(m, need))) : null; }
+    const kept = pick.step === S.step && S.machines.get(pick.uid); // resta sulla stessa macchina finché non le dai +1 unità
+    if (kept && kept.level === pick.lvl && kept.level < 10) b = kept; else if (b) pick = { uid: b.uid, lvl: b.level, step: S.step };
+    return T("✓ Tutto funziona, va solo piano.", "✓ Everything works, it is just slow.") +
+      (b ? T(` Per arrivare prima, forse conviene «+1 unità» su ${label(b)}.`, ` To get there sooner, maybe give «+1 unit» to ${label(b)}.`) : T(" Per arrivare prima, forse conviene «+1 unità» alle macchine della catena.", " To get there sooner, maybe give «+1 unit» to the machines in the chain."));
   }
   setInterval(refresh, 500); refresh();
 
