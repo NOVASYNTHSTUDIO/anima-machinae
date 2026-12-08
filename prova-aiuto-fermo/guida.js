@@ -137,8 +137,11 @@
     const b = document.createElement("button"); b.id = "tab-" + k; b.type = "button";
     b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[k] + "</svg><span>" + T(it, en) + "</span>";
     b.onclick = () => { if (k === "panel" && !(S.selected >= 0 && S.machines.has(S.selected))) { const m = S.machines.get(newM) || [...S.machines.values()].pop(); if (m) a.showPanel(m); return; }
-      if (k === "help") { const c = helpCost(), again = coachShown && c > 0; // 8/12: con l'Aiuto aperto, un nuovo tocco (pagato) passa al prossimo consiglio
-        if (!coachShown || again) { if (c > 0) { if (S.pools.parti < c) { showToast("<b>💡 " + T("Aiuto: servono ", "Help: you need ") + c + " π</b><span>" + T("Ne hai ", "You have ") + Math.floor(S.pools.parti) + ". " + T("Con il Premium un aiuto costa 1 π.", "With Premium, help costs 1 π.") + "</span>"); return; } S.pools.parti -= c; showToast("<b>💡 " + T("Aiuto: −", "Help: −") + c + " π</b>"); } helpPaid = true; } // ogni tocco su Aiuto (gratis o pagato) = un solo consiglio
+      if (k === "help") { let c = helpCost(); const again = coachShown && c > 0; // 8/12: con l'Aiuto aperto, un nuovo tocco (pagato) passa al prossimo consiglio
+        let easy = false; if (c > 0 && (!coachShown || again)) { try { const r0 = advise(); easy = !!r0 && r0.el === "#g-text"; } catch (e) {} } // consiglio semplice "leggi l'obiettivo": Premium gratis, normali 1 π
+        if (easy) c = premium() ? 0 : 1;
+        if (easy && c === 0) showToast("<b>💡 " + T("Aiuto gratis", "Free help") + "</b><span>" + T("Questo consiglio è gratis per i Premium.", "This tip is free for Premium players.") + "</span>");
+        if (!coachShown || again) { if (c > 0) { if (S.pools.parti < c) { showToast("<b>💡 " + T("Aiuto: servono ", "Help: you need ") + c + " π</b><span>" + T("Ne hai ", "You have ") + Math.floor(S.pools.parti) + ". " + T("Con il Premium un aiuto costa 1 π.", "With Premium, help costs 1 π.") + "</span>"); return; } S.pools.parti -= c; showToast("<b>💡 " + T("Aiuto: −", "Help: −") + c + " π</b>" + (easy ? "<span>" + T("Consiglio semplice: costa solo 1 π. Con il Premium è gratis.", "Simple tip: it costs only 1 π. With Premium it is free.") + "</span>" : "")); } helpPaid = true; } // ogni tocco su Aiuto (gratis o pagato) = un solo consiglio
         if (again) { shown = null; held = null; lockUid = -1; boardKey = ""; panKey = ""; helpOn = true; helpStep = S.step; stuckNudge(false); lastAdv = ""; return; }
         helpOn = !coachShown; if (helpOn) helpStep = S.step; else if (autoOn()) { G.off = true; saveG(); } stuckNudge(false); lastAdv = ""; return; }
       if (G.mini) { if (sheet && G.tab === k) setSheet(false); else { setTab(k); setSheet(true); } renderTabs(); return; }
