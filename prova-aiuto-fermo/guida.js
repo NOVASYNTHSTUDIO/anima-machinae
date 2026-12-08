@@ -138,10 +138,10 @@
     b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[k] + "</svg><span>" + T(it, en) + "</span>";
     b.onclick = () => { if (k === "panel" && !(S.selected >= 0 && S.machines.has(S.selected))) { const m = S.machines.get(newM) || [...S.machines.values()].pop(); if (m) a.showPanel(m); return; }
       if (k === "help") { let c = helpCost(); const again = coachShown && c > 0; // 8/12: con l'Aiuto aperto, un nuovo tocco (pagato) passa al prossimo consiglio
-        let easy = false; if (c > 0 && (!coachShown || again)) { try { const r0 = advise(); easy = !!r0 && r0.el === "#g-text"; } catch (e) {} } // consiglio semplice "leggi l'obiettivo": Premium gratis, normali 1 π
+        let easy = false; if (c > 0 && (!coachShown || again)) { try { const r0 = advise(); easy = !!r0 && !!r0.calm; } catch (e) {} } // "Va tutto bene" (niente di obbligatorio da fare): Premium gratis, normali 1 π
         if (easy) c = premium() ? 0 : 1;
         if (easy && c === 0) showToast("<b>💡 " + T("Aiuto gratis", "Free help") + "</b><span>" + T("Questo consiglio è gratis per i Premium.", "This tip is free for Premium players.") + "</span>");
-        if (!coachShown || again) { if (c > 0) { if (S.pools.parti < c) { showToast("<b>💡 " + T("Aiuto: servono ", "Help: you need ") + c + " π</b><span>" + T("Ne hai ", "You have ") + Math.floor(S.pools.parti) + ". " + T("Con il Premium un aiuto costa 1 π.", "With Premium, help costs 1 π.") + "</span>"); return; } S.pools.parti -= c; showToast("<b>💡 " + T("Aiuto: −", "Help: −") + c + " π</b>" + (easy ? "<span>" + T("Consiglio semplice: costa solo 1 π. Con il Premium è gratis.", "Simple tip: it costs only 1 π. With Premium it is free.") + "</span>" : "")); } helpPaid = true; } // ogni tocco su Aiuto (gratis o pagato) = un solo consiglio
+        if (!coachShown || again) { if (c > 0) { if (S.pools.parti < c) { showToast("<b>💡 " + T("Aiuto: servono ", "Help: you need ") + c + " π</b><span>" + T("Ne hai ", "You have ") + Math.floor(S.pools.parti) + ". " + T("Con il Premium un aiuto costa 1 π.", "With Premium, help costs 1 π.") + "</span>"); return; } S.pools.parti -= c; showToast("<b>💡 " + T("Aiuto: −", "Help: −") + c + " π</b>" + (easy ? "<span>" + T("Va tutto bene: questo consiglio costa solo 1 π. Con il Premium è gratis.", "All is well: this tip costs only 1 π. With Premium it is free.") + "</span>" : "")); } helpPaid = true; } // ogni tocco su Aiuto (gratis o pagato) = un solo consiglio
         if (again) { shown = null; held = null; lockUid = -1; boardKey = ""; panKey = ""; helpOn = true; helpStep = S.step; stuckNudge(false); lastAdv = ""; return; }
         helpOn = !coachShown; if (helpOn) helpStep = S.step; else if (autoOn()) { G.off = true; saveG(); } stuckNudge(false); lastAdv = ""; return; }
       if (G.mini) { if (sheet && G.tab === k) setSheet(false); else { setTab(k); setSheet(true); } renderTabs(); return; }
@@ -351,7 +351,16 @@
     }
     return null;
   }
-  const waitMsg = (gl, ring) => { const [v, n] = a.goalProgress(gl); if ((S.powerK ?? 1) < 0.85) { const e = energy(); if (e) return e; } return { wait: 1, ring, text: T("Tutto collegato! Ora aspetta: le macchine lavorano da sole.", "All linked! Now wait: the machines work by themselves."), sub: (typeof v === "number" ? (Number.isInteger(n) ? Math.floor(v) + " / " + n : v.toFixed(1) + " / " + n) : "") }; };
+  // 8/12 (utente): quando non c'e' niente di obbligatorio da fare -> "Va tutto bene", con chi potenziare o riparare se vuoi
+  const calmMsg = (gl, ring) => { const [v, n] = gl ? a.goalProgress(gl) : [null, null];
+    const mat = gl && (gl.material || (gl.type === "level" && gl.recipe));
+    const mk = ms().filter(m => !a.isStorage(m.type) && (mat ? (isExt(m.type) ? dep(m.x, m.y) === mat : m.recipe === mat) : false) && m.level < 10).sort((u, w) => u.level - w.level);
+    const up = mk[0], wr = ms().filter(m => !a.isStorage(m.type) && a.uiOn("tau") && m.wear >= 0.3).sort((u, w) => w.wear - u.wear)[0];
+    let t = T("Va tutto bene: lascia lavorare le macchine.", "All is well: let the machines work.");
+    if (up || wr) t += T(" Se vuoi andare più veloce: ", " If you want to go faster: ") + [up ? T(`«+1 unità» su «${nm(up.type)}»`, `«+1 unit» on «${nm(up.type)}»`) : "", wr ? T(`«Ripara» «${nm(wr.type)}» (usura ${Math.round(wr.wear * 100)}%)`, `«Repair» «${nm(wr.type)}» (wear ${Math.round(wr.wear * 100)}%)`) : ""].filter(Boolean).join(T(" oppure ", " or ")) + ".";
+    const tg = up || wr; const r = tg ? ringOf(tg) : ring;
+    return { wait: 1, calm: 1, ring: r || undefined, el: r ? undefined : "#g-text", text: t, sub: (typeof v === "number" ? (Number.isInteger(n) ? Math.floor(v) + " / " + n : v.toFixed(1) + " / " + n) : "") }; };
+  const waitMsg = (gl, ring) => { if ((S.powerK ?? 1) < 0.85) { const e = energy(); if (e) return e; } return calmMsg(gl, ring); };
   const ringOf = m => m ? { x: m.x, y: m.y, f: m.face } : null;
   function solve(gl, d) {
     if (!gl || d > 3) return null;
@@ -436,7 +445,7 @@
     if (!st) return { el: "#b-reborn", text: T("Foglio compiuto! Premi «✦ Rinascita» per ricominciare più forte.", "Sheet complete! Press «✦ Rebirth» to start again stronger.") };
     let r = null;
     try { r = solve(st.goal, 0); } catch (e) { window.__guida.errors++; window.__guida.lastError = String(e && e.message || e); r = null; }
-    return r || { el: "#g-text", text: T("Leggi l'obiettivo qui sotto: dice cosa fare.", "Read the objective below: it says what to do."), sub: "" };
+    return r || calmMsg(st.goal, null);
   }
 
   // ---------------- DISEGNO DELLA GUIDA ----------------
