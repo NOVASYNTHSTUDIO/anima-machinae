@@ -107,9 +107,10 @@
   const a = window.__am, g = document.getElementById("goal-strip"); if (!a || !g) return;
   const B = document.body; let step = a.S.step, t = 0;
   function lock() {
-    if (!B.classList.contains("ui2") || B.classList.contains("dock-mini") || B.classList.contains("goal-min")) { g.style.height = ""; return; }
+    const mini = B.classList.contains("dock-mini");
+    if (!B.classList.contains("ui2") || B.classList.contains("goal-min") || (mini && !g.classList.contains("open"))) { g.style.height = ""; return; }
     const top = g.scrollTop; g.style.height = "auto"; g.style.overflowY = "visible";
-    const h = Math.min(g.offsetHeight, Math.round(innerHeight * 0.5));
+    const half = Math.round(innerHeight * 0.5), h = g.classList.contains("open") ? half : Math.min(g.offsetHeight, half); // aperta = meta' schermo (richiesta utente)
     g.style.overflowY = ""; g.style.height = h + "px"; g.scrollTop = top;
   }
   const later = (ms) => { clearTimeout(t); t = setTimeout(lock, ms); };
