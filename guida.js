@@ -84,6 +84,10 @@
     if (k === "panel") { if (S.selected >= 0) { panelShut = true; a.showPanel(null); } return; } // si lascia la macchina: un nuovo tocco su di lei riapre la scheda
     if (G.mini) setSheet(false); else if (G.tab === k) setTab(null); }, 0); }
   $("p-recipe").addEventListener("change", () => closeCard("panel"));
+  window.__guidaPanel = { // per il tocco sulla macchina gia' scelta (index.html)
+    isOpen: () => G.tab === "panel" && (!G.mini || sheet),
+    close: () => closeCard("panel"),
+    open: () => { if (G.tab !== "panel") { if (G.tab) prevTab = G.tab; G.tab = "panel"; renderTabs(); } if (G.mini) setSheet(true); } };
   // da ridotto: un tocco sul titolo dell'obiettivo mostra il testo intero (la striscia cresce solo verso l'alto, le icone restano ferme)
   goalCard.addEventListener("click", e => { if (e.target.closest("button,a,#g-text")) return; if (!G.mini && G.tab && !goalCard.classList.contains("open")) setTab(null); toggleGoal(); });
   // 8/12: tocco sulla scheda Obiettivo = la visuale va sulla macchina che serve (se e' gia' sul foglio),
