@@ -68,19 +68,22 @@ const QS = new URLSearchParams(location.search);
 const META = (() => { try { return JSON.parse(lsGet(META_KEY, "{}")) || {}; } catch (e) { return {}; } })();
 const ARKP = Math.max(0, Math.min(8000, +(QS.get("a") || META.arkP || 0) || 0)); // pezzi d'Arca raggiunti (centesimi di pezzo)
 // 12 schemi: 10 di mostri + il canyon (4°) e i rami mostruosi (8°)
-const SEQ = ["m", "m", "m", "canyon", "m", "m", "m", "rami", "m", "m", "m", "m"];
+const SEQ = ["m", "m", "m", "canyon", "m", "m", "m", "rami", "m", "m", "m", "m"].concat(Array(20).fill("c")); // 13-32 (utente 8/12): vista che gira intorno a mostri enormi, scariche elettriche
 const SCHEMI = SEQ.length, DAY_SEMI = 20;
 // difficoltà (8/12, utente): schemi 1-2 più facili; dal 3° in poi cresce molto, più della forza dell'Arca
-const dHP = s => s <= 2 ? 0.7 + 0.1 * (s - 1) : 1.3 * Math.pow(1.2, s - 3);
-const dDMG = s => s <= 2 ? 0.6 + 0.1 * (s - 1) : 1.2 * Math.pow(1.22, s - 3);
-const mIdx = s => SEQ.slice(0, s).filter(x => x === "m").length;
+const dHP = s => s <= 2 ? 0.7 + 0.1 * (s - 1) : s <= 12 ? 1.3 * Math.pow(1.2, s - 3) : 1.3 * Math.pow(1.2, 9) * Math.pow(1.14, s - 12);
+const dDMG = s => s <= 2 ? 0.6 + 0.1 * (s - 1) : s <= 12 ? 1.2 * Math.pow(1.22, s - 3) : 1.2 * Math.pow(1.22, 9) * Math.pow(1.13, s - 12);
+const mIdx = s => SEQ.slice(0, s).filter(x => x === "m" || x === "c").length;
 function loadSave() { const d = { pts: 0, best: 0, deaths: 0, runs: 0, wins: 0, pendSemi: 0, pendMin: 0, day: "", daySemi: 0 };
   try { return Object.assign(d, JSON.parse(lsGet(KEY, "{}")) || {}); } catch (e) { return d; } }
 let SV = loadSave();
 const store = () => lsSet(KEY, JSON.stringify(SV));
 // forza dell'Arca dentro MONSTERS: cresce coi punti di sempre e un poco a ogni caduta
-const hullLv = () => 1 + Math.min(1.5, 0.06 * SV.deaths) + 0.3 * Math.log2(1 + SV.pts / 20000);
-const laserLv = () => 1 + Math.min(1.5, 0.05 * SV.deaths) + 0.35 * Math.log2(1 + SV.pts / 20000);
+// forza che viene dall'Arca della plancia: ogni pezzo d'Arca +15%, ogni rinascita +2% (fino a 300); solo lettura del gioco
+const REB = Math.max(0, Math.min(300, +(META.rebirths || 0) || 0));
+const arkBoost = () => (1 + 0.15 * ARKP / 100) * (1 + 0.02 * REB);
+const hullLv = () => (1 + Math.min(1.5, 0.06 * SV.deaths) + 0.3 * Math.log2(1 + SV.pts / 20000)) * arkBoost();
+const laserLv = () => (1 + Math.min(1.5, 0.05 * SV.deaths) + 0.35 * Math.log2(1 + SV.pts / 20000)) * arkBoost();
 const fmt = n => Math.round(n).toLocaleString(EN ? "en-US" : "it-IT");
 const f2 = n => n.toLocaleString(EN ? "en-US" : "it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -185,6 +188,10 @@ const AU = (() => {
     if (L >= 7 && b16 === 0 && bar % 2 === 0) pad(t, CH[(bar / 2) % 4], sp * 32, 0.035);
     if (L >= 8 && s % 2 === 0) { const ph = L >= 9 && Math.floor(bar / 4) % 2 ? MEL_B : MEL_A; const idx = (s / 2) % 32 | 0; const n = ph[idx]; if (n != null) { let len = 1; while (len < 4 && ph[(idx + len) % 32] == null) len++; lead(t, n, sp * 2 * len * 0.9, 0.05); } }
     if (L >= 11) { if (b16 % 2 === 1) hat(t, 0.03, b16 % 4 === 1 ? -0.6 : 0.6); if (b16 % 8 === 6) bass(t, hz(BASS8[beat % 8] + 7), sp * 0.9, 600, 0.1); }
+    if (L >= 14 && b16 === 15 && bar % 2 === 1) [0, 1, 2].forEach(k => sweep(t + k * sp / 3, 160 - k * 30, 60, 0.03, 0.18, 0.18, mus)); // piccoli tom
+    if (L >= 17 && s % 2 === 0 && MEL_A[(s / 2) % 32 | 0] != null && Math.floor(bar / 4) % 2 === 0) pluck(t, MEL_A[(s / 2) % 32 | 0] + 12, sp * 1.5, 0.025, "triangle", 4000, 0, 0.5);
+    if (L >= 20 && s % 2 === 1) pluck(t, ARP2[s % 16] + 12 + (L >= 24 && Math.floor(bar / 8) % 2 ? 2 : 0), sp * 0.9, 0.022, "square", 2600, (s % 4 < 2) ? -0.7 : 0.7, 0.25);
+    if (L >= 26 && b16 % 8 === 4) noise(t, 0.3, 8000, 5000, 0.04, 0.3, mus, "highpass"); // piatto aperto
     if (L >= 12 && s % 4 === 0) pluck(t, ARP2[(s / 4) % 16] + 12, sp * 2.5, 0.035, "sawtooth", 3500, (s / 4) % 2 ? 0.6 : -0.6, 0.45);
     if (L >= 10 && s % 2 === 0) { const n = COUNT[(s / 2) % 16]; if (n != null) pluck(t, n + 12, sp * 3, 0.04, "triangle", 3000, 0.5, 0.4); }
     if (L >= 5 && b16 === 14 && bar % 4 === 3) noise(t, sp * 2, 400, 6000, 0.06, 0, mus); // piccolo soffio di passaggio
@@ -222,6 +229,8 @@ const AU = (() => {
       const t = ctx.currentTime; windN.g.gain.setTargetAtTime(kind ? 0.05 + 0.07 * k : 0, t, 0.3); windN.f.frequency.setTargetAtTime(kind === "rami" ? 2400 : 500 + 500 * k, t, 0.3); },
     scrape(p) { if (!ok()) return; const t = T0(); noise(t, 0.35, 5000, 1500, 0.3, p, sfx, "highpass"); creaks(t, 5, 0.3, 0.06); sweep(t, 90, 45, 0.06, 0.2, 0.4, sfx, "sine", p); crackles(t, 0.5, 0.7, p); },
     crack(p) { if (!ok()) return; const t = T0(); creaks(t, 6, 0.35, 0.06); sweep(t, 140, 50, 0.05, 0.25, 0.3, sfx, "triangle", p); noise(t, 0.25, 2500, 400, 0.15, p, sfx); crackles(t, 0.6, 0.6, p); },
+    charge(p) { if (!ok()) return; const t = T0(); sweep(t, 80, 900, 0.4, 0.9, 0.08, sfx, "sawtooth", p); crackles(t, 0.9, 0.5, p); },
+    bolt(p) { if (!ok()) return; const t = T0(); noise(t, 0.4, 9000, 2000, 0.4, p, sfx, "highpass"); sweep(t, 3000, 60, 0.05, 0.5, 0.25, sfx, "square", p); sweep(t, 70, 30, 0.1, 0.6, 0.5, sfx); crackles(t, 1, 1, p); creaks(t, 6, 0.5, 0.05); },
     spore(p) { if (!ok()) return; const t = T0(); sweep(t, 300, 900, 0.05, 0.18, 0.06, sfx, "triangle", p); },
     pop(p) { if (!ok()) return; const t = T0(); noise(t, 0.12, 3000, 600, 0.12, p, sfx, "bandpass", 2); },
     rise() { if (!ok()) return; const t = T0(); noise(t, 4, 300, 6000, 0.14, 0, sfx); sweep(t, 40, 240, 2, 4, 0.12, sfx); },
@@ -433,29 +442,33 @@ let G = null; // partita in corso
 let time = 0, last = 0, paused = false;
 const ark = { x: 0, y: 0, vx: 0, vy: 0, hp: 1, hpMax: 1, en: 100, flash: 0, dmgT: 0 };
 const keys = {};
-const giants = [], attacks = [], spores = [], chips = [], beams = [], booms = [];
-function schemaPlan(s) { return { n: 5 + Math.ceil(s / 2), conc: Math.min(4, 1 + Math.ceil(s / 3)), size: 0.85 + 0.15 * (s - 1) }; }
+const bolts = [], giants = [], attacks = [], spores = [], chips = [], beams = [], booms = [];
+function schemaPlan(s) { return { n: Math.min(12, 5 + Math.ceil(s / 2)), conc: Math.min(4, 1 + Math.ceil(s / 3)), size: Math.min(3.6, 0.85 + 0.15 * (s - 1)) }; }
 function newRun() {
   G = { s: 1, pts: 0, cleared: 0, spawned: 0, killed: 0, seq: SV.runs % 4, next: 0, over: false, t0: time, stT: time };
   ark.hpMax = 40 * hullLv(); ark.hp = ark.hpMax; ark.en = 100; ark.x = W * 0.5; ark.y = H * 1.1; ark.vx = ark.vy = 0;
-  giants.length = attacks.length = spores.length = chips.length = beams.length = booms.length = 0;
+  bolts.length = giants.length = attacks.length = spores.length = chips.length = beams.length = booms.length = 0;
   ark.tx = W * 0.5; ark.ty = H * 0.74; trail.length = 0; SV.runs++; store(); startSchema(1);
 }
-function startSchema(s) { G.s = s; G.m = mIdx(s); G.spawned = 0; G.killed = 0; G.plan = schemaPlan(Math.max(1, G.m)); G.fly = null; F = null; if (SEQ[s - 1] !== "m") startFly(SEQ[s - 1]); G.next = time + 3.5; G.stT = time; AU.setLevel(s); ark.hp = Math.min(ark.hpMax, ark.hp + ark.hpMax * 0.5);
-  banner(T("SCHEMA ", "SCHEME ") + s, SEQ[s - 1] === "canyon" ? T("Canyon: resta fra le pareti, rompi i massi col raggio", "Canyon: stay between the walls, break the rocks with the beam") : SEQ[s - 1] === "rami" ? T("Rami mostruosi: passa tra i rami, il raggio li taglia", "Monstrous branches: pass between them, the beam cuts them") : s === 1 ? T("Trascina per muovere l'Arca · tocca per sparare", "Drag to move the Ark · tap to fire") : T("L'Arca si ripara a metà", "The Ark repairs by half")); hud(); }
+function startSchema(s) { G.s = s; G.m = mIdx(s); G.circ = SEQ[s - 1] === "c"; bolts.length = 0; G.spawned = 0; G.killed = 0; G.plan = schemaPlan(Math.max(1, G.m)); G.fly = null; F = null; if (SEQ[s - 1] === "canyon" || SEQ[s - 1] === "rami") startFly(SEQ[s - 1]); G.next = time + 3.5; G.stT = time; AU.setLevel(s); ark.hp = Math.min(ark.hpMax, ark.hp + ark.hpMax * 0.5);
+  banner(T("SCHEMA ", "SCHEME ") + s, SEQ[s - 1] === "canyon" ? T("Canyon: resta fra le pareti, rompi i massi col raggio", "Canyon: stay between the walls, break the rocks with the beam") : SEQ[s - 1] === "rami" ? T("Rami mostruosi: passa tra i rami, il raggio li taglia", "Monstrous branches: pass between them, the beam cuts them") : s === 13 ? T("La vista gira intorno ai mostri · attento alle scariche elettriche", "The view circles the monsters · beware of electric bolts") : s === 1 ? T("Trascina per muovere l'Arca · tocca per sparare", "Drag to move the Ark · tap to fire") : T("L'Arca si ripara a metà", "The Ark repairs by half")); hud(); }
 function spawnGiant() {
   const s = Math.max(1, G.m), kind = KINDS[(G.seq++) % 4], p = G.plan, used = giants.map(g => g.off);
   let off = 0, best = -1; for (let i = 0; i < 8; i++) { const o = (Math.random() * 2 - 1) * 0.75; const dmin = used.reduce((m, u) => Math.min(m, Math.abs(u - o)), 9); if (dmin > best) { best = dmin; off = o; } }
   const size = p.size * (1 + 0.04 * G.spawned) * (kind === "titano" ? 1 : kind === "alato" ? 1.05 : 1.1), hp = 70 * dHP(G.s) * KMUL[kind] * (1 + 0.04 * G.spawned);
   const g = { kind, size, cx: Math.min(3, Math.floor((s - 1) / 3) + (G.spawned > 3 ? 1 : 0)), d: 7 + Math.random() * 5, off, th0: orbit, hp, hpMax: hp, born: time, dead: 0, n: Math.random() * 9, scars: [], hurt: 0, lk: [0, 1],
     nextAtt: time + 4 + Math.random() * 2, nextSpore: time + 6 + Math.random() * 4, bx: 0, by: 0, sc: 1, skew: 0, eye: [0, -235], sh: [[0, 0]], hz: [] };
+  if (G.circ && (kind === "titano" || kind === "occhio" || G.spawned % 3 === 2)) { g.elec = true; g.nextBolt = time + 5 + Math.random() * 3; }
   giants.push(g); G.spawned++; AU.roar(size, (off) * 0.8);
 }
 const riseOf = g => g.dead ? 1 - sm((time - g.dead) / 2.6) : sm((time - g.born) / 2.4);
 const TOPH = { occhio: 360, serpe: 380, alato: 520, titano: 740 };
 function placeGiant(g) { const rs = riseOf(g), unit = Math.min(H, W * 1.5) * 0.00085;
-  g.sc = unit * g.size * (1 + 0.025 * (g.d - 7));
-  const fx = 0.5 + 0.4 * Math.sin(g.off + (orbit - g.th0) * 0.5) * (1 - 0.1 * Math.sin(time * 0.1 + g.n)); g.fx = fx;
+  let fx;
+  if (G && G.circ) { // giro circolare intorno ai mostri: chi passa davanti si avvicina e cresce, chi va dietro si allontana
+    const a = g.off * 2.2 + (orbit - g.th0) * 0.9; fx = 0.5 + 0.42 * Math.sin(a); g.d = 9.5 - 2.6 * Math.cos(a); g.sc = unit * g.size * (1 + 0.025 * (g.d - 7)) * (1 + 0.14 * Math.cos(a));
+  } else { g.sc = unit * g.size * (1 + 0.025 * (g.d - 7)); fx = 0.5 + 0.4 * Math.sin(g.off + (orbit - g.th0) * 0.5) * (1 - 0.1 * Math.sin(time * 0.1 + g.n)); }
+  g.fx = fx;
   const top = TOPH[g.kind]; // i mostri stanno in alto, dietro le montagne; le teste restano dentro lo schermo
   let base = H * (0.66 - 0.012 * (g.d - 7)); base = Math.max(base, H * 0.05 + 60 + top * g.sc * 0.85);
   g.bx = fx * FWD * 0.7 + FWD * 0.15 + Math.sin(time * 0.25 + g.n) * 14; g.by = base + (1 - rs) * 560 * g.sc + Math.sin(time * 1.6 + g.n) * 4; g.skew = (fx - 0.5) * -0.12;
@@ -499,7 +512,7 @@ function update(dt) {
   if (fire && (fire.hold || fire.mouse) && time - shotT > 0.16) { shotT = time; shoot(fire.x, fire.y); }
   { const bm = !G.over && !!fire && (fire.hold || fire.mouse) && ark.en > 6; if (bm !== beamOn) { beamOn = bm; AU.beam(bm); } }
   // vista che gira lentamente intorno ai mostri, seguendo un poco l'Arca
-  orbit += dt * (0.03 + (ark.x / W - 0.5) * 0.06); scroll += dt * 0.35; quake = Math.max(0, quake - dt * 6);
+  orbit += dt * ((G.circ ? Math.min(0.32, 0.12 + 0.01 * (G.s - 13)) : 0.03) + (ark.x / W - 0.5) * 0.06); scroll += dt * 0.35; quake = Math.max(0, quake - dt * 6);
   const hitR = arkSc * 2.8;
   if (G.fly) updateFly(dt); else {
   // mostri
@@ -510,16 +523,21 @@ function update(dt) {
   for (const g of giants) placeGiant(g);
   for (const g of alive) { const dx = AF[0] - gTp(g, g.eye)[0], dy = AF[1] - gTp(g, g.eye)[1], L = Math.hypot(dx, dy) || 1; g.lk = [dx / L, dy / L];
     if (riseOf(g) < 0.95 || G.over) continue;
-    const every = (G.s <= 2 ? 6.5 : Math.max(1.8, 5.2 - 0.3 * (G.s - 3))) * (0.85 + Math.random() * 0.3);
+    const every = (G.s <= 2 ? 6.5 : G.s <= 12 ? Math.max(1.8, 5.2 - 0.3 * (G.s - 3)) : Math.max(1.4, 2.4 - 0.05 * (G.s - 13))) * (0.85 + Math.random() * 0.3);
     if (time >= g.nextAtt) { const lead = [ark.vx * 0.25, ark.vy * 0.25]; const tg = toFlat([cl(ark.x + lead[0], 0, W), cl(ark.y + lead[1], 0, H)]);
       attacks.push({ g, t: time + 1.1, tg, k: (g.atk = (g.atk || 0) + 1), done: false, dmg: 7 * dDMG(G.s) * Math.sqrt(g.size) });
       g.nextAtt = time + 1.1 + every; AU.whoosh((g.fx - 0.5) * 1.4); }
+    if (G.circ && g.elec && time >= g.nextBolt) { const e = toScr(gTp(g, g.eye)); bolts.push({ g, from: e, to: [cl(ark.x + ark.vx * 0.3, 0, W), cl(ark.y + ark.vy * 0.3, 0, H)], t: time + 0.9, done: false, seed: Math.random() * 99, dmg: 5 * dDMG(G.s) });
+      g.nextBolt = time + Math.max(2.2, 5 - 0.08 * (G.s - 13)) * (0.8 + Math.random() * 0.4); AU.charge((g.fx - 0.5)); }
     if (G.m >= 2 && (g.kind === "occhio" || g.kind === "alato" || G.m >= 6) && time >= g.nextSpore) { const e = toScr(gTp(g, g.eye)), dx2 = ark.x - e[0], dy2 = ark.y - e[1], L2 = Math.hypot(dx2, dy2) || 1, v = (Math.min(W, H) * 0.16) * (1 + 0.05 * G.s);
       spores.push({ x: e[0], y: e[1], vx: dx2 / L2 * v, vy: dy2 / L2 * v, t: time, dead: 0, dmg: 3 * dDMG(G.s) });
       g.nextSpore = time + Math.max(2.2, 7 - 0.45 * G.s) * (0.8 + Math.random() * 0.4); AU.spore((g.fx - 0.5)); } }
   for (const a of attacks) if (!a.done && time >= a.t) { a.done = true; if (a.g.dead || G.over) continue; const P = toScr(a.tg), d = Math.hypot(P[0] - ark.x, P[1] - ark.y);
     if (d < hitR) { hurtArk(a.dmg); AU.slam((P[0] / W - 0.5), a.g.size); } else AU.miss((P[0] / W - 0.5)); quake = Math.max(quake, a.g.size * (d < hitR ? 2.6 : 1)); }
   for (let i = attacks.length - 1; i >= 0; i--) if (time > attacks[i].t + 1.6) attacks.splice(i, 1);
+  for (const b of bolts) if (!b.done && time >= b.t) { b.done = true; if (b.g.dead || G.over) continue; const f = b.from, d = segDist(ark.x, ark.y, { x1: f[0], x2: b.to[0] + (b.to[0] - f[0]) * 0.3 }, f[1], b.to[1] + (b.to[1] - f[1]) * 0.3);
+    AU.bolt((b.to[0] / W - 0.5)); if (d < arkSc * 2.4) hurtArk(b.dmg); quake = Math.max(quake, 1.5); }
+  for (let i = bolts.length - 1; i >= 0; i--) if (time > bolts[i].t + 0.4) bolts.splice(i, 1);
   }
   for (const s of spores) { if (s.dead) continue; s.x += s.vx * dt; s.y += s.vy * dt; if (!G.over && Math.hypot(s.x - ark.x, s.y - ark.y) < hitR * 0.7) { s.dead = time; hurtArk(s.dmg); } if (time - s.t > 12 || s.y > H + 40 || s.x < -40 || s.x > W + 40) s.dead = s.dead || time; }
   for (let i = spores.length - 1; i >= 0; i--) if (spores[i].dead && time - spores[i].dead > 0.5) spores.splice(i, 1);
@@ -603,6 +621,12 @@ function frame() {
   for (const s of spores) { const a = s.dead ? 1 - (time - s.dead) / 0.5 : 1; if (a <= 0) continue; CX.globalAlpha = a; CX.lineWidth = 1.4; const r = 7 + Math.sin(time * 12 + s.t) * 1.5;
     CX.beginPath(); CX.arc(s.x, s.y, r * (s.dead ? 1 + (time - s.dead) * 4 : 1), 0, 7); CX.stroke(); for (let i = 0; i < 6; i++) { const an = i * 1.047 + time * 3; CX.beginPath(); CX.moveTo(s.x + Math.cos(an) * r, s.y + Math.sin(an) * r); CX.lineTo(s.x + Math.cos(an) * (r + 5), s.y + Math.sin(an) * (r + 5)); CX.stroke(); }
     CX.beginPath(); CX.arc(s.x, s.y, 2, 0, 7); CX.fill(); }
+  CX.globalAlpha = 1;
+  for (const b of bolts) { const f = b.from, to = [b.to[0] + (b.to[0] - f[0]) * 0.3, b.to[1] + (b.to[1] - f[1]) * 0.3];
+    if (time < b.t) { CX.globalAlpha = 0.35 + 0.35 * Math.abs(Math.sin(time * 40)); CX.lineWidth = 1; CX.setLineDash([3, 6]); CX.beginPath(); CX.moveTo(f[0], f[1]); CX.lineTo(to[0], to[1]); CX.stroke(); CX.setLineDash([]);
+      CX.beginPath(); CX.arc(f[0], f[1], 6 + 10 * (1 - (b.t - time) / 0.9), 0, 7); CX.stroke(); }
+    else { const a = 1 - (time - b.t) / 0.4; for (let k = 0; k < 3; k++) { CX.globalAlpha = a * (k ? 0.5 : 1); CX.lineWidth = k ? 1 : 3; CX.strokeStyle = k ? INKC : "rgb(255,236,190)"; CX.shadowColor = "rgba(255,210,140,.9)"; CX.shadowBlur = k ? 0 : 14;
+      CX.beginPath(); CX.moveTo(f[0], f[1]); for (let i = 1; i <= 12; i++) { const q = i / 12, j = i < 12 ? (Math.sin(b.seed + i * 7.3 + k * 2 + time * 50) * 18) : 0; CX.lineTo(lerp(f[0], to[0], q) + j, lerp(f[1], to[1], q) + j * 0.6); } CX.stroke(); } CX.shadowBlur = 0; CX.strokeStyle = INKC; } }
   CX.globalAlpha = 1;
   for (const g of giants) { if (g.dead || riseOf(g) < 0.9) continue; const e = toScr(gTp(g, [0, -TOPH[g.kind] * 0.9])); const w = Math.max(50, Math.min(140, 90 * g.size)), y = Math.max(54, e[1] - 16);
     CX.globalAlpha = 0.85; CX.lineWidth = 1; CX.strokeRect(e[0] - w / 2, y, w, 5); CX.fillRect(e[0] - w / 2, y, w * Math.max(0, g.hp / g.hpMax), 5); }
@@ -751,12 +775,13 @@ function showStart() {
   const c = $("card"); $("ov").hidden = false;
   const pend = SV.pendSemi || SV.pendMin;
   c.innerHTML = `<h1>MONSTERS</h1><div class="sub">VIBRANIAM ANIMA MACHINAE</div>
-<p>${T("La tua Arca contro mostri sempre più grandi. 12 schemi: fra i mostri anche un canyon (4°) e i rami mostruosi (8°).", "Your Ark against ever bigger monsters. 12 schemes: among the monsters also a canyon (4th) and monstrous branches (8th).")}</p>
+<p>${T("La tua Arca contro mostri sempre più grandi. 32 schemi: un canyon (4°), i rami mostruosi (8°) e dal 13° la vista gira intorno a mostri enormi che lanciano scariche elettriche.", "Your Ark against ever bigger monsters. 32 schemes: a canyon (4th), monstrous branches (8th) and from the 13th the view circles around huge monsters that throw electric bolts.")}</p>
 <div class="how">• ${T("<b>Muovi</b> l'Arca: trascina il dito (sul PC: frecce o W A S D).", "<b>Move</b> the Ark: drag your finger (on PC: arrows or W A S D).")}<br>
 • ${T("<b>Spara</b> il raggio: tocca dove vuoi colpire. Tieni premuto per sparare di continuo (sul PC: clic del mouse).", "<b>Fire</b> the beam: tap where you want to hit. Hold to keep firing (on PC: mouse click).")}<br>
 • ${T("L'occhio è il punto debole. Schiva braccia, morsi e spore.", "The eye is the weak spot. Dodge arms, bites and spores.")}<br>
 • ${T("Se l'Arca cade si riparte dallo schema 1, ma un po' più forte.", "If the Ark falls you restart from scheme 1, but a bit stronger.")}</div>
 <div class="st"><span>⛨ ${T("Robustezza", "Hull")} ${f2(hullLv())}</span><span>⚡ ${T("Raggio", "Beam")} ${f2(laserLv())}</span><span>★ ${T("Record: schema", "Best: scheme")} ${SV.best}</span><span>${T("Pezzi d'Arca", "Ark pieces")} ${ARK_PIECES_SHOWN}</span></div>
+<p style="font-size:15px">${T("Forza dall'Arca della plancia: ×", "Strength from the board's Ark: ×")}${f2(arkBoost())} ${T("(cresce con i pezzi d'Arca e le rinascite)", "(grows with Ark pieces and rebirths)")}</p>
 <p style="font-size:15px">${T("Premio: 1 seme e 1 minuto di Parti π per ogni schema superato (+3 semi se li superi tutti). Massimo ", "Prize: 1 seed and 1 minute of Parts π for every scheme cleared (+3 seeds if you clear them all). At most ")}${DAY_SEMI} ${T("semi al giorno.", "seeds a day.")}${pend ? "<br><b>" + T("Premi in attesa: li ricevi tornando alla plancia.", "Prizes waiting: you get them back on the board.") + "</b>" : ""}</p>
 <button id="go">${T("▶ Inizia", "▶ Start")}</button><button class="sec" id="bk">${T("↩ Torna alla plancia", "↩ Back to the board")}</button>`;
   $("go").onclick = e => { e.stopPropagation(); AU.init(); $("ov").hidden = true; newRun(); };
