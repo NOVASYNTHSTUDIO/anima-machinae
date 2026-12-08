@@ -142,8 +142,10 @@ body.ui2.dock-mini #goal-strip:not(.open) #goal.has-todo #g-todo{display:none!im
 #g-timer-pop{position:fixed;z-index:31;max-width:min(78vw,320px);background:rgba(250,242,222,.98);border:2px solid var(--sanguine,#8b2b14);border-radius:12px;padding:8px 11px;font-size:.9rem;color:#5a1e0e;box-shadow:0 4px 16px rgba(60,30,10,.3)}`;
   document.head.appendChild(tcss);
   function placeTimer() { const A = $("b-autofix"); if (!A || tm.hidden) { tp.hidden = true; return; } const r = A.getBoundingClientRect(); if (!r.width) { tm.hidden = true; return; }
-    Object.assign(tm.style, { left: r.left + "px", top: r.bottom + 8 + "px", width: r.width + "px", height: r.height + "px" });
-    if (!tp.hidden) Object.assign(tp.style, { left: r.right + 8 + "px", top: r.bottom + 8 + "px" }); }
+    let L = r.left, Tp = r.bottom + 8; // 8/12: se sotto la "A" tocca i pulsanti in basso del foglio (telefono), va a destra della "A"
+    for (const b of document.querySelectorAll(".mp-btn")) { const q = b.getBoundingClientRect(); if (q.width && q.top < Tp + r.height && q.bottom > Tp && q.left < L + r.width && q.right > L) { L = r.right + 8; Tp = r.top; break; } }
+    Object.assign(tm.style, { left: L + "px", top: Tp + "px", width: r.width + "px", height: r.height + "px" });
+    if (!tp.hidden) Object.assign(tp.style, { left: L + r.width + 8 + "px", top: Tp + "px" }); }
   function fmtS(x) { x = Math.max(0, Math.round(x)); return x < 1000 ? x + "s" : x < 6000 ? Math.round(x / 60) + "m" : Math.round(x / 3600) + "h"; }
   setInterval(() => { const intro = $("intro"); const show = !!ETA && !(intro && !intro.hidden && !intro.classList.contains("out"));
     tm.hidden = !show; if (show) { const left = ETA.s === null ? null : ETA.s - (performance.now() - ETA.at) / 1000; tm.textContent = left === null ? "—" : fmtS(left);
