@@ -67,6 +67,34 @@
   cards.addEventListener("click", e => { if (sheet && e.target.closest('[id^="pal-"]')) setTimeout(() => setSheet(false), 0); });
   // da ridotto: un tocco sul titolo dell'obiettivo mostra il testo intero (la striscia cresce solo verso l'alto, le icone restano ferme)
   goalCard.addEventListener("click", e => { if (e.target.closest("button,a,#g-text")) return; if (!G.mini && G.tab && !goalCard.classList.contains("open")) setTab(null); toggleGoal(); });
+  // 8/12: tocco sulla scheda Obiettivo = la visuale va sulla macchina che serve (se e' gia' sul foglio),
+  // altrimenti sul giacimento dove posarla. Se non c'e' nulla da mostrare, la visuale resta ferma. Solo vista.
+  function goalSpot() {
+    const st = a.PROG.steps[S.step]; if (!st) return null;
+    const here = m => a.machineAt(m.x, m.y) === m; // sulla faccia che si sta guardando
+    const ms = [...S.machines.values()].filter(here), c = a.cam;
+    const near = list => list.sort((p, q) => (p.idle ? 0 : 1) - (q.idle ? 0 : 1) || Math.hypot(p.x * a.GRID - c.x, p.y * a.GRID - c.y) - Math.hypot(q.x * a.GRID - c.x, q.y * a.GRID - c.y))[0] || null;
+    const onDep = (m, mat) => S.deposits.get(a.key(m.x, m.y)) === mat;
+    const makes = mat => ms.filter(m => m.recipe === mat || (a.EXTRACT.includes(m.type) && onDep(m, mat)));
+    const pick = g => {
+      switch (g.type) {
+        case "build": case "run": case "level": return near(ms.filter(m => m.type === g.machine && (!g.on || onDep(m, g.on)) && (!g.recipe || m.recipe === g.recipe)));
+        case "link": return near(ms.filter(m => m.type === g.from && (!g.from_on || onDep(m, g.from_on)))) || near(ms.filter(m => m.type === g.to));
+        case "produce": return near(makes(g.material));
+        case "store": return near(ms.filter(m => a.isStorage(m.type) && (m.bin[g.material] || 0) > 0)) || near(makes(g.material)) || near(ms.filter(m => a.isStorage(m.type)));
+      } return null; };
+    // prima le parti del compito che mancano ancora ("also"), poi il compito principale
+    const parts = (st.goal.also || []).filter(g => { const [v, n] = a.goalProgress0(g); return v < n; }).concat([st.goal]);
+    for (const g of parts) { const m = pick(g); if (m) return m; }
+    // nessuna macchina: il giacimento dove posarla, se il compito ne chiede uno
+    const g = st.goal, mat = g.on || (g.type === "produce" || g.type === "store" ? g.material : null);
+    if (!mat || !a.materials[mat] || !a.matOn(mat) || (a.materials[mat].face === "verso") !== (S.face === 1)) return null;
+    let best = null, bd = Infinity;
+    for (const [k, d] of S.deposits) { if (d !== mat) continue; const [x, y] = k.split(",").map(Number); if (!a.inSheet(x, y) || a.machineAt(x, y)) continue;
+      const dd = Math.hypot(x * a.GRID - c.x, y * a.GRID - c.y); if (dd < bd) { bd = dd; best = { x, y }; } }
+    return best;
+  }
+  goalCard.addEventListener("click", e => { if (e.target.closest("button,a")) return; const p = goalSpot(); if (p) { panKey = ""; panTo(p.x, p.y); } });
 
   const ICO = {
     build: '<path d="M14 4l6 6-3 3-6-6zM12.5 8.5L4 17l3 3 8.5-8.5"/>',
@@ -198,7 +226,13 @@
     const f = s.type === "specchio" ? c.face : s.face, fl = flipFor(f, nm(c.type)); if (fl) return fl;
     return { drag: { a: { x: s.x, y: s.y }, b: { x: c.x, y: c.y } }, text: T(`Trascina il dito da «${nm(s.type)}» a «${nm(c.type)}»: nasce un nastro.`, `Drag your finger from «${nm(s.type)}» to «${nm(c.type)}»: a belt is born.`), sub: mat ? T("Porta " + mn(mat) + ".", "It carries " + mn(mat) + ".") : "" };
   }
+  // 8/12: macchina guasta o molto usurata -> prima si ripara, «n + 1» solo se e' sana
+  const worn = m => a.uiOn("tau") && m.wear >= 0.5;
+  const fixAdv = m => S.pools.parti >= m.fixCost()
+    ? openM(m, { el: "#b-fix", text: m.wear >= 1 ? T(`«${nm(m.type)}» è guasta e lavora al 30%: premi «Ripara».`, `«${nm(m.type)}» is broken and runs at 30%: press «Repair».`) : T(`«${nm(m.type)}» è consumata e lavora piano: premi «Ripara».`, `«${nm(m.type)}» is worn and runs slowly: press «Repair».`) })
+    : { wait: 1, ring: ringOf(m), text: T(`«${nm(m.type)}» va riparata. Quando avrai ${m.fixCost()} π, toccala e premi «Ripara».`, `«${nm(m.type)}» needs repair. When you have ${m.fixCost()} π, tap it and press «Repair».`) };
   function energy() {
+    const wm = ms().filter(m => m.type === "mulino_vento" && worn(m)).sort((u, v) => v.wear - u.wear)[0]; if (wm) return fixAdv(wm);
     const mills = ms().filter(m => m.type === "mulino_vento" && m.level < 10).sort((u, v) => u.level - v.level), low = mills[0];
     if (low && a.uiOn("upgrade") && S.pools.parti >= low.upCost() && (S.pools.parti < a.costOf("mulino_vento") || low.upCost() < a.costOf("mulino_vento") * 1.6))
       return openM(low, { el: "#b-up", text: T("Premi «n + 1»: il Mulino produce più Energia.", "Press «n + 1»: the Windmill makes more Energy.") });
@@ -235,6 +269,7 @@
             if (st) { const r = drag(f, st); if (r) { r.text = T(`La Cassa si prende ${mn(i)} che serve qui. Taglia il nastro: trascina di nuovo il dito da «${nm(f.type)}» a «${nm(st.type)}».`, `The storage takes the ${mn(i)} needed here. Cut the belt: drag again from «${nm(f.type)}» to «${nm(st.type)}».`); r.sub = ""; return r; } }
           } }
         if (c.missK === i && String(c.idle).startsWith("manca") && a.uiOn("upgrade")) { // arriva, ma troppo poco: si potenzia chi lo porta (il piu' basso)
+          const wf = linksTo(c).filter(x => makes(x, i) && worn(x)).sort((u, w) => w.wear - u.wear)[0]; if (wf) return fixAdv(wf);
           const fe = linksTo(c).filter(x => makes(x, i) && !x.idle && x.level < 10 && !upWait(x)).sort((u, w) => u.level - w.level)[0];
           if (fe) upSeen.set(fe.uid, fe.level);
           if (fe && S.pools.parti >= fe.upCost()) return openM(fe, { el: "#b-up", text: T(`«${nm(fe.type)}» lavora troppo piano: premi «n + 1», porterà più ${mn(i)}.`, `«${nm(fe.type)}» is slow: press «n + 1» so it brings more ${mn(i)}.`) });
