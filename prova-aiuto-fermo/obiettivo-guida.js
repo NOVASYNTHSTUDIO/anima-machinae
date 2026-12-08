@@ -147,8 +147,8 @@ body.ui2.dock-mini #goal-strip:not(.open) #goal.has-todo #g-todo{display:none!im
     Object.assign(tm.style, { left: L + "px", top: Tp + "px", width: r.width + "px", height: r.height + "px" });
     if (!tp.hidden) Object.assign(tp.style, { left: L + r.width + 8 + "px", top: Tp + "px" }); }
   function fmtS(x) { x = Math.max(0, Math.round(x)); return x < 1000 ? x + "s" : x < 6000 ? Math.round(x / 60) + "m" : Math.round(x / 3600) + "h"; }
-  setInterval(() => { const intro = $("intro"); const show = !!ETA && !(intro && !intro.hidden && !intro.classList.contains("out"));
-    tm.hidden = !show; if (show) { const left = ETA.s === null ? null : ETA.s - (performance.now() - ETA.at) / 1000; tm.textContent = left === null ? "—" : fmtS(left);
+  setInterval(() => { const intro = $("intro"); const show = !(intro && !intro.hidden && !intro.classList.contains("out") && getComputedStyle(intro).display !== "none"); // 8/12: il tondino resta SEMPRE (prima spariva quando non c'era stima): "—" = nessuna stima
+    tm.hidden = !show; if (show) { const left = !ETA || ETA.s === null ? null : ETA.s - (performance.now() - ETA.at) / 1000; tm.textContent = left === null ? "—" : fmtS(left);
       tm.title = T("Tempo stimato per finire l'obiettivo (approssimativo)", "Estimated time to finish the objective (approximate)"); } placeTimer(); }, 1000);
   // 8/12 (utente): riga di STATO sempre visibile: funziona (con % e tempo se affidabile) / va piano / ferma / guasta
   function slowNote(P) {
