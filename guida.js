@@ -69,14 +69,21 @@
     const top = dock.getBoundingClientRect().top; cards.style.bottom = Math.max(0, innerHeight - top) + "px"; cards.style.maxHeight = Math.max(120, top - innerHeight * 0.5) + "px"; }
   addEventListener("resize", sizeSheet);
   // scelta una macchina da costruire, la scheda si richiude da sola: il foglio torna libero per posarla
-  // 8/12: scelto un pulsante dentro una scheda (es. una macchina in Costruisci), la scheda si chiude da sola:
-  // niente piu' risalire a cercare l'icona per richiuderla. La scheda Macchina resta aperta (si preme piu' volte, es. Ripara).
+  // 8/12: scelto un pulsante dentro una scheda (es. una macchina in Costruisci, Ripara nella scheda Macchina),
+  // la scheda si chiude da sola: niente piu' risalire a cercare l'icona per richiuderla.
   cards.addEventListener("click", e => {
     const b = e.target.closest('button, [id^="pal-"]'), card = b && b.closest("#cards > .card");
-    if (!b || !card || card.id === "panel" || b.closest(".card > header") || b.disabled) return;
-    if (!["build", "cmd", "pools", "rank", "arca"].includes(card.dataset.k)) return;
-    setTimeout(() => { if (G.mini) setSheet(false); else if (G.tab === card.dataset.k) setTab(null); }, 0);
+    if (!b || !card || b.closest(".card > header") || b.disabled) return;
+    const k = card.id === "panel" ? "panel" : card.dataset.k;
+    if (!["build", "cmd", "pools", "rank", "arca", "panel"].includes(k)) return;
+    closeCard(k);
   }, true); // in cattura: vale anche per i pulsanti che fermano il click (es. Suono)
+  // 8/12: anche la scheda Macchina si chiude dopo ogni comando (Ripara, n + 1, ricetta...), cosi' si vede subito il risultato
+  let panelShut = false;
+  function closeCard(k) { setTimeout(() => {
+    if (k === "panel") { if (S.selected >= 0) { panelShut = true; a.showPanel(null); } return; } // si lascia la macchina: un nuovo tocco su di lei riapre la scheda
+    if (G.mini) setSheet(false); else if (G.tab === k) setTab(null); }, 0); }
+  $("p-recipe").addEventListener("change", () => closeCard("panel"));
   // da ridotto: un tocco sul titolo dell'obiettivo mostra il testo intero (la striscia cresce solo verso l'alto, le icone restano ferme)
   goalCard.addEventListener("click", e => { if (e.target.closest("button,a,#g-text")) return; if (!G.mini && G.tab && !goalCard.classList.contains("open")) setTab(null); toggleGoal(); });
   // 8/12: tocco sulla scheda Obiettivo = la visuale va sulla macchina che serve (se e' gia' sul foglio),
@@ -159,7 +166,8 @@
   function watchSel() {
     if (S.selected === lastSel) return; lastSel = S.selected;
     if (S.selected >= 0) { if (G.tab !== "panel") prevTab = G.tab || prevTab; G.tab = "panel"; cards.scrollTop = 0; if (G.mini) setSheet(true); }
-    else if (G.tab === "panel") { G.tab = prevTab || "build"; if (G.mini) setSheet(false); }
+    else if (G.tab === "panel") { G.tab = panelShut ? null : prevTab || "build"; if (G.mini) setSheet(false); } // chiusa dopo un comando: non si apre un'altra scheda
+    panelShut = false;
     renderTabs();
   }
   if (G.tab === "panel") G.tab = "build";
