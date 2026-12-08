@@ -20,7 +20,7 @@
   const near = (list, p) => list.sort((u, w) => d2(u, p) - d2(w, p))[0];
   const typeFor = k => ((a.MAC && a.MAC.machines) || []).map(d => d.id).find(t => !isExt(t) && a.recipesFor(t).includes(k));
   // ferma davvero: non solo in attesa che una macchina collegata, che sta lavorando, le porti il materiale
-  const stuck = m => !!m.idle && !(m.missK && into(m).some(s => makes(s, m.missK) && !s.idle));
+  const stuck = (m, d = 0) => !!m.idle && !(m.missK && into(m).some(s => makes(s, m.missK) && (!s.idle || (d < 4 && !stuck(s, d + 1))))); // 8/12: anche chi aspetta un materiale che arriva da una catena che lavora non e' "fermo"
   const label = m => nm(m.type) + (m.recipe ? " (" + mn(m.recipe) + ")" : isExt(m.type) && dep(m) ? " (" + mn(dep(m)) + ")" : "");
 
   // ---- sottocompiti del compito attuale: [{ text, done }], linee da collegare, macchine da controllare
@@ -116,7 +116,7 @@ body.ui2.dock-mini #goal-strip:not(.open) #goal.has-todo #g-todo{display:none!im
   }
   // ---- 8/12: tutto collegato e funziona, ma va piano -> avviso calmo + quale macchina potenziare.
   //      Se invece da 60 s non arriva niente, lampeggia l'Aiuto.
-  let hist = [], histStep = -1, stopT = 0, pick = {};
+  let hist = [], histStep = -1, stopT = 0, pick = {}, first = null;
   const lowest = list => list.filter(m => m.level < 10).sort((u, w) => u.level - w.level)[0];
   let ETA = null;
   function partOf(m) { // quanto e' avanti il prossimo pezzo dentro la macchina (0..1)
@@ -152,9 +152,12 @@ body.ui2.dock-mini #goal-strip:not(.open) #goal.has-todo #g-todo{display:none!im
     const mk = ms().filter(m => makes(m, g.material)); if (!mk.length) { ETA = null; return null; } // manca ancora la macchina: lo dice la lista "da fare"
     // 8/12: anche il pezzo in lavorazione conta (ingredienti raccolti + lavoro fatto), cosi' si vede crescere anche un compito da 1 pezzo
     const part = mk.map(partOf).sort((u, w) => w.f - u.f)[0]; let v = Math.min(n, v0n + (part ? part.f * part.out : 0));
-    if (histStep !== S.step) { hist = []; histStep = S.step; stopT = 0; }
+    if (histStep !== S.step) { hist = []; histStep = S.step; stopT = 0; first = null; }
     if (hist.length && v < hist[hist.length - 1][1]) v = hist[hist.length - 1][1]; // il lotto appena uscito e' in viaggio sul nastro: la percentuale non torna indietro
-    hist.push([now, v]); while (hist.length > 2 && now - hist[0][0] > 120) hist.shift();
+    hist.push([now, v]); while (hist.length > 2 && now - hist[0][0] > 120) hist.shift(); if (!first) first = [now, v];
+    // 8/12: ritmo medio da quando e' iniziato il compito (max 10 min): con le catene lunghe il ritmo degli ultimi 2 minuti puo' essere 0 anche se tutto lavora
+    if (now - first[0] > 600) { const k = hist.findIndex(h => now - h[0] <= 600); if (k > 0) first = hist[k]; }
+    const avg = now - first[0] >= 60 && v > first[1] ? (v - first[1]) / (now - first[0]) : 0;
     const det = part && part.r && n - v0n <= 5 ? " " + T(`Dentro ${label(part.m)}: `, `Inside ${label(part.m)}: `) + part.txt : "";
     const br = mk.find(m => m.broken); if (br) ETA = { s: null, at: performance.now() }; if (br) return { c: "wn", t: T(`⚠ Guasta: «Ripara» ${label(br)}, ora lavora al 30%.`, `⚠ Broken: «Repair» ${label(br)}, it now runs at 30%.`) };
     const sk = mk.find(stuck); if (sk) { ETA = { s: null, at: performance.now() }; const help = document.getElementById("tab-help"), t0 = hist[0][0];
@@ -163,9 +166,10 @@ body.ui2.dock-mini #goal-strip:not(.open) #goal.has-todo #g-todo{display:none!im
     if (P.todo.length !== 1) { ETA = null; return null; } // ci sono ancora nastri o macchine da sistemare: lo dice la lista
     const pct = Math.floor(100 * v / n), [t0, v0] = hist[0], dt = now - t0, rate = dt > 0 ? (v - v0) / dt : 0;
     const wo = mk.filter(m => m.wear >= 0.5).sort((u, w) => w.wear - u.wear)[0], woT = wo ? T(` ${label(wo)} è consumata (${Math.round(wo.wear * 100)}%): riparala per farla andare più veloce.`, ` ${label(wo)} is worn (${Math.round(wo.wear * 100)}%): repair it to make it faster.`) : "";
-    ETA = rate > 0 && dt >= 60 ? { s: (n - v) / rate, at: performance.now() } : { s: null, at: performance.now() };
+    const rr = avg > 0 ? avg : (dt >= 60 ? rate : 0); // ritmo usato per il tempo: media del compito, altrimenti gli ultimi minuti
+    ETA = rr > 0 ? { s: (n - v) / rr, at: performance.now() } : { s: null, at: performance.now() };
     if (dt < 30 || rate <= 0) return { c: "sl", d: det, t: T(`⏳ Le macchine lavorano (${pct}% fatto): il prossimo lotto sta arrivando.`, `⏳ The machines are working (${pct}% done): the next batch is on its way.`) + woT };
-    const eta = (n - v) / rate, sure = dt >= 60, min = Math.max(1, Math.round(eta / 60));
+    const eta = (n - v) / (rr > 0 ? rr : rate), sure = rr > 0, min = Math.max(1, Math.round(eta / 60));
     if (eta <= 600) return { c: "sl", d: det, t: T(`✓ Tutto funziona: ${pct}% fatto`, `✓ Everything works: ${pct}% done`) + (sure ? T(`, arriva tra circa ${min} min.`, `, about ${min} min to go.`) : ".") + woT };
     let b = mk.find(m => m.idle && /^manca/.test(m.idle)) ? null : lowest(mk);
     if (!b) { const lack = mk.find(m => m.idle && /^manca/.test(m.idle)); const need = lack && lack.missK; b = need ? lowest(ms().filter(m => makes(m, need))) : null; }
