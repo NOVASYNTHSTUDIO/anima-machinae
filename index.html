@@ -135,8 +135,8 @@ button .f { font-style: italic; opacity: 0.75; margin-left: 6px; font-size: 0.85
 #intro { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; padding: 16px; overflow-y: auto; background: radial-gradient(ellipse at 50% 40%, #efe0bd 0%, #e3cfa4 55%, #c8ab72 100%); transition: opacity 1.2s; }
 #intro.out { opacity: 0; pointer-events: none; }
 #in-skip[hidden] { display: none; }
-#b-autofix { position: fixed; left: 6px; top: 150px; z-index: 30; min-width: 0; padding: 2px 8px; font-size: 0.75rem; border-radius: 12px; opacity: 0.9; } /* 8/12: Autoripara (Premium), sotto il posto di Skip */
-#b-autofix.on { background: #2e7d32; color: #fff; border-color: #2e7d32; opacity: 1; }
+#b-autofix { position: fixed; left: 6px; top: 150px; z-index: 30; min-width: 0; padding: 0; border-radius: 50%; font-weight: 700; display: flex; align-items: center; justify-content: center; line-height: 1; } /* 8/12: Autoripara (Premium), sotto il posto di Skip */
+#b-autofix.on { background: #2e7d32 !important; color: #fff !important; border-color: #2e7d32 !important; }
 #in-skip { position: fixed; left: 6px; top: 84px; z-index: 42; min-width: 0; padding: 3px 9px; font-size: 0.8rem; border-radius: 13px; } /* 4/12: salta l'introduzione, sotto i due pulsanti a sinistra */
 #intro .in-box { max-width: 560px; display: flex; flex-direction: column; gap: 14px; align-items: center; text-align: center; }
 #intro h1 { margin: 0; font-family: var(--display); font-weight: 700; letter-spacing: 0.1em; font-size: clamp(2rem, 8vw, 3rem); line-height: 1.1; }
@@ -400,7 +400,7 @@ const EN_PHRASES = [
  ["gli ingranaggi del tempo", "the gears of Time"], ["il nucleo di antimateria", "the antimatter core"], ["la prua e l'alone", "the prow and the halo"], ["la grande orbita", "the great orbit"], ["le stelle", "the stars"],
  ["L'Arca cresce", "The Ark grows"], ["costruisce:", "builds:"], ["Arca al", "Ark at"], ["Arca compiuta: ogni nuovo foglio accende altre stelle intorno a lei", "Ark complete: every new sheet lights more stars around her"], ["ha montato", "assembled"], ["Ora il foglio", "Now sheet"],
  // premium
- ["Raddoppio permanente", "Permanent doubling"], ["Tutte le macchine producono il doppio, per sempre, in ogni foglio. Anche il Mulino.", "All machines produce double, forever, on every sheet. Windmill included."],
+ ["Raddoppio permanente", "Permanent doubling"], ["Tutte le macchine producono il doppio, per sempre, in ogni foglio. Anche il Mulino. In più: Autoripara (pulsante A a sinistra) ripara da sola, ogni 5 minuti, le macchine oltre il 95% di usura.", "All machines produce double, forever, on every sheet. Windmill included. Plus: Auto-repair (A button on the left) repairs machines above 95% wear by itself, every 5 minutes."],
  ["✓ Già tuo", "✓ Already yours"], ["Nell'app dello Store", "In the Store app"], ["Compra", "Buy"],
  ["Il pagamento passa dal Microsoft Store. Gli sblocchi restano tuoi anche se reinstalli il gioco.", "Payment goes through the Microsoft Store. Unlocks stay yours even if you reinstall the game."],
  ["Gli sblocchi si comprano nella versione del gioco scaricata dal Microsoft Store.", "Unlocks can be bought in the version of the game downloaded from the Microsoft Store."],
@@ -1427,8 +1427,8 @@ $("b-empty").onclick = () => { const m = S.machines.get(S.selected); if (!m || !
 { const btn = $("b-autofix"), EVERY = 300;
   const isPrem = () => !!META.premium && Object.values(META.premium).some(Boolean);
   const L = (it, en) => LANG === "en" ? en : it;
-  const show = () => { const p = isPrem(), on = p && !!META.autoFix;
-    btn.textContent = (p ? "🔧 " : "🔒 ") + "Auto" + (on ? " ✓" : "");
+  let show = () => { const p = isPrem(), on = p && !!META.autoFix;
+    btn.textContent = "A"; // 8/12 (utente): tondino con la sola "A", come Aiuto e Classifica
     btn.classList.toggle("on", on);
     btn.title = p ? L("Autoripara: ogni 5 minuti ripara da sola le macchine oltre il 95% di usura (costo normale). Tocca per accendere/spegnere.", "Auto-repair: every 5 minutes repairs machines above 95% wear (normal cost). Tap to switch on/off.")
       : L("Autoripara è Premium. Tocca per sapere come averla.", "Auto-repair is Premium. Tap to see how to get it."); };
@@ -1442,7 +1442,12 @@ $("b-empty").onclick = () => { const m = S.machines.get(S.selected); if (!m || !
   setInterval(() => { show(); const t = S.simT || 0; if (S.autoFixT == null || t < S.autoFixT) S.autoFixT = t; if (t - S.autoFixT >= EVERY) { S.autoFixT = t; run(); } }, 1000);
   // posto: a sinistra, sotto il pallino verde e sotto lo spazio di Skip (anche quando Skip non c'e')
   const place = () => { const r = $("tab-rank"), rr = r && r.getBoundingClientRect(); if (!rr || !rr.height) return;
-    btn.style.left = Math.max(4, rr.left) + "px"; btn.style.top = Math.round(rr.bottom + 8 + 24 + 8 + 26 + 8) + "px"; };
+    const cs = getComputedStyle(r); // stessa misura e stesso aspetto dei tondini Aiuto e Classifica
+    btn.style.width = btn.style.height = Math.round(rr.width) + "px"; btn.style.fontSize = Math.round(rr.width * 0.5) + "px";
+    if (!btn.classList.contains("on")) { btn.style.background = cs.backgroundColor; btn.style.color = cs.color; btn.style.border = cs.border; } else btn.style.background = btn.style.color = btn.style.border = "";
+    btn.style.boxShadow = cs.boxShadow;
+    btn.style.left = Math.round(rr.left) + "px"; btn.style.top = Math.round(rr.bottom + 8 + 24 + 8 + 26 + 8) + "px"; };
+  const show0 = show; show = () => { show0(); place(); };
   show(); place(); setTimeout(place, 300); setTimeout(place, 1500); setInterval(place, 2000); window.addEventListener("resize", place); }
 $("b-fix").onclick = () => { const m = S.machines.get(S.selected); if (!m || S.pools.parti < m.fixCost()) return; S.pools.parti -= m.fixCost(); m.wear = 0; Snd.place(); flash(m.def.name + " riparata."); };
 // ---- Smonta: restituisce 3/4 di quanto speso davvero per la macchina (costruzione + ogni n + 1) ----
@@ -1775,7 +1780,7 @@ function startIntro(hasSave) {
 const STORE_BILLING = "https://store.microsoft.com/billing";
 const PLAY_BILLING = "https://play.google.com/billing"; // app Android (Trusted Web Activity) scaricata da Google Play
 let storeUrl = "";
-const PRODUCTS = [{ id: "raddoppio_permanente", name: "Raddoppio permanente", desc: "Tutte le macchine producono il doppio, per sempre, in ogni foglio. Anche il Mulino." }];
+const PRODUCTS = [{ id: "raddoppio_permanente", name: "Raddoppio permanente", desc: "Tutte le macchine producono il doppio, per sempre, in ogni foglio. Anche il Mulino. In più: Autoripara (pulsante A a sinistra) ripara da sola, ogni 5 minuti, le macchine oltre il 95% di usura." }];
 let storeSvc = null;
 async function storeInit() {
   if (BOT || !("getDigitalGoodsService" in window)) return;
