@@ -159,8 +159,10 @@ body.verso #reborn { background: rgba(58, 42, 44, 0.97); border-color: var(--ink
 #b-reborn.ready { background: var(--sanguine); color: var(--paper); animation: glow 1.6s ease-in-out infinite; }
 
 #panel h2 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 1.35rem; line-height: 1.1; }
-#panel .formula { font-style: italic; font-size: 1.05rem; }
-#panel .kv { font-family: var(--mono); font-size: 0.78rem; line-height: 1.5; color: #6b2e1b; word-break: break-word; }
+#panel .formula { font-style: italic; font-size: 0.8rem; opacity: 0.75; margin-top: 6px; } /* 8/12: formula piccola, in fondo alla scheda */
+#panel .kv { font-size: 0.95rem; line-height: 1.45; color: #6b2e1b; word-break: break-word; } /* 8/12: frasi semplici, non sigle */
+#panel .grid button { min-height: 30px; padding-top: 3px; padding-bottom: 3px; white-space: nowrap; font-size: 0.92rem; } /* 8/12: pulsanti piu' bassi (erano 44 px), su una riga */
+@media (max-width: 380px) { #panel .grid button { white-space: normal; } }
 #panel select { font-family: var(--math); font-size: 0.95rem; color: var(--sanguine); background: transparent; border: 1px solid var(--sanguine-soft); padding: 4px; width: 100%; }
 #panel .btns { display: flex; gap: 6px; flex-wrap: wrap; }
 #hint { font-family: var(--display); font-style: italic; font-size: 0.95rem; opacity: 0.85; }
@@ -202,19 +204,19 @@ body.verso #dock { background: #2e2123; } body.verso .card { background: rgba(58
   <div id="cards">
     <section class="card" id="panel" hidden>
       <header><h3 id="p-name"></h3><button id="b-close" class="x">✕ Chiudi</button></header>
-      <div class="formula" id="p-formula"></div>
-      <select id="p-recipe" aria-label="Ricetta"></select>
-      <div class="kv" id="p-kv"></div>
       <div class="grid">
-        <button id="b-up">n + 1</button>
         <button id="b-fix">Ripara</button>
-        <button id="b-tfast">τ × 2</button>
-        <button id="b-tslow">τ ÷ 2</button>
+        <button id="b-up">Aggiungi un'unità</button>
+        <button id="b-tfast">Velocità × 2</button>
+        <button id="b-tslow">Velocità ÷ 2</button>
         <button id="b-focus">Avvicina</button>
         <button id="b-auto">Metti un automa</button>
         <button id="b-empty">Svuota</button>
         <button id="b-del">Smonta</button>
       </div>
+      <select id="p-recipe" aria-label="Ricetta"></select>
+      <div class="kv" id="p-kv"></div>
+      <div class="formula" id="p-formula"></div>
     </section>
     <section class="card" data-k="goal" data-name="Obiettivo"><header><h3>Obiettivo</h3><span class="hb"><button class="zoom">⤢ Ingrandisci</button><button class="x">✕</button></span></header>
       <div id="goal" aria-live="polite"><div class="g-head"><button id="g-prev" aria-label="Obiettivo precedente">&lt;</button><div class="g-step" id="g-step"></div><button id="g-next" aria-label="Obiettivo successivo">&gt;</button></div><div class="g-title" id="g-title"></div><div class="g-text" id="g-text"></div><div class="g-prog" id="g-prog"></div><div class="g-bar"><b id="g-bar"></b></div></div>
@@ -1382,11 +1384,25 @@ function updateHud() {
   $("panel").hidden = false;
   $("p-name").textContent = m.def.name; $("p-formula").textContent = m.def.formula;
   const list = (o) => Object.entries(o).filter(([, v]) => v > 0.01).map(([k, v]) => sym(k) + ":" + v.toFixed(0)).join("  ") || "—";
-  $("p-kv").innerHTML = `n = ${m.level}   τ = ${m.tau}   usura = ${(m.wear * 100).toFixed(0)}%<br>Ψ<sub>locale</sub> = ${m.psi.toFixed(2)}   lotto = ×${m.batch()}   ciclo = ${m.cycle() ? (m.cycle() * SLOW / (m.prod() * m.tau)).toFixed(1) + " s" : "—"}   C(n) = ${m.cons().toFixed(2)}<br>dE/dt = ${(-m.energyPerSec() / SLOW).toFixed(2)} J/s   stato: ${m.observed ? "osservata |ψ⟩ collassato" : "sovrapposta"}<br>in: ${list(m.bin)}<br>out: ${list(m.bout)}${m.automi ? `<br>α × ${m.automi}: produzione +${m.automi * 50}%${S.fed ? "" : ", ma senza Cibo"}` : ""}${extractLine(m)}${markLine(m)}<br>${m.idle ? "∅ " + m.idle : "in funzione"}${missHint(m)}   ·   n+1 costa ${m.upCost()} π${m.wear > 0.6 ? "<br>⚠ usura alta: a 100% si guasta e va al 30%" : ""}`;
+  { // 8/12: informazioni in frasi semplici (prima erano sigle: n, τ, Ψ, C(n), dE/dt...)
+    const L = (it, en) => LANG === "en" ? en : it, num = v => (Math.round(v * 100) / 100).toLocaleString(LANG === "en" ? "en" : "it");
+    const names = o => Object.entries(o).filter(([, v]) => v > 0.01).map(([k, v]) => nameOf(k) + " " + v.toFixed(0)).join(", ") || "—";
+    const cyc = m.cycle() ? (m.cycle() * SLOW / (m.prod() * m.tau)).toLocaleString(LANG === "en" ? "en" : "it", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : null, e = m.energyPerSec() / SLOW, out = [];
+    out.push(m.idle ? "✖ " + L("Ferma", "Stopped") + ": " + m.idle + missHint(m) : "✔ " + L("Al lavoro", "Working"));
+    out.push(L("Usura", "Wear") + " " + (m.wear * 100).toFixed(0) + "%" + (m.wear > 0.6 ? L(": al 100% si guasta e va al 30%.", ": at 100% it breaks and runs at 30%.") : ""));
+    out.push(L("Riceve", "Receives") + ": " + names(m.bin) + " · " + L("Pronto", "Ready") + ": " + names(m.bout));
+    if (cyc) out.push(L(`Un giro dura ${cyc} secondi e fa ${m.batch()} ${m.batch() > 1 ? "pezzi" : "pezzo"}.`, `One round takes ${cyc} seconds and makes ${m.batch()} piece${m.batch() > 1 ? "s" : ""}.`));
+    out.push(e > 0 ? L(`Usa ${num(e)} di Energia al secondo.`, `Uses ${num(e)} Energy per second.`) : e < 0 ? L("Produce Energia (dipende dal vento e dal livello).", "Makes Energy (depends on wind and level).") : L("Non usa Energia.", "Uses no Energy."));
+    out.push(L(`Velocità ×${m.tau} · consumo di materiale ×${num(m.cons())} · Spirito della macchina ${num(m.psi)}`, `Speed ×${m.tau} · material use ×${num(m.cons())} · machine Spirit ${num(m.psi)}`));
+    if (m.automi) out.push(L(`Automi: ${m.automi}, produzione +${m.automi * 50}%`, `Automata: ${m.automi}, production +${m.automi * 50}%`) + (S.fed ? "" : L(", ma senza Cibo non aiutano", ", but without Food they do not help")));
+    out.push(m.observed ? L("Sullo schermo: lavora regolare.", "On screen: works steadily.") : L("Fuori dallo schermo: la velocità oscilla un po'.", "Off screen: its speed wobbles a little."));
+    $("p-kv").innerHTML = out.join("<br>") + extractLine(m) + markLine(m);
+    $("p-name").textContent = m.def.name + " · " + L("livello", "level") + " " + m.level;
+    $("b-tfast").textContent = L("Velocità × 2", "Speed × 2"); $("b-tslow").textContent = L("Velocità ÷ 2", "Speed ÷ 2"); }
   $("b-empty").hidden = !isStorage(m.type); $("b-empty").disabled = m.stored() < 1;
   $("b-del").textContent = (LANG === "en" ? "Dismantle" : "Smonta") + " (+" + refundOf(m) + " π)";
-  $("b-fix").hidden = !uiOn("tau"); $("b-fix").textContent = "Ripara (" + m.fixCost() + " π)"; $("b-fix").disabled = m.wear < 0.05 || S.pools.parti < m.fixCost();
-  $("b-up").disabled = S.pools.parti < m.upCost() || m.level >= 10; $("b-up").textContent = m.level >= 10 ? "n massimo" : "n + 1 (" + m.upCost() + " π)";
+  $("b-fix").hidden = !uiOn("tau"); $("b-fix").textContent = (LANG === "en" ? "Repair" : "Ripara") + " (" + m.fixCost() + " π)"; $("b-fix").disabled = m.wear < 0.05 || S.pools.parti < m.fixCost();
+  $("b-up").disabled = S.pools.parti < m.upCost() || m.level >= 10; $("b-up").textContent = m.level >= 10 ? (LANG === "en" ? "Top level" : "Livello massimo") : (LANG === "en" ? "Add a unit" : "Aggiungi un'unità") + " (" + m.upCost() + " π)";
   $("b-auto").disabled = S.pools.automi < 1 || m.automi >= 3 || isStorage(m.type);
 }
 function showPanel(m) {
@@ -2336,11 +2352,11 @@ generateWorld(1508);
   const T = (it, en) => LANG === "en" ? en : it;
   const TIPS = [
     ["I nastri verdi partono o arrivano a macchine che non servono più: per tagliarli ritrascinali fra le due macchine.", "Green belts start or end at machines that are no longer needed: to cut one, drag it again between the two machines."],
-    ["Smonta restituisce 3/4 di quello che hai speso per la macchina, compresi gli n + 1.", "Dismantle gives back 3/4 of what you spent on the machine, n + 1 upgrades included."],
+    ["Smonta restituisce 3/4 di quello che hai speso per la macchina, comprese le unità aggiunte.", "Dismantle gives back 3/4 of what you spent on the machine, added units included."],
     ["Un magazzino pieno spreca quello che arriva: svuotalo o aggiungine un altro.", "A full storage wastes what arrives: empty it or add another one."],
     ["Una macchina ferma perché le manca materiale consuma comunque il 20% dell'energia.", "A machine stopped for lack of material still uses 20% of its energy."],
     ["Un ciclo chiuso di nastri fra due macchine fa nascere lo Spirito Ψ.", "A closed loop of belts between two machines gives birth to the Spirit Ψ."],
-    ["τ × 2 fa andare una macchina il doppio più veloce, ma la consuma quattro volte di più.", "τ × 2 makes a machine run twice as fast, but it wears out four times faster."],
+    ["Velocità × 2 fa andare una macchina il doppio più veloce, ma la consuma quattro volte di più.", "Speed × 2 makes a machine run twice as fast, but it wears out four times faster."],
     ["Un Automa in una macchina dà +50% di produzione, ma mangia Cibo.", "An Automaton in a machine gives +50% production, but eats Food."],
     ["Il Gruppo d'orologeria serve di nuovo più avanti: non smontare le macchine che lo fanno.", "The Clockwork group is needed again later: do not dismantle the machines that make it."],
   ];
