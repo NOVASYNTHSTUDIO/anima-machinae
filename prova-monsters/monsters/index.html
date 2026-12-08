@@ -9,6 +9,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#e3cfa4;font-family:Ge
 #v{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
 .vig{position:fixed;inset:0;z-index:1;pointer-events:none;box-shadow:inset 0 0 120px rgba(110,70,20,.35)}
 #hud{position:fixed;inset:0;z-index:2;pointer-events:none}
+#hud .tl,#hud .tc,#hud .tr,#hud .row span{text-shadow:0 0 4px rgba(250,240,220,.95),0 0 8px rgba(250,240,220,.8)}
 .tl{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);left:64px;font-style:italic;letter-spacing:.08em;font-size:19px}
 .tc{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:0;right:0;text-align:center;font-size:22px;letter-spacing:.32em}
 .tr{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:14px;font-size:19px;letter-spacing:.06em;text-align:right}
@@ -66,7 +67,10 @@ const BOT = !!navigator.webdriver && !location.search.includes("umano");
 const QS = new URLSearchParams(location.search);
 const META = (() => { try { return JSON.parse(lsGet(META_KEY, "{}")) || {}; } catch (e) { return {}; } })();
 const ARKP = Math.max(0, Math.min(8000, +(QS.get("a") || META.arkP || 0) || 0)); // pezzi d'Arca raggiunti (centesimi di pezzo)
-const SCHEMI = 10, DAY_SEMI = 20;
+// 12 schemi: 10 di mostri + il canyon (4°) e i rami mostruosi (8°)
+const SEQ = ["m", "m", "m", "canyon", "m", "m", "m", "rami", "m", "m", "m", "m"];
+const SCHEMI = SEQ.length, DAY_SEMI = 20;
+const mIdx = s => SEQ.slice(0, s).filter(x => x === "m").length;
 function loadSave() { const d = { pts: 0, best: 0, deaths: 0, runs: 0, wins: 0, pendSemi: 0, pendMin: 0, day: "", daySemi: 0 };
   try { return Object.assign(d, JSON.parse(lsGet(KEY, "{}")) || {}); } catch (e) { return d; } }
 let SV = loadSave();
@@ -79,7 +83,7 @@ const f2 = n => n.toLocaleString(EN ? "en-US" : "it-IT", { minimumFractionDigits
 
 /* ================= AUDIO (WebAudio, a codice: stessi suoni dei video) ================= */
 const AU = (() => {
-  let ctx = null, master, mus, sfx, comp, noiseB, crackB, drone = null, buzz = null, engine = null, timer = 0, next = 0, step = 0, bpm = 120, lvl = 1;
+  let windN = null, ctx = null, master, mus, sfx, comp, noiseB, crackB, drone = null, buzz = null, engine = null, timer = 0, next = 0, step = 0, bpm = 120, lvl = 1;
   let sndOn = lsGet(SND_KEY, "1") !== "0";
   const gVol = +lsGet(MUS_KEY, "0.2"); // volume della musica scelto nel gioco (tondino 🎵): 0 = muta
   let musOn = lsGet(MMUS_KEY, gVol > 0 ? "1" : "0") !== "0";
@@ -208,6 +212,11 @@ const AU = (() => {
       crackles(t, dur, 0.4, p); },
     boom(size) { if (!ok()) return; const t = T0(); sweep(t, 62, 22, 0.3, 1.4 * Math.min(2, size), 0.8, sfx); noise(t + 0.1, 1.6, 4000, 900, 0.25, 0.2, sfx, "highpass"); creaks(t + 0.3, 14, 1.4, 0.06); crackles(t, 2.5, 0.8, 0);
       noise(t, 2, 300, 6000, 0.12, 0, sfx); },
+    wind(kind, k) { if (!ctx) return; if (!windN) { const w = ctx.createBufferSource(); w.buffer = noiseB; w.loop = true; const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 0.8; const g = ctx.createGain(); g.gain.value = 0;
+        const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.23; lg.gain.value = 250; lfo.connect(lg); lg.connect(f.frequency); w.connect(f); f.connect(g); g.connect(sfx); w.start(); lfo.start(); windN = { f, g }; }
+      const t = ctx.currentTime; windN.g.gain.setTargetAtTime(kind ? 0.05 + 0.07 * k : 0, t, 0.3); windN.f.frequency.setTargetAtTime(kind === "rami" ? 2400 : 500 + 500 * k, t, 0.3); },
+    scrape(p) { if (!ok()) return; const t = T0(); noise(t, 0.35, 5000, 1500, 0.3, p, sfx, "highpass"); creaks(t, 5, 0.3, 0.06); sweep(t, 90, 45, 0.06, 0.2, 0.4, sfx, "sine", p); crackles(t, 0.5, 0.7, p); },
+    crack(p) { if (!ok()) return; const t = T0(); creaks(t, 6, 0.35, 0.06); sweep(t, 140, 50, 0.05, 0.25, 0.3, sfx, "triangle", p); noise(t, 0.25, 2500, 400, 0.15, p, sfx); crackles(t, 0.6, 0.6, p); },
     spore(p) { if (!ok()) return; const t = T0(); sweep(t, 300, 900, 0.05, 0.18, 0.06, sfx, "triangle", p); },
     pop(p) { if (!ok()) return; const t = T0(); noise(t, 0.12, 3000, 600, 0.12, p, sfx, "bandpass", 2); },
     rise() { if (!ok()) return; const t = T0(); noise(t, 4, 300, 6000, 0.14, 0, sfx); sweep(t, 40, 240, 2, 4, 0.12, sfx); },
@@ -427,10 +436,10 @@ function newRun() {
   giants.length = attacks.length = spores.length = chips.length = beams.length = booms.length = 0;
   ark.tx = W * 0.5; ark.ty = H * 0.74; trail.length = 0; SV.runs++; store(); startSchema(1);
 }
-function startSchema(s) { G.s = s; G.spawned = 0; G.killed = 0; G.plan = schemaPlan(s); G.next = time + 3.5; G.stT = time; AU.setLevel(s); ark.hp = Math.min(ark.hpMax, ark.hp + ark.hpMax * 0.5);
-  banner(T("SCHEMA ", "SCHEME ") + s, s === 1 ? T("Trascina per muovere l'Arca · tocca per sparare", "Drag to move the Ark · tap to fire") : T("L'Arca si ripara a metà", "The Ark repairs by half")); hud(); }
+function startSchema(s) { G.s = s; G.m = mIdx(s); G.spawned = 0; G.killed = 0; G.plan = schemaPlan(Math.max(1, G.m)); G.fly = null; F = null; if (SEQ[s - 1] !== "m") startFly(SEQ[s - 1]); G.next = time + 3.5; G.stT = time; AU.setLevel(s); ark.hp = Math.min(ark.hpMax, ark.hp + ark.hpMax * 0.5);
+  banner(T("SCHEMA ", "SCHEME ") + s, SEQ[s - 1] === "canyon" ? T("Canyon: resta fra le pareti, rompi i massi col raggio", "Canyon: stay between the walls, break the rocks with the beam") : SEQ[s - 1] === "rami" ? T("Rami mostruosi: passa tra i rami, il raggio li taglia", "Monstrous branches: pass between them, the beam cuts them") : s === 1 ? T("Trascina per muovere l'Arca · tocca per sparare", "Drag to move the Ark · tap to fire") : T("L'Arca si ripara a metà", "The Ark repairs by half")); hud(); }
 function spawnGiant() {
-  const s = G.s, kind = KINDS[(G.seq++) % 4], p = G.plan, used = giants.map(g => g.off);
+  const s = Math.max(1, G.m), kind = KINDS[(G.seq++) % 4], p = G.plan, used = giants.map(g => g.off);
   let off = 0, best = -1; for (let i = 0; i < 8; i++) { const o = (Math.random() * 2 - 1) * 0.75; const dmin = used.reduce((m, u) => Math.min(m, Math.abs(u - o)), 9); if (dmin > best) { best = dmin; off = o; } }
   const size = p.size * (1 + 0.04 * G.spawned) * (kind === "titano" ? 1 : kind === "alato" ? 1.05 : 1.1), hp = 70 * (1 + 0.25 * (s - 1)) * KMUL[kind] * (1 + 0.04 * G.spawned);
   const g = { kind, size, cx: Math.min(3, Math.floor((s - 1) / 3) + (G.spawned > 3 ? 1 : 0)), d: 7 + Math.random() * 5, off, th0: orbit, hp, hpMax: hp, born: time, dead: 0, n: Math.random() * 9, scars: [], hurt: 0, lk: [0, 1],
@@ -460,7 +469,9 @@ function shoot(sx, sy) { // un colpo del raggio verso il punto toccato (schermo)
   const cost = 6; if (ark.en < cost) { ark.en = Math.max(0, ark.en); return; }
   ark.en -= cost; const P = toFlat([sx, sy]); const b = { p: P, t: time, hit: false }; beams.push(b);
   const pn = (sx / W - 0.5) * 1.4; AU.zap(pn);
+  if (G.fly) b.s = [sx, sy];
   for (const sp of spores) if (!sp.dead && Math.hypot(sp.x - sx, sp.y - sy) < 34) { sp.dead = time; G.pts += 25 * G.s; AU.pop(pn); b.hit = true; return; }
+  if (G.fly) { flyShoot(sx, sy, b, pn); return; }
   const h = hitTest(P); if (!h) return;
   const g = h.g, dmg = 0.5 * laserLv() * (h.weak ? 2.6 : 1); g.hp -= dmg; g.hurt = 1; b.hit = true; b.big = h.weak;
   G.pts += Math.round(dmg * 20 * G.s);
@@ -484,6 +495,8 @@ function update(dt) {
   { const bm = !G.over && !!fire && (fire.hold || fire.mouse) && ark.en > 6; if (bm !== beamOn) { beamOn = bm; AU.beam(bm); } }
   // vista che gira lentamente intorno ai mostri, seguendo un poco l'Arca
   orbit += dt * (0.03 + (ark.x / W - 0.5) * 0.06); scroll += dt * 0.35; quake = Math.max(0, quake - dt * 6);
+  const hitR = arkSc * 2.8;
+  if (G.fly) updateFly(dt); else {
   // mostri
   const alive = giants.filter(g => !g.dead);
   if (G.spawned < G.plan.n && alive.length < G.plan.conc && time >= G.next) { spawnGiant(); G.next = time + 7 + Math.random() * 4; }
@@ -492,17 +505,17 @@ function update(dt) {
   for (const g of giants) placeGiant(g);
   for (const g of alive) { const dx = AF[0] - gTp(g, g.eye)[0], dy = AF[1] - gTp(g, g.eye)[1], L = Math.hypot(dx, dy) || 1; g.lk = [dx / L, dy / L];
     if (riseOf(g) < 0.95 || G.over) continue;
-    const every = Math.max(2.4, 5.6 - 0.28 * G.s) * (0.85 + Math.random() * 0.3);
+    const every = Math.max(2.4, 5.6 - 0.28 * G.m) * (0.85 + Math.random() * 0.3);
     if (time >= g.nextAtt) { const lead = [ark.vx * 0.25, ark.vy * 0.25]; const tg = toFlat([cl(ark.x + lead[0], 0, W), cl(ark.y + lead[1], 0, H)]);
-      attacks.push({ g, t: time + 1.1, tg, k: (g.atk = (g.atk || 0) + 1), done: false, dmg: 7 * (1 + 0.32 * (G.s - 1)) * Math.sqrt(g.size) });
+      attacks.push({ g, t: time + 1.1, tg, k: (g.atk = (g.atk || 0) + 1), done: false, dmg: 7 * (1 + 0.32 * (G.m - 1)) * Math.sqrt(g.size) });
       g.nextAtt = time + 1.1 + every; AU.whoosh((g.fx - 0.5) * 1.4); }
-    if (G.s >= 2 && (g.kind === "occhio" || g.kind === "alato" || G.s >= 6) && time >= g.nextSpore) { const e = toScr(gTp(g, g.eye)), dx2 = ark.x - e[0], dy2 = ark.y - e[1], L2 = Math.hypot(dx2, dy2) || 1, v = (Math.min(W, H) * 0.16) * (1 + 0.05 * G.s);
+    if (G.m >= 2 && (g.kind === "occhio" || g.kind === "alato" || G.m >= 6) && time >= g.nextSpore) { const e = toScr(gTp(g, g.eye)), dx2 = ark.x - e[0], dy2 = ark.y - e[1], L2 = Math.hypot(dx2, dy2) || 1, v = (Math.min(W, H) * 0.16) * (1 + 0.05 * G.s);
       spores.push({ x: e[0], y: e[1], vx: dx2 / L2 * v, vy: dy2 / L2 * v, t: time, dead: 0, dmg: 3 * (1 + 0.25 * (G.s - 1)) });
       g.nextSpore = time + Math.max(2.2, 7 - 0.45 * G.s) * (0.8 + Math.random() * 0.4); AU.spore((g.fx - 0.5)); } }
-  const hitR = arkSc * 2.8;
   for (const a of attacks) if (!a.done && time >= a.t) { a.done = true; if (a.g.dead || G.over) continue; const P = toScr(a.tg), d = Math.hypot(P[0] - ark.x, P[1] - ark.y);
     if (d < hitR) { hurtArk(a.dmg); AU.slam((P[0] / W - 0.5), a.g.size); } else AU.miss((P[0] / W - 0.5)); quake = Math.max(quake, a.g.size * (d < hitR ? 2.6 : 1)); }
   for (let i = attacks.length - 1; i >= 0; i--) if (time > attacks[i].t + 1.6) attacks.splice(i, 1);
+  }
   for (const s of spores) { if (s.dead) continue; s.x += s.vx * dt; s.y += s.vy * dt; if (!G.over && Math.hypot(s.x - ark.x, s.y - ark.y) < hitR * 0.7) { s.dead = time; hurtArk(s.dmg); } if (time - s.t > 12 || s.y > H + 40 || s.x < -40 || s.x > W + 40) s.dead = s.dead || time; }
   for (let i = spores.length - 1; i >= 0; i--) if (spores[i].dead && time - spores[i].dead > 0.5) spores.splice(i, 1);
   for (const c of chips) { c.vy += 420 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.r += dt * 6; }
@@ -515,7 +528,7 @@ function schemaDone() { G.cleared = G.s; G.pts += 1500 * G.s; AU.chord();
   if (G.s >= SCHEMI) { endRun(true); return; }
   startSchema(G.s + 1); }
 function endRun(win) {
-  if (!G || G.over) return; G.over = true; AU.beam(false); fire = null;
+  if (!G || G.over) return; G.over = true; AU.beam(false); AU.wind(null, 0); fire = null;
   const before = { h: hullLv(), l: laserLv() };
   SV.pts += G.pts; SV.best = Math.max(SV.best, G.cleared); if (!win) SV.deaths++; else SV.wins++;
   // premio: 1 seme per schema superato (+3 se li superi tutti), al massimo DAY_SEMI al giorno; 1 minuto di Parti π per schema
@@ -530,6 +543,7 @@ function endRun(win) {
 function frame() {
   const t = time, A = [ark.x, ark.y];
   const sh = quake * 2.4, sx = Math.sin(t * 61) * sh, sy = Math.cos(t * 47) * sh;
+  if (G && G.fly) frameFly(t, A, sx, sy); else {
   for (const C of [XB, XF]) { C.setTransform(1, 0, 0, 1, 0, 0); C.clearRect(0, 0, FB.width, FB.height); C.setTransform(DPR, 0, 0, DPR, sx * DPR, sy * DPR); }
   // cielo: tratti che scorrono
   XB.strokeStyle = INKC; XB.lineWidth = 0.7;
@@ -559,7 +573,7 @@ function frame() {
   // Arca in 3D a linee (proiezione), poi il raggio dal suo nucleo
   ARKV.yaw = t * 0.22 + 0.6; ARKV.pit = -0.8 + cl(-ark.vy * 0.0006, -0.25, 0.25) + Math.sin(t * 0.5) * 0.06; ARKV.roll = cl(-ark.vx * 0.0008, -0.35, 0.35);
   const yaw = ARKV.yaw, pit = ARKV.pit, cy = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pit), spt = Math.sin(pit);
-  const corePt = (() => { const p = [4.9, 0, 0]; const x = p[0] * cy + p[2] * syw, z0 = -p[0] * syw + p[2] * cy, y = p[1] * cp - z0 * spt, z = p[1] * spt + z0 * cp, k = cl(1 - 0.045 * z, 0.55, 1.8); return [A[0] + x * arkSc * k, A[1] - y * arkSc * k]; })();
+  const corePt = arkCore(A), _unused = (() => { const p = [4.9, 0, 0]; const x = p[0] * cy + p[2] * syw, z0 = -p[0] * syw + p[2] * cy, y = p[1] * cp - z0 * spt, z = p[1] * spt + z0 * cp, k = cl(1 - 0.045 * z, 0.55, 1.8); return [A[0] + x * arkSc * k, A[1] - y * arkSc * k]; })();
   const COF = toFlat(corePt);
   for (const b of beams) ray(XF, COF[0], COF[1], b.p, t, 1 - (time - b.t) / 0.35, b.big);
   // scia
@@ -571,12 +585,14 @@ function frame() {
   if (!G || !(G.over && ark.hp <= 0)) drawArk(XS, A[0] + sx * 0.5, A[1] + sy * 0.5, t, 1 - ark.hp / ark.hpMax, ark.flash);
   else if (G && G.over) { const k = Math.min(1, (time - (G.endT || (G.endT = time))) / 1.5); XS.save(); XS.globalAlpha = 1 - k; drawArk(XS, A[0], A[1] + k * 60, t, 0.9, 0); XS.restore(); if (k < 1) impact(XS, [A[0] * DPR, A[1] * DPR], k, 1.2 * DPR, 2); }
   warp(FF);
+  }
   // sfocatura: nitido vicino all'Arca, sempre più sfocato fino ai bordi
   const kb = Math.max(W, H) / 960;
   CX.setTransform(1, 0, 0, 1, 0, 0); CX.drawImage(SH, 0, 0);
   if (!LOW) { blurLayer(B1, 1.0, A[0], A[1], 110 * kb, 260 * kb); blurLayer(B2, 1.5, A[0], A[1], 240 * kb, 450 * kb); }
   blurLayer(B3, 2.0, A[0], A[1], 420 * kb, 700 * kb);
   if (!LOW) { CX.drawImage(B1, 0, 0, CV.width, CV.height); CX.drawImage(B2, 0, 0, CV.width, CV.height); } CX.drawImage(B3, 0, 0, CV.width, CV.height);
+  if (G && G.fly) flyOverlay(A);
   // nitidi sopra: spore, mira, salute dei mostri
   CX.setTransform(DPR, 0, 0, DPR, 0, 0); CX.strokeStyle = INKC; CX.fillStyle = INKC;
   for (const s of spores) { const a = s.dead ? 1 - (time - s.dead) / 0.5 : 1; if (a <= 0) continue; CX.globalAlpha = a; CX.lineWidth = 1.4; const r = 7 + Math.sin(time * 12 + s.t) * 1.5;
@@ -589,10 +605,139 @@ function frame() {
   if (fire) { CX.lineWidth = 1.2; CX.globalAlpha = 0.7; CX.beginPath(); CX.arc(fire.x, fire.y, 14, 0, 7); CX.moveTo(fire.x - 22, fire.y); CX.lineTo(fire.x - 8, fire.y); CX.moveTo(fire.x + 8, fire.y); CX.lineTo(fire.x + 22, fire.y); CX.moveTo(fire.x, fire.y - 22); CX.lineTo(fire.x, fire.y - 8); CX.moveTo(fire.x, fire.y + 8); CX.lineTo(fire.x, fire.y + 22); CX.stroke(); CX.globalAlpha = 1; }
 }
 const trail = [];
+/* ================= SCHEMI DI VOLO: CANYON e RAMI MOSTRUOSI (8/12, utente) =================
+   L'Arca vola dentro un canyon (pareti a linee, poi un tunnel ad anelli) e poi fra rami mostruosi nel buio, con occhi che guardano.
+   Si supera lo schema arrivando in fondo al percorso (circa 2 minuti e mezzo). Pareti, massi e rami fanno male; il raggio rompe massi, taglia rami e spegne occhi. */
+const FLY_SEC = 150;
+let F = null;
+const U = () => Math.min(W, H) / 720;
+function startFly(kind) {
+  const v = H * (kind === "canyon" ? 0.24 : 0.17);
+  F = G.fly = { kind, pos: 0, v, len: v * FLY_SEC, obs: [], segs: [], eyes: [], nextObs: H * 0.9, nextTree: H * 0.35, nextEye: H * 0.6, hitT: 0, seed: Math.random() * 100, side: Math.random() < 0.5 ? -1 : 1 };
+  ark.tx = W * 0.5; ark.ty = H * 0.78;
+}
+const cBase = () => Math.min(W, H * 0.8);
+const cCenter = yw => W * 0.5 + cBase() * (0.2 * Math.sin(yw * 0.0019 / U() + F.seed) + 0.08 * Math.sin(yw * 0.0053 / U() + 1)) * cl(yw / (H * 1.2), 0, 1);
+const cHalf = yw => { const pr = cl(yw / F.len, 0, 1); return Math.max(arkSc * 5.5, cBase() * (0.37 - 0.13 * pr) * (1 + 0.14 * Math.sin(yw * 0.0041 / U() + 2)) * (yw < H ? 1 + 0.6 * (1 - yw / H) : 1)); };
+const tunnelK = yw => { const p = yw / F.len; return sm((p - 0.33) / 0.05) * (1 - sm((p - 0.68) / 0.05)); };
+const scrY = yw => H - (yw - F.pos);
+const segDist = (px, py, s, y1, y2) => { const dx = s.x2 - s.x1, dy = y2 - y1, L2 = dx * dx + dy * dy || 1; const k = cl(((px - s.x1) * dx + (py - y1) * dy) / L2, 0, 1); return Math.hypot(px - (s.x1 + dx * k), py - (y1 + dy * k)); };
+function growTree(x, yw, ang, len, th, depth, par) {
+  const x2 = x + Math.cos(ang) * len, y2 = yw + Math.sin(ang) * len;
+  const s = { x1: x, y1: yw, x2, y2, th, dead: 0, par, d: depth }; F.segs.push(s);
+  if (depth >= 5) return;
+  const n = depth < 2 ? 2 : (Math.random() < 0.6 ? 2 : 1);
+  for (let i = 0; i < n; i++) growTree(x2, y2, ang + (n === 1 ? (Math.random() - 0.5) * 0.6 : (i ? 1 : -1) * (0.35 + Math.random() * 0.35)), len * (0.68 + Math.random() * 0.2), th * 0.68, depth + 1, s);
+}
+function updateFly(dt) {
+  const mi = Math.max(1, G.m), r = arkSc * 2.2;
+  F.pos += F.v * dt * (1 + 0.04 * (mi - 1));
+  // generazione davanti
+  const ahead = F.pos + H + 120;
+  if (F.kind === "canyon") {
+    while (F.nextObs < ahead && F.nextObs < F.len - H * 0.3) { const yw = F.nextObs, c = cCenter(yw), h = cHalf(yw), rr = (14 + Math.random() * 18) * Math.max(0.7, U());
+      F.obs.push({ x: c + (Math.random() - 0.5) * h * 1.3, yw, r: rr, hp: 1 + (rr > 24 ? 0.5 : 0) + 0.1 * mi, dead: 0, rot: Math.random() * 6 });
+      F.nextObs += F.v * (2.3 - 0.08 * mi) * (0.7 + Math.random() * 0.6); }
+  } else {
+    while (F.nextTree < ahead && F.nextTree < F.len - H * 0.2) { F.side = Math.random() < 0.75 ? -F.side : F.side; const sd = F.side;
+      growTree(sd < 0 ? -15 : W + 15, F.nextTree, (sd < 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.7, W * 0.2 * (0.85 + 0.03 * mi), 9 * Math.max(0.8, U()), 0, null);
+      F.nextTree += H * (0.3 - 0.008 * mi) * (0.8 + Math.random() * 0.5); }
+    while (F.nextEye < ahead) { const sd = Math.random() < 0.5 ? -1 : 1; F.eyes.push({ x: sd < 0 ? W * (0.05 + Math.random() * 0.2) : W * (0.75 + Math.random() * 0.2), yw: F.nextEye, dead: 0, next: time + 2 + Math.random() * 3, ph: Math.random() * 9 }); F.nextEye += H * (0.45 + Math.random() * 0.4); }
+  }
+  // pulizia di ciò che è passato
+  F.obs = F.obs.filter(o => scrY(o.yw) < H + 80 && !(o.dead && time - o.dead > 0.6));
+  F.segs = F.segs.filter(s => scrY(Math.max(s.y1, s.y2)) < H + 60 && !(s.dead && time - s.dead > 0.8));
+  F.eyes = F.eyes.filter(e => scrY(e.yw) < H + 40 && !(e.dead && time - e.dead > 0.6));
+  // urti
+  const hitOnce = (dmg, p) => { if (time - F.hitT < 0.45) return; F.hitT = time; hurtArk(dmg); AU.scrape(p); };
+  if (F.kind === "canyon") { const yw = F.pos + H - ark.y, c = cCenter(yw), h = cHalf(yw);
+    if (ark.x - r < c - h) { ark.x = c - h + r; ark.vx = Math.abs(ark.vx) * 0.4; ark.tx = Math.max(ark.tx, ark.x + 10); hitOnce(4 + 0.6 * mi, -0.7); }
+    if (ark.x + r > c + h) { ark.x = c + h - r; ark.vx = -Math.abs(ark.vx) * 0.4; ark.tx = Math.min(ark.tx, ark.x - 10); hitOnce(4 + 0.6 * mi, 0.7); }
+    for (const o of F.obs) if (!o.dead && Math.hypot(o.x - ark.x, scrY(o.yw) - ark.y) < o.r + r * 0.8) { o.dead = time; hitOnce(7 + mi, (o.x / W - 0.5)); booms.push({ p: toFlat([o.x, scrY(o.yw)]), t: time, sz: 0.5 }); }
+  } else {
+    for (const s of F.segs) if (!s.dead && segDist(ark.x, ark.y, s, scrY(s.y1), scrY(s.y2)) < r * 0.75 + s.th / 2) { hitOnce(5 + 0.7 * mi, (ark.x / W - 0.5)); break; }
+    for (const e of F.eyes) { if (e.dead) continue; const y = scrY(e.yw); if (y > 40 && y < H * 0.75 && time >= e.next) { const dx = ark.x - e.x, dy = ark.y - y, L = Math.hypot(dx, dy) || 1, v = Math.min(W, H) * 0.2;
+      spores.push({ x: e.x, y, vx: dx / L * v, vy: dy / L * v + F.v, t: time, dead: 0, dmg: 3 + 0.4 * mi }); e.next = time + 4 + Math.random() * 3; AU.spore(e.x / W - 0.5); } }
+  }
+  if (time - (F.sndT || 0) > 0.15) { F.sndT = time; AU.wind(F.kind, F.kind === "canyon" ? 0.5 + 0.5 * tunnelK(F.pos + H * 0.5) : 0.8); }
+  if (F.pos >= F.len) { AU.wind(null, 0); F = null; G.fly = null; schemaDone(); }
+}
+function flyShoot(sx, sy, b, pn) { // raggio nei schemi di volo: rompe massi, taglia rami, spegne occhi
+  const dmgU = 0.5 * laserLv();
+  const bits = (n) => { for (let i = 0; i < n; i++) chips.push({ x: sx, y: sy, vx: (Math.random() - 0.5) * 260, vy: -80 - Math.random() * 200, r: Math.random() * 6, w: 3 + Math.random() * 7, t: time, scr: 1 }); };
+  for (const e of F.eyes) if (!e.dead && Math.hypot(e.x - sx, scrY(e.yw) - sy) < 26) { e.dead = time; G.pts += 60 * G.s; AU.pop(pn); bits(3); b.hit = true; return; }
+  if (F.kind === "canyon") { for (const o of F.obs) if (!o.dead && Math.hypot(o.x - sx, scrY(o.yw) - sy) < o.r + 14) { o.hp -= dmgU; bits(4); AU.chip(pn); b.hit = true; G.pts += 20 * G.s;
+      if (o.hp <= 0) { o.dead = time; G.pts += 100 * G.s; AU.crack(pn); booms.push({ p: toFlat([o.x, scrY(o.yw)]), t: time, sz: 0.45 }); } return; } }
+  else { let best = null, bd = 1e9; for (const s of F.segs) { if (s.dead) continue; const d = segDist(sx, sy, s, scrY(s.y1), scrY(s.y2)); if (d < 16 + s.th && d < bd) { bd = d; best = s; } }
+    if (best) { const cut = s => { s.dead = time; for (const q of F.segs) if (q.par === s && !q.dead) cut(q); }; cut(best); bits(5); AU.crack(pn); b.hit = true; G.pts += 40 * G.s; } }
+}
+function frameFly(t, A, sx, sy) { // disegno in coordinate dello schermo
+  ARKV.yaw = t * 0.22 + 0.6; ARKV.pit = -0.8 + cl(-ark.vy * 0.0006, -0.25, 0.25) + Math.sin(t * 0.5) * 0.06; ARKV.roll = cl(-ark.vx * 0.0008, -0.35, 0.35);
+  XS.setTransform(1, 0, 0, 1, 0, 0); XS.drawImage(paper, 0, 0); XS.setTransform(DPR, 0, 0, DPR, sx * DPR, sy * DPR);
+  const C = XS; C.lineCap = "round"; C.lineJoin = "round";
+  if (F.kind === "canyon") {
+    const N = Math.ceil(H / 6) + 2, L = [], R = [], Y = [];
+    for (let i = 0; i <= N; i++) { const y = i * 6 - 6, yw = F.pos + H - y, c = cCenter(yw), h = cHalf(yw), j = 3 * Math.sin(yw * 0.13) + 2 * Math.sin(yw * 0.31); L.push(c - h + j); R.push(c + h - j); Y.push(y); }
+    const tk = tunnelK(F.pos + H * 0.5);
+    for (const [P, sd] of [[L, -1], [R, 1]]) {
+      C.globalAlpha = 1; C.fillStyle = "rgba(170,120,72,.30)"; C.beginPath(); C.moveTo(sd < 0 ? -20 : W + 20, Y[0]); P.forEach((x, i) => C.lineTo(x, Y[i])); C.lineTo(sd < 0 ? -20 : W + 20, Y[N]); C.closePath(); C.fill();
+      C.strokeStyle = INKC;
+      for (let k = 0; k < 9; k++) { C.globalAlpha = 0.75 - k * 0.07; C.lineWidth = k ? 0.7 : 1.6; C.beginPath();
+        P.forEach((x, i) => { const yw = F.pos + H - Y[i], xx = x + sd * (k * 9 + 3 * Math.sin(yw * 0.05 + k * 1.7)); i ? C.lineTo(xx, Y[i]) : C.moveTo(xx, Y[i]); }); C.stroke(); }
+      C.globalAlpha = 0.35; C.lineWidth = 0.6; C.beginPath(); for (let i = 0; i < N; i += 2) { const yw = F.pos + H - Y[i]; if ((Math.floor(yw / 12)) % 2) continue; C.moveTo(P[i] + sd * 4, Y[i]); C.lineTo(P[i] + sd * (30 + 20 * Math.sin(yw * 0.02)), Y[i] + 3); } C.stroke();
+    }
+    if (tk > 0.01) { // tunnel: linee ondulate verticali e anelli
+      C.strokeStyle = INKC; C.globalAlpha = 0.35 * tk; C.lineWidth = 0.7;
+      for (let k = 1; k < 8; k++) { C.beginPath(); for (let i = 0; i <= N; i += 2) { const f = k / 8, yw = F.pos + H - Y[i], x = lerp(L[i], R[i], f) + 6 * Math.sin(yw * 0.03 + k * 2); i ? C.lineTo(x, Y[i]) : C.moveTo(x, Y[i]); } C.stroke(); }
+      const step = H * 0.34; let yw0 = Math.floor((F.pos) / step) * step;
+      for (let yw = yw0; yw < F.pos + H + step; yw += step) { const y = scrY(yw), c = cCenter(yw), h = cHalf(yw) * 1.05; C.globalAlpha = 0.75 * tk; C.lineWidth = 1.8; C.beginPath(); C.ellipse(c, y, h, h * 0.13, 0, Math.PI, 2 * Math.PI); C.stroke();
+        C.globalAlpha = 0.35 * tk; C.lineWidth = 0.8; C.beginPath(); C.ellipse(c, y + 8, h * 0.98, h * 0.12, 0, Math.PI, 2 * Math.PI); C.stroke();
+        for (let q = 0; q < 2; q++) { C.beginPath(); C.arc(q ? c + h * 0.97 : c - h * 0.97, y, 4, 0, 7); C.stroke(); } }
+    }
+    for (const o of F.obs) { const y = scrY(o.yw); if (y < -60) continue; const a = o.dead ? 1 - (time - o.dead) / 0.6 : 1; C.save(); C.globalAlpha = a; C.translate(o.x, y); C.rotate(o.rot + t * 0.3); C.strokeStyle = INKC; C.fillStyle = "rgba(225,200,160,.9)";
+      C.beginPath(); for (let i = 0; i <= 9; i++) { const an = i / 9 * 6.283, rr = o.r * (0.8 + 0.2 * Math.sin(i * 2.3 + o.rot)); C.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); } C.closePath(); C.fill(); C.lineWidth = 1.4; C.stroke();
+      C.lineWidth = 0.6; C.globalAlpha = a * 0.6; for (let k = -3; k <= 3; k++) { C.beginPath(); C.moveTo(k * o.r * 0.25 - o.r * 0.3, -o.r * 0.6); C.lineTo(k * o.r * 0.25 + o.r * 0.3, o.r * 0.6); C.stroke(); }
+      if (o.hp < 1) { C.globalAlpha = a; C.lineWidth = 1; C.beginPath(); C.moveTo(-o.r * 0.6, -o.r * 0.2); C.lineTo(0, o.r * 0.1); C.lineTo(o.r * 0.4, -o.r * 0.5); C.stroke(); } C.restore(); }
+  } else {
+    C.fillStyle = "rgba(80,40,18,.32)"; C.fillRect(-20, -20, W + 40, H + 40);
+    // rami lontani (più chiari, si muovono piano): danno profondità
+    C.strokeStyle = INKC; C.globalAlpha = 0.18;
+    for (const s of F.segs) { const k = 0.55, y1 = H - (s.y1 - F.pos) * k - H * 0.2, y2 = H - (s.y2 - F.pos) * k - H * 0.2; C.lineWidth = s.th * 0.5; C.beginPath(); C.moveTo(W - s.x1 * 0.9, y1); C.lineTo(W - s.x2 * 0.9, y2); C.stroke(); }
+    C.globalAlpha = 1;
+    for (const s of F.segs) { const y1 = scrY(s.y1), y2 = scrY(s.y2); if (Math.max(y1, y2) < -40) continue; const a = s.dead ? 1 - (time - s.dead) / 0.8 : 1; if (a <= 0) continue;
+      const fall = s.dead ? (time - s.dead) * (time - s.dead) * 300 : 0; C.globalAlpha = a * 0.95; C.strokeStyle = "rgb(120,40,22)"; C.lineWidth = s.th;
+      const mx = (s.x1 + s.x2) / 2 + Math.sin(s.y1 * 0.05 + t) * s.th * 0.6, my = (y1 + y2) / 2;
+      C.beginPath(); C.moveTo(s.x1, y1 + fall); C.quadraticCurveTo(mx, my + fall, s.x2, y2 + fall); C.stroke();
+      if (s.d <= 1 && !s.dead) { C.lineWidth = 1; C.globalAlpha = 0.6; for (let k = 1; k <= 3; k++) { C.beginPath(); C.arc(s.x2, y2, s.th * 0.6 * k, 0, 7); C.stroke(); } }
+      if (s.d >= 4 && !s.dead) { C.lineWidth = 0.8; C.globalAlpha = 0.7; for (let k = 0; k < 2; k++) { const an = Math.atan2(y2 - y1, s.x2 - s.x1) + (k ? 0.6 : -0.6) + Math.sin(t * 3 + s.y1) * 0.2; C.beginPath(); C.moveTo(s.x2, y2); C.lineTo(s.x2 + Math.cos(an) * 12, y2 + Math.sin(an) * 12); C.stroke(); } } }
+    C.globalAlpha = 1;
+  }
+  // chicchi, raggi
+  C.strokeStyle = INKC; C.lineWidth = 1.2;
+  for (const c of chips) { const k = (time - c.t) / 1.6; C.globalAlpha = Math.max(0, 1 - k); C.save(); C.translate(c.x, c.y); C.rotate(c.r); C.strokeRect(-c.w / 2, -c.w / 3, c.w, c.w * 0.66); C.restore(); } C.globalAlpha = 1;
+  for (const b of booms) { const p = toScr(b.p); impact(C, p, (time - b.t) / 1.6, b.sz, 1.3); }
+  { const gr = C.createRadialGradient(A[0], A[1], 10, A[0], A[1], arkSc * 10); gr.addColorStop(0, "rgba(236,222,186,.9)"); gr.addColorStop(0.55, "rgba(236,222,186,.55)"); gr.addColorStop(1, "rgba(236,222,186,0)"); C.fillStyle = gr; C.fillRect(-20, -20, W + 40, H + 40); }
+  XS.setTransform(1, 0, 0, 1, 0, 0);
+  if (!(G.over && ark.hp <= 0)) drawArk(XS, A[0] + sx * 0.5, A[1] + sy * 0.5, t, 1 - ark.hp / ark.hpMax, ark.flash);
+  XS.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const core = arkCore(A);
+  for (const b of beams) if (b.s) ray(XS, core[0], core[1], b.s, t, 1 - (time - b.t) / 0.35, b.big);
+  XS.setTransform(1, 0, 0, 1, 0, 0);
+}
+function flyOverlay(A) { // buio intorno: luce vicino all'Arca; occhi che brillano nel buio
+  const dark = F.kind === "rami" ? 0.86 : 0.6 * tunnelK(F.pos + H * 0.5); CX.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (dark > 0.02) { const gr = CX.createRadialGradient(A[0], A[1], arkSc * 6, A[0], A[1], Math.max(W, H) * 0.7); gr.addColorStop(0, "rgba(35,14,6,0)"); gr.addColorStop(0.45, `rgba(35,14,6,${dark * 0.6})`); gr.addColorStop(1, `rgba(35,14,6,${dark})`); CX.fillStyle = gr; CX.fillRect(0, 0, W, H); }
+  if (F.kind === "rami") for (const e of F.eyes) { const y = scrY(e.yw); if (y < -20 || y > H + 20) continue; const a = e.dead ? Math.max(0, 1 - (time - e.dead) / 0.6) : 1, bl = Math.abs(Math.sin(time * 0.7 + e.ph)) > 0.06 ? 1 : 0.1;
+    const warn = time > e.next - 0.8 ? 1 : 0; CX.fillStyle = warn ? `rgba(255,170,120,${0.95 * a})` : `rgba(255,236,200,${0.85 * a})`; CX.shadowColor = "rgba(255,220,170,.9)"; CX.shadowBlur = 10;
+    for (const dx of [-7, 7]) { CX.beginPath(); CX.ellipse(e.x + dx, y, 4.5, 2.6 * bl, 0, 0, 7); CX.fill(); } CX.shadowBlur = 0; }
+}
+
+function arkCore(A) { const yaw = ARKV.yaw, pit = ARKV.pit, cy = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pit), spt = Math.sin(pit), p = [4.9, 0, 0];
+  const x = p[0] * cy + p[2] * syw, z0 = -p[0] * syw + p[2] * cy, y = p[1] * cp - z0 * spt, z = p[1] * spt + z0 * cp, k = cl(1 - 0.045 * z, 0.55, 1.8); return [A[0] + x * arkSc * k, A[1] - y * arkSc * k]; }
 /* ================= HUD e schermate ================= */
 let hudT = 0;
 function hud() { if (!G) return; $("h-sc").textContent = T("SCHEMA ", "SCHEME ") + G.s + "/" + SCHEMI; $("h-pt").firstChild.textContent = fmt(G.pts);
-  $("h-left").textContent = T("mostri ", "monsters ") + Math.max(0, G.plan.n - G.killed); $("en").firstChild.style.width = ark.en + "%";
+  $("h-left").textContent = G.fly ? T("percorso ", "path ") + Math.min(100, Math.floor(G.fly.pos / G.fly.len * 100)) + "%" : T("mostri ", "monsters ") + Math.max(0, G.plan.n - G.killed); $("en").firstChild.style.width = ark.en + "%";
   const hp = Math.max(0, ark.hp / ark.hpMax); $("hp").firstChild.style.width = hp * 100 + "%"; $("hp").classList.toggle("low", hp < 0.3); }
 let bnT = 0;
 function banner(t, s) { $("bn-t").textContent = t; $("bn-s").textContent = s || ""; $("banner").classList.add("on"); clearTimeout(bnT); bnT = setTimeout(() => $("banner").classList.remove("on"), 3200); }
@@ -601,7 +746,7 @@ function showStart() {
   const c = $("card"); $("ov").hidden = false;
   const pend = SV.pendSemi || SV.pendMin;
   c.innerHTML = `<h1>MONSTERS</h1><div class="sub">VIBRANIAM ANIMA MACHINAE</div>
-<p>${T("La tua Arca contro mostri sempre più grandi. 10 schemi.", "Your Ark against ever bigger monsters. 10 schemes.")}</p>
+<p>${T("La tua Arca contro mostri sempre più grandi. 12 schemi: fra i mostri anche un canyon (4°) e i rami mostruosi (8°).", "Your Ark against ever bigger monsters. 12 schemes: among the monsters also a canyon (4th) and monstrous branches (8th).")}</p>
 <div class="how">• ${T("<b>Muovi</b> l'Arca: trascina il dito (sul PC: frecce o W A S D).", "<b>Move</b> the Ark: drag your finger (on PC: arrows or W A S D).")}<br>
 • ${T("<b>Spara</b> il raggio: tocca dove vuoi colpire. Tieni premuto per sparare di continuo (sul PC: clic del mouse).", "<b>Fire</b> the beam: tap where you want to hit. Hold to keep firing (on PC: mouse click).")}<br>
 • ${T("L'occhio è il punto debole. Schiva braccia, morsi e spore.", "The eye is the weak spot. Dodge arms, bites and spores.")}<br>
