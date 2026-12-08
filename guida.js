@@ -69,7 +69,14 @@
     const top = dock.getBoundingClientRect().top; cards.style.bottom = Math.max(0, innerHeight - top) + "px"; cards.style.maxHeight = Math.max(120, top - innerHeight * 0.5) + "px"; }
   addEventListener("resize", sizeSheet);
   // scelta una macchina da costruire, la scheda si richiude da sola: il foglio torna libero per posarla
-  cards.addEventListener("click", e => { if (sheet && e.target.closest('[id^="pal-"]')) setTimeout(() => setSheet(false), 0); });
+  // 8/12: scelto un pulsante dentro una scheda (es. una macchina in Costruisci), la scheda si chiude da sola:
+  // niente piu' risalire a cercare l'icona per richiuderla. La scheda Macchina resta aperta (si preme piu' volte, es. Ripara).
+  cards.addEventListener("click", e => {
+    const b = e.target.closest('button, [id^="pal-"]'), card = b && b.closest("#cards > .card");
+    if (!b || !card || card.id === "panel" || b.closest(".card > header") || b.disabled) return;
+    if (!["build", "cmd", "pools", "rank", "arca"].includes(card.dataset.k)) return;
+    setTimeout(() => { if (G.mini) setSheet(false); else if (G.tab === card.dataset.k) setTab(null); }, 0);
+  }, true); // in cattura: vale anche per i pulsanti che fermano il click (es. Suono)
   // da ridotto: un tocco sul titolo dell'obiettivo mostra il testo intero (la striscia cresce solo verso l'alto, le icone restano ferme)
   goalCard.addEventListener("click", e => { if (e.target.closest("button,a,#g-text")) return; if (!G.mini && G.tab && !goalCard.classList.contains("open")) setTab(null); toggleGoal(); });
   // 8/12: tocco sulla scheda Obiettivo = la visuale va sulla macchina che serve (se e' gia' sul foglio),
