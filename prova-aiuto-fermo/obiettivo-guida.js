@@ -20,7 +20,8 @@
   const near = (list, p) => list.sort((u, w) => d2(u, p) - d2(w, p))[0];
   const typeFor = k => ((a.MAC && a.MAC.machines) || []).map(d => d.id).find(t => !isExt(t) && a.recipesFor(t).includes(k));
   // ferma davvero: non solo in attesa che una macchina collegata, che sta lavorando, le porti il materiale
-  const stuck = (m, d = 0) => !!m.idle && !(m.missK && into(m).some(s => makes(s, m.missK) && (!s.idle || (d < 4 && !stuck(s, d + 1))))); // 8/12: anche chi aspetta un materiale che arriva da una catena che lavora non e' "fermo"
+  const feeds = (s, k, d) => (makes(s, k) && (!s.idle || (d < 4 && !stuck(s, d + 1)))) || (a.isStorage(s.type) && (((s.bin || {})[k] || 0) > 0 || into(s).some(x => makes(x, k) && !x.idle)));
+  const stuck = (m, d = 0) => !!m.idle && !(m.missK && into(m).some(s => feeds(s, m.missK, d))); // anche una Cassa che ha (o riceve) il materiale conta // 8/12: anche chi aspetta un materiale che arriva da una catena che lavora non e' "fermo"
   const label = m => nm(m.type) + (m.recipe ? " (" + mn(m.recipe) + ")" : isExt(m.type) && dep(m) ? " (" + mn(dep(m)) + ")" : "");
 
   // ---- sottocompiti del compito attuale: [{ text, done }], linee da collegare, macchine da controllare
@@ -40,7 +41,9 @@
           for (const i in r.inputs) {
             if (a.pools[i]) continue; // Energia e riserve arrivano da sole
             const viaStore = String(c.idle).startsWith("manca") && c.missK === i && !into(c).some(s => makes(s, i)); // arriva solo da una Cassa quasi vuota
-            const ok = gets(c, i) && !viaStore, sup = near(ms().filter(m => m !== c && makes(m, i)), c);
+            const inBin = ((c.bin || {})[i] || 0) > 0, storeFed = into(c).some(st => a.isStorage(st.type) && into(st).some(q => makes(q, i))); // 8/12: ingredienti gia' dentro o in arrivo da una Cassa rifornita
+            const storeHas = into(c).some(st => a.isStorage(st.type) && ((st.bin || {})[i] || 0) >= r.inputs[i]); // la Cassa ne ha abbastanza: arriva
+            const ok = (gets(c, i) && !viaStore) || inBin || storeFed || storeHas, sup = near(ms().filter(m => m !== c && makes(m, i)), c);
             if (ok) { into(c).filter(s => makes(s, i)).forEach(s => watch.push(s)); continue; }
             if (sup) { add(T(`Nastro: ${label(sup)} → ${nm(c.type)} (porta ${mn(i)})`, `Belt: ${label(sup)} → ${nm(c.type)} (carries ${mn(i)})`), false); lines.push([sup, c]); }
             else add(T(`Serve ${mn(i)}: costruisci la macchina che lo fa`, `${mn(i)} is needed: build the machine that makes it`), false);
@@ -116,7 +119,7 @@ body.ui2.dock-mini #goal-strip:not(.open) #goal.has-todo #g-todo{display:none!im
   }
   // ---- 8/12: tutto collegato e funziona, ma va piano -> avviso calmo + quale macchina potenziare.
   //      Se invece da 60 s non arriva niente, lampeggia l'Aiuto.
-  let hist = [], histStep = -1, stopT = 0, pick = {}, first = null;
+  let hist = [], histStep = -1, stopT = 0, pick = {}, first = null, upDone = new Set();
   const lowest = list => list.filter(m => m.level < 10).sort((u, w) => u.level - w.level)[0];
   let ETA = null;
   function partOf(m) { // quanto e' avanti il prossimo pezzo dentro la macchina (0..1)
@@ -171,12 +174,18 @@ body.ui2.dock-mini #goal-strip:not(.open) #goal.has-todo #g-todo{display:none!im
     if (dt < 30 || rate <= 0) return { c: "sl", d: det, t: T(`⏳ Le macchine lavorano (${pct}% fatto): il prossimo lotto sta arrivando.`, `⏳ The machines are working (${pct}% done): the next batch is on its way.`) + woT };
     const eta = (n - v) / (rr > 0 ? rr : rate), sure = rr > 0, min = Math.max(1, Math.round(eta / 60));
     if (eta <= 600) return { c: "sl", d: det, t: T(`✓ Tutto funziona: ${pct}% fatto`, `✓ Everything works: ${pct}% done`) + (sure ? T(`, arriva tra circa ${min} min.`, `, about ${min} min to go.`) : ".") + woT };
-    let b = mk.find(m => m.idle && /^manca/.test(m.idle)) ? null : lowest(mk);
-    if (!b) { const lack = mk.find(m => m.idle && /^manca/.test(m.idle)); const need = lack && lack.missK; b = need ? lowest(ms().filter(m => makes(m, need))) : null; }
-    const kept = pick.step === S.step && S.machines.get(pick.uid); // resta sulla stessa macchina finché non le dai +1 unità
-    if (kept && kept.level === pick.lvl && kept.level < 10) b = kept; else if (b) pick = { uid: b.uid, lvl: b.level, step: S.step };
+    // 8/12: «+1 unità» solo se serve davvero (lotto doppio ma giro piu' lento del 25%): mai per l'ultimo pezzo, mai due volte la stessa macchina nello stesso compito
+    if (pick.step !== S.step) { pick = { step: S.step }; upDone = new Set(); }
+    { const pm = S.machines.get(pick.uid); if (pm && pm.level > pick.lvl) upDone.add(pm.uid); }
+    const okUp = m => m && m.level < 10 && !upDone.has(m.uid);
+    const lack = mk.find(m => m.idle && /^manca/.test(m.idle) && m.missK);
+    let b = null;
+    if (lack) b = lowest(into(lack).filter(m => makes(m, lack.missK) && !m.idle && okUp(m)));
+    else { const c = lowest(mk.filter(okUp)); const r = c && (a.materials[c.recipe] || {}).recipe; if (c && n - v0n > (r ? r.output || 1 : 1) * c.batch()) b = c; }
+    const kept = S.machines.get(pick.uid); // resta sulla stessa macchina finché non le dai +1 unità
+    if (kept && okUp(kept) && kept.level === pick.lvl) b = kept; else if (b) pick = { uid: b.uid, lvl: b.level, step: S.step };
     return { c: "sl", d: det, t: T(`🐢 Tutto funziona ma va piano (${pct}% fatto${sure && eta <= 10800 ? ", circa " + min + " min" : ""}).`, `🐢 Everything works but it is slow (${pct}% done${sure && eta <= 10800 ? ", about " + min + " min" : ""}).`) +
-      (b ? T(` Per arrivare prima, forse conviene «+1 unità» su ${label(b)}.`, ` To get there sooner, maybe give «+1 unit» to ${label(b)}.`) : T(" Per arrivare prima, forse conviene «+1 unità» alle macchine della catena.", " To get there sooner, maybe give «+1 unit» to the machines in the chain.")) + woT };
+      (b ? T(` Per arrivare prima, forse conviene «+1 unità» su ${label(b)}.`, ` To get there sooner, maybe give «+1 unit» to ${label(b)}.`) : "") + woT };
   }
   setInterval(refresh, 500); refresh();
 

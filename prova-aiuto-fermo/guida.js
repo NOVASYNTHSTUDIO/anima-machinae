@@ -351,12 +351,33 @@
     return null;
   }
   // 8/12 (utente): quando non c'e' niente di obbligatorio da fare -> "Va tutto bene", con chi potenziare o riparare se vuoi
+  // 8/12 (utente): il consiglio di velocita' deve essere VERO.
+  // «+1 unità» = lotto doppio ma ogni giro dura il 25% in piu': aiuta solo se servono piu' pezzi di quelli che fa in un giro.
+  // Se la macchina del compito aspetta un ingrediente, si potenzia chi lo porta. Una macchina gia' potenziata in questo compito non si ripropone.
+  const sugDone = new Map(); let sugStep = -1;
+  function speedTip(gl, sug) {
+    if (sugStep !== S.step) { sugDone.clear(); sugStep = S.step; }
+    const mat = gl && (gl.material || (gl.type === "level" && gl.recipe)); if (!mat) return {};
+    const [v, n] = a.goalProgress(gl), left = Math.max(0, n - v);
+    const makes1 = (m, k) => !a.isStorage(m.type) && (isExt(m.type) ? dep(m.x, m.y) === k : m.recipe === k);
+    const fresh = m => { const L = sugDone.get(m.uid); return L === undefined || m.level <= L; }; // potenziata dopo il consiglio: non si ripropone
+    const mk = ms().filter(m => makes1(m, mat));
+    const outOf = m => { const r = (a.materials[m.recipe] || {}).recipe; return (r ? r.output || 1 : 1) * m.batch(); };
+    let up = null;
+    const wait = mk.find(m => String(m.idle).startsWith("manca") && m.missK);
+    if (wait) up = linksTo(wait).filter(x => makes1(x, wait.missK) && !x.idle && x.level < 10 && fresh(x)).sort((u, w) => u.level - w.level)[0] || null;
+    else up = mk.filter(m => !m.idle && m.level < 10 && fresh(m) && left > outOf(m)).sort((u, w) => u.level - w.level)[0] || null;
+    if (sug && fresh(sug) && sug.level < 10) up = sug;
+    if (up) sugDone.set(up.uid, up.level);
+    const chain = new Set(mk); for (const m of mk) for (const x of linksTo(m)) chain.add(x);
+    const wr = [...chain].filter(m => !a.isStorage(m.type) && a.uiOn("tau") && m.wear >= 0.5).sort((u, w) => w.wear - u.wear)[0] || null; // sotto il 50% rallenta poco: non si consiglia
+    return { up, wr };
+  }
   const calmMsg = (gl, ring, sug) => { const [v, n] = gl ? a.goalProgress(gl) : [null, null];
-    const mat = gl && (gl.material || (gl.type === "level" && gl.recipe));
-    const mk = ms().filter(m => !a.isStorage(m.type) && (mat ? (isExt(m.type) ? dep(m.x, m.y) === mat : m.recipe === mat) : false) && m.level < 10).sort((u, w) => u.level - w.level);
-    const up = sug || mk[0], wr = ms().filter(m => !a.isStorage(m.type) && a.uiOn("tau") && m.wear >= 0.3).sort((u, w) => w.wear - u.wear)[0];
+    const { up, wr } = speedTip(gl, sug);
     let t = T("Va tutto bene: lascia lavorare le macchine.", "All is well: let the machines work.");
     if (up || wr) t += T(" Se vuoi andare più veloce: ", " If you want to go faster: ") + [up ? T(`«+1 unità» su «${nm(up.type)}»`, `«+1 unit» on «${nm(up.type)}»`) : "", wr ? T(`«Ripara» «${nm(wr.type)}» (usura ${Math.round(wr.wear * 100)}%)`, `«Repair» «${nm(wr.type)}» (wear ${Math.round(wr.wear * 100)}%)`) : ""].filter(Boolean).join(T(" oppure ", " or ")) + ".";
+    else t += T(" Non serve fare niente: il pezzo arriva da solo.", " Nothing to do: the piece is on its way.");
     const tg = up || wr; const r = tg ? ringOf(tg) : ring;
     return { wait: 1, calm: 1, ring: r || undefined, el: r ? undefined : "#g-text", text: t, sub: (typeof v === "number" ? (Number.isInteger(n) ? Math.floor(v) + " / " + n : v.toFixed(1) + " / " + n) : "") }; };
   const waitMsg = (gl, ring) => { if ((S.powerK ?? 1) < 0.85) { const e = energy(); if (e) return e; } return calmMsg(gl, ring); };
@@ -507,7 +528,7 @@
       if (shown && shown.st0 !== S.step) shown = null; // compito nuovo: si riparte
       let nx = advise(); const now = performance.now(), nid = idOf(nx);
       if (shown && nid !== idOf(shown)) {
-        const acted = shown.prep && shown.mu !== undefined ? S.selected === shown.mu : hitAt > shownAt + 600, same = shown.mu !== undefined && nx.mu === shown.mu;
+        const acted = shown.prep && shown.mu !== undefined ? S.selected === shown.mu : hitAt > shownAt + 600, same = (shown.mu !== undefined && nx.mu === shown.mu) || (!!shown.calm && !!nx && !!nx.calm); // "Va tutto bene" si aggiorna (es. dopo +1 unità non la ripropone)
         const keep = shown.still ? shown.still() !== false : true; // la macchina indicata ha ancora bisogno di quell'azione?
         // 8/12 (regola dell'utente): l'Aiuto NON si sposta mai da solo su un'altra macchina o area.
         // Cambia solo se il giocatore fa l'azione indicata, o se ripreme Aiuto (a pagamento).
