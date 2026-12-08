@@ -192,7 +192,8 @@ body.ui2.build-big:not(.dock-mini) #dock { max-height: 94%; flex: 1 1 auto; }
 
 /* 8/12 (regola utente): le schede NON cambiano altezza quando cambiano le scritte. Altezze fisse; il testo in piu' scorre DENTRO la scheda.
    Cosi' le icone delle schede e il foglio non si spostano mai da soli (si muovono solo se apri/chiudi una scheda). */
-body.ui2:not(.dock-mini):not(.goal-min) #goal-strip { height: clamp(130px, 25vh, 230px); overflow-y: auto; overscroll-behavior: contain; }
+/* 8/12 bis: l'altezza dell'Obiettivo la decide campagna.js (contenuto, max meta' schermo) solo al tocco o a obiettivo nuovo */
+body.ui2:not(.dock-mini):not(.goal-min) #goal-strip { overflow-y: auto; overscroll-behavior: contain; }
 body.ui2:not(.dock-mini):not(.goal-min) #goal-strip > * { flex-shrink: 0; }
 body.ui2 #goal-strip .g-more { position: sticky; bottom: 0; background: rgba(240, 226, 196, 0.97); }
 body.ui2.goal-min:not(.dock-mini) #goal-strip { height: auto; overflow: hidden; }
@@ -205,3 +206,7 @@ body.ui2 #cards { overflow-y: auto; overscroll-behavior: contain; min-height: 0;
 body.ui2.goal-min:not(.dock-mini) #goal-strip > :not(#goal), body.ui2.goal-min:not(.dock-mini) #goal > :not(.g-head):not(.g-title):not(.g-bar) { display: none !important; }
 body.ui2.dock-mini #goal-strip { height: 84px; overflow-y: auto; overscroll-behavior: contain; flex-wrap: nowrap; }
 body.ui2.dock-mini #goal-strip > * { flex-shrink: 0; }
+body.ui2:not(.dock-mini) #dock:has(#goal-strip.open) { max-height: none; }
+/* 8/12 bis: anche con «Riduci», toccando l'Obiettivo si apre a meta' schermo con tutto il testo */
+body.ui2.dock-mini #goal-strip.open #goal .g-text { display: block !important; flex: 1 0 100%; -webkit-line-clamp: unset; }
+body.ui2.dock-mini #goal-strip.open .g-more { display: inline-block !important; flex: 0 0 auto; align-self: flex-end; height: auto; }

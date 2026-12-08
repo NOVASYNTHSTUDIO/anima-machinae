@@ -99,3 +99,23 @@
   }
   check(); setInterval(check, 10 * 60 * 1000); document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
 })();
+
+// 8/12 bis (regola utente): scheda Obiettivo. Aperta mostra TUTTO il testo, fino a meta' schermo.
+// L'altezza si decide solo quando la tocchi (apri/chiudi, schede) o quando inizia un obiettivo nuovo; poi resta ferma:
+// scritte e avvisi nuovi non la fanno crescere, scorrono dentro (solo se superano l'altezza).
+(() => {
+  const a = window.__am, g = document.getElementById("goal-strip"); if (!a || !g) return;
+  const B = document.body; let step = a.S.step, t = 0;
+  function lock() {
+    const mini = B.classList.contains("dock-mini");
+    if (!B.classList.contains("ui2") || B.classList.contains("goal-min") || (mini && !g.classList.contains("open"))) { g.style.height = ""; return; }
+    const top = g.scrollTop; g.style.height = "auto"; g.style.overflowY = "visible";
+    const half = Math.round(innerHeight * 0.5), h = g.classList.contains("open") ? half : Math.min(g.offsetHeight, half); // aperta = meta' schermo (richiesta utente)
+    g.style.overflowY = ""; g.style.height = h + "px"; g.scrollTop = top;
+  }
+  const later = (ms) => { clearTimeout(t); t = setTimeout(lock, ms); };
+  new MutationObserver(() => later(30)).observe(g, { attributes: true, attributeFilter: ["class"] });
+  new MutationObserver(() => later(30)).observe(B, { attributes: true, attributeFilter: ["class"] });
+  setInterval(() => { if (a.S.step !== step) { step = a.S.step; later(400); } }, 500);
+  addEventListener("resize", () => later(100)); later(1200);
+})();
