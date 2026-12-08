@@ -22,6 +22,11 @@
   let shown = null, held = null, shownAt = 0, userAct = 0, gapUntil = 0, helpPaid = false;
   const idOf = v => v ? (v.text || "") + "|" + (v.el || "") : "";
   addEventListener("pointerdown", () => { userAct = performance.now(); }, true); addEventListener("keydown", () => { userAct = performance.now(); }, true);
+  // 8/12: un consiglio conta come eseguito solo se il giocatore agisce proprio su cio' che indica
+  // (il pulsante che lampeggia, un tocco sul foglio per una casella, il trascinamento del nastro indicato).
+  // Spostare il foglio per guardare o toccare altrove non conta piu'.
+  // Il consiglio su una macchina resta su quella macchina finche' serve: niente piu' scadenza di 25 s.
+  let hitAt = 0, lockUid = -1, lockStep = -1, cvDown = null;
   const premium = () => { const p = a.META && a.META.premium; return !!p && Object.values(p).some(Boolean); };
   const HELP_COST = 8, HELP_COST_PREMIUM = 1;
   // 5/12: dopo la prima Rinascita l'Aiuto si paga sempre e i consigli automatici non tornano (prima ripartivano gratis a ogni Rinascita)
@@ -64,7 +69,14 @@
     const top = dock.getBoundingClientRect().top; cards.style.bottom = Math.max(0, innerHeight - top) + "px"; cards.style.maxHeight = Math.max(120, top - innerHeight * 0.5) + "px"; }
   addEventListener("resize", sizeSheet);
   // scelta una macchina da costruire, la scheda si richiude da sola: il foglio torna libero per posarla
-  cards.addEventListener("click", e => { if (sheet && e.target.closest('[id^="pal-"]')) setTimeout(() => setSheet(false), 0); });
+  // 8/12: scelto un pulsante dentro una scheda (es. una macchina in Costruisci), la scheda si chiude da sola:
+  // niente piu' risalire a cercare l'icona per richiuderla. La scheda Macchina resta aperta (si preme piu' volte, es. Ripara).
+  cards.addEventListener("click", e => {
+    const b = e.target.closest('button, [id^="pal-"]'), card = b && b.closest("#cards > .card");
+    if (!b || !card || card.id === "panel" || b.closest(".card > header") || b.disabled) return;
+    if (!["build", "cmd", "pools", "rank", "arca"].includes(card.dataset.k)) return;
+    setTimeout(() => { if (G.mini) setSheet(false); else if (G.tab === card.dataset.k) setTab(null); }, 0);
+  }, true); // in cattura: vale anche per i pulsanti che fermano il click (es. Suono)
   // da ridotto: un tocco sul titolo dell'obiettivo mostra il testo intero (la striscia cresce solo verso l'alto, le icone restano ferme)
   goalCard.addEventListener("click", e => { if (e.target.closest("button,a,#g-text")) return; if (!G.mini && G.tab && !goalCard.classList.contains("open")) setTab(null); toggleGoal(); });
   // 8/12: tocco sulla scheda Obiettivo = la visuale va sulla macchina che serve (se e' gia' sul foglio),
@@ -94,7 +106,9 @@
       const dd = Math.hypot(x * a.GRID - c.x, y * a.GRID - c.y); if (dd < bd) { bd = dd; best = { x, y }; } }
     return best;
   }
-  goalCard.addEventListener("click", e => { if (e.target.closest("button,a")) return; const p = goalSpot(); if (p) { panKey = ""; panTo(p.x, p.y); } });
+  goalCard.addEventListener("click", e => { if (e.target.closest("button,a")) return;
+    const h = coachShown && cur ? (cur.mu !== undefined ? S.machines.get(cur.mu) : cur.cell || cur.ring || (cur.drag && cur.drag.a)) : null; // con l'Aiuto aperto: la sua macchina
+    const p = h || goalSpot(); if (p) { panKey = ""; panTo(p.x, p.y); } });
 
   const ICO = {
     build: '<path d="M14 4l6 6-3 3-6-6zM12.5 8.5L4 17l3 3 8.5-8.5"/>',
@@ -217,10 +231,11 @@
   }
   function openM(m, then) { // prima si apre la macchina, poi il pulsante
     const fl = flipFor(m.face, nm(m.type)); if (fl && m.type !== "specchio") return fl;
-    if (S.selected !== m.uid) return { prep: 1, cell: { x: m.x, y: m.y }, text: T(`Tocca «${nm(m.type)}» per aprire la sua scheda.`, `Tap «${nm(m.type)}» to open its card.`) };
+    if (then.mu === undefined) then.mu = m.uid;
+    if (S.selected !== m.uid) return { prep: 1, mu: m.uid, still: then.still, cell: { x: m.x, y: m.y }, text: T(`Tocca «${nm(m.type)}» per aprire la sua scheda.`, `Tap «${nm(m.type)}» to open its card.`) };
     return then;
   }
-  const setRecipe = (m, r) => openM(m, { el: "#p-recipe", text: T(`Nella scheda scegli la ricetta «${mn(r)}».`, `In the card choose the recipe «${mn(r)}».`) });
+  const setRecipe = (m, r) => openM(m, { still: () => S.machines.has(m.uid) && m.recipe !== r, el: "#p-recipe", text: T(`Nella scheda scegli la ricetta «${mn(r)}».`, `In the card choose the recipe «${mn(r)}».`) });
   function drag(s, c, mat) {
     if (s.face !== c.face && s.type !== "specchio" && c.type !== "specchio") return null;
     const f = s.type === "specchio" ? c.face : s.face, fl = flipFor(f, nm(c.type)); if (fl) return fl;
@@ -228,14 +243,17 @@
   }
   // 8/12: macchina guasta o molto usurata -> prima si ripara, «n + 1» solo se e' sana
   const worn = m => a.uiOn("tau") && m.wear >= 0.5;
+  const alive = m => S.machines.has(m.uid);
+  const lockFirst = list => { const i = list.findIndex(m => m.uid === lockUid); if (i > 0) list.unshift(list.splice(i, 1)[0]); return list; }; // la macchina gia' indicata resta la prima scelta
+  const upStill = m => { const L = m.level; return () => alive(m) && m.level === L; };
   const fixAdv = m => S.pools.parti >= m.fixCost()
-    ? openM(m, { el: "#b-fix", text: m.wear >= 1 ? T(`«${nm(m.type)}» è guasta e lavora al 30%: premi «Ripara».`, `«${nm(m.type)}» is broken and runs at 30%: press «Repair».`) : T(`«${nm(m.type)}» è consumata e lavora piano: premi «Ripara».`, `«${nm(m.type)}» is worn and runs slowly: press «Repair».`) })
-    : { wait: 1, ring: ringOf(m), text: T(`«${nm(m.type)}» va riparata. Quando avrai ${m.fixCost()} π, toccala e premi «Ripara».`, `«${nm(m.type)}» needs repair. When you have ${m.fixCost()} π, tap it and press «Repair».`) };
+    ? openM(m, { still: () => alive(m) && worn(m), el: "#b-fix", text: m.wear >= 1 ? T(`«${nm(m.type)}» è guasta e lavora al 30%: premi «Ripara».`, `«${nm(m.type)}» is broken and runs at 30%: press «Repair».`) : T(`«${nm(m.type)}» è consumata e lavora piano: premi «Ripara».`, `«${nm(m.type)}» is worn and runs slowly: press «Repair».`) })
+    : { wait: 1, mu: m.uid, still: () => alive(m) && worn(m), ring: ringOf(m), text: T(`«${nm(m.type)}» va riparata. Quando avrai ${m.fixCost()} π, toccala e premi «Ripara».`, `«${nm(m.type)}» needs repair. When you have ${m.fixCost()} π, tap it and press «Repair».`) };
   function energy() {
-    const wm = ms().filter(m => m.type === "mulino_vento" && worn(m)).sort((u, v) => v.wear - u.wear)[0]; if (wm) return fixAdv(wm);
-    const mills = ms().filter(m => m.type === "mulino_vento" && m.level < 10).sort((u, v) => u.level - v.level), low = mills[0];
+    const wm = lockFirst(ms().filter(m => m.type === "mulino_vento" && worn(m)).sort((u, v) => v.wear - u.wear))[0]; if (wm) return fixAdv(wm);
+    const mills = lockFirst(ms().filter(m => m.type === "mulino_vento" && m.level < 10).sort((u, v) => u.level - v.level)), low = mills[0];
     if (low && a.uiOn("upgrade") && S.pools.parti >= low.upCost() && (S.pools.parti < a.costOf("mulino_vento") || low.upCost() < a.costOf("mulino_vento") * 1.6))
-      return openM(low, { el: "#b-up", text: T("Premi «n + 1»: il Mulino produce più Energia.", "Press «n + 1»: the Windmill makes more Energy.") });
+      return openM(low, { still: upStill(low), el: "#b-up", text: T("Premi «n + 1»: il Mulino produce più Energia.", "Press «n + 1»: the Windmill makes more Energy.") });
     const r = place("mulino_vento", null, low); if (r) { r.sub = T("Le macchine sono senza Energia: serve un altro Mulino.", "Machines are out of Energy: build another Windmill."); return r; }
     return null;
   }
@@ -269,11 +287,13 @@
             if (st) { const r = drag(f, st); if (r) { r.text = T(`La Cassa si prende ${mn(i)} che serve qui. Taglia il nastro: trascina di nuovo il dito da «${nm(f.type)}» a «${nm(st.type)}».`, `The storage takes the ${mn(i)} needed here. Cut the belt: drag again from «${nm(f.type)}» to «${nm(st.type)}».`); r.sub = ""; return r; } }
           } }
         if (c.missK === i && String(c.idle).startsWith("manca") && a.uiOn("upgrade")) { // arriva, ma troppo poco: si potenzia chi lo porta (il piu' basso)
-          const wf = linksTo(c).filter(x => makes(x, i) && worn(x)).sort((u, w) => w.wear - u.wear)[0]; if (wf) return fixAdv(wf);
-          const fe = linksTo(c).filter(x => makes(x, i) && !x.idle && x.level < 10 && !upWait(x)).sort((u, w) => u.level - w.level)[0];
+          const wf = lockFirst(linksTo(c).filter(x => makes(x, i) && worn(x)).sort((u, w) => w.wear - u.wear))[0]; if (wf) return fixAdv(wf);
+          const lk = linksTo(c).find(x => x.uid === lockUid && makes(x, i) && upWait(x)); // appena cresciuta: si resta su di lei, non si salta a un'altra
+          if (lk) return { wait: 1, mu: lk.uid, still: () => alive(lk) && upWait(lk), ring: ringOf(lk), text: T(`«${nm(lk.type)}» è appena cresciuta: lasciala lavorare un momento.`, `«${nm(lk.type)}» just grew: let it work for a moment.`) };
+          const fe = lockFirst(linksTo(c).filter(x => makes(x, i) && (!x.idle || x.uid === lockUid) && x.level < 10 && !upWait(x)).sort((u, w) => u.level - w.level))[0];
           if (fe) upSeen.set(fe.uid, fe.level);
-          if (fe && S.pools.parti >= fe.upCost()) return openM(fe, { el: "#b-up", text: T(`«${nm(fe.type)}» lavora troppo piano: premi «n + 1», porterà più ${mn(i)}.`, `«${nm(fe.type)}» is slow: press «n + 1» so it brings more ${mn(i)}.`) });
-          if (fe && fe.level < 4) return { wait: 1, ring: ringOf(fe), text: T(`«${nm(fe.type)}» porta poco ${mn(i)}. Quando avrai ${fe.upCost()} π, tocca «${nm(fe.type)}» e premi «n + 1».`, `«${nm(fe.type)}» brings too little ${mn(i)}. When you have ${fe.upCost()} π, tap it and press «n + 1».`), sub: T("Intanto le macchine lavorano piano. Ora hai ", "Meanwhile the machines work slowly. You have ") + Math.floor(S.pools.parti) + " π" }; }
+          if (fe && S.pools.parti >= fe.upCost()) return openM(fe, { still: upStill(fe), el: "#b-up", text: T(`«${nm(fe.type)}» lavora troppo piano: premi «n + 1», porterà più ${mn(i)}.`, `«${nm(fe.type)}» is slow: press «n + 1» so it brings more ${mn(i)}.`) });
+          if (fe && fe.level < 4) return { wait: 1, mu: fe.uid, still: upStill(fe), ring: ringOf(fe), text: T(`«${nm(fe.type)}» porta poco ${mn(i)}. Quando avrai ${fe.upCost()} π, tocca «${nm(fe.type)}» e premi «n + 1».`, `«${nm(fe.type)}» brings too little ${mn(i)}. When you have ${fe.upCost()} π, tap it and press «n + 1».`), sub: T("Intanto le macchine lavorano piano. Ora hai ", "Meanwhile the machines work slowly. You have ") + Math.floor(S.pools.parti) + " π" }; }
         continue; }
       const s = near(suppliers(i).filter(x => x.face === c.face || x.type === "specchio"), c) || near(ms().filter(x => a.isStorage(x.type) && x.face === c.face && (x.bin[i] || 0) > 0), c);
       if (s) { const r = drag(s, c, i); if (r) return r; }
@@ -352,10 +372,10 @@
       }
       case "level": {
         if (v0 >= n0) return null;
-        const m = ms().filter(x => x.type === gl.machine && (!gl.on || dep(x.x, x.y) === gl.on) && (!gl.recipe || x.recipe === gl.recipe)).sort((u, w) => w.level - u.level)[0];
+        const m = lockFirst(ms().filter(x => x.type === gl.machine && (!gl.on || dep(x.x, x.y) === gl.on) && (!gl.recipe || x.recipe === gl.recipe)).sort((u, w) => w.level - u.level))[0];
         if (!m) return gl.recipe ? solveMake(gl.recipe, d) : place(gl.machine, gl.on);
-        if (S.pools.parti < m.upCost()) return { ring: ringOf(m), text: T(`Per «n + 1» servono ${m.upCost()} π. Aspetta che arrivino le Parti.`, `«n + 1» needs ${m.upCost()} π. Wait for the Parts.`) };
-        return openM(m, { el: "#b-up", text: T("Premi «n + 1» per far crescere la macchina.", "Press «n + 1» to grow the machine.") });
+        if (S.pools.parti < m.upCost()) return { wait: 1, mu: m.uid, still: upStill(m), ring: ringOf(m), text: T(`Per «n + 1» servono ${m.upCost()} π. Aspetta che arrivino le Parti.`, `«n + 1» needs ${m.upCost()} π. Wait for the Parts.`) };
+        return openM(m, { still: upStill(m), el: "#b-up", text: T("Premi «n + 1» per far crescere la macchina.", "Press «n + 1» to grow the machine.") });
       }
       case "run": {
         if (v0 >= n0) return null;
@@ -387,6 +407,18 @@
 
   // ---------------- DISEGNO DELLA GUIDA ----------------
   const stage = $("stage"), cv = $("c");
+  // 8/12: quando il giocatore agisce davvero su cio' che il consiglio indica
+  addEventListener("pointerdown", e => {
+    const adv = cur; cvDown = null; if (!adv) return;
+    if (adv.el) { const t = e.target; if ((t.closest && t.closest(adv.el)) || (pulsed && pulsed.contains(t))) hitAt = performance.now(); return; }
+    if (e.target === cv) cvDown = { x: e.clientX, y: e.clientY };
+  }, true);
+  addEventListener("pointerup", e => {
+    const adv = cur, d = cvDown; cvDown = null; if (!adv || !d) return;
+    const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10;
+    if (adv.drag) { const p = scr(adv.drag.a.x, adv.drag.a.y); if (moved && Math.hypot(d.x - p.x, d.y - p.y) < a.GRID * p.z) hitAt = performance.now(); }
+    else if (!moved && (adv.cell || adv.ring)) hitAt = performance.now(); // tocco (non trascinamento) sul foglio
+  }, true);
   const coach = document.createElement("div"); coach.id = "coach"; coach.hidden = true; coach.setAttribute("role", "status");
   coach.innerHTML = '<div class="c-ico">☞</div><div class="c-txt"></div><div class="c-btns"><button type="button" class="c-x">' + T("✕ Nascondi", "✕ Hide") + "</button></div>";
   stage.appendChild(coach);
@@ -413,7 +445,8 @@
     const h = Math.max(80, R.height - top - 20), w = Math.max(80, R.width - 40);
     let zt = Math.max(c.z, 0.5); if (span) zt = Math.max(0.15, Math.min(1.1, w / ((span.w + 1.6) * a.GRID), h / ((span.h + 1.6) * a.GRID)));
     const gx = x * a.GRID, gy = y * a.GRID - (top - 10) / 2 / zt; let i = 0;
-    const step = () => { i++; c.x += (gx - c.x) * 0.2; c.y += (gy - c.y) * 0.2; c.z += (zt - c.z) * 0.2; if (i < 30) requestAnimationFrame(step); };
+    const t0 = performance.now();
+    const step = () => { if (userAct > t0) return; i++; c.x += (gx - c.x) * 0.2; c.y += (gy - c.y) * 0.2; c.z += (zt - c.z) * 0.2; if (i < 30) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   }
   function setPulse(e) { if (pulsed === e) return; if (pulsed) pulsed.classList.remove("c-pulse"); pulsed = e; if (e) e.classList.add("c-pulse"); }
@@ -431,13 +464,16 @@
     if (want) { // un consiglio mostrato resta finche' il giocatore non lo esegue (o al massimo HOLD); poi una breve pausa prima del prossimo
       let nx = advise(); const now = performance.now(), nid = idOf(nx);
       if (shown && nid !== idOf(shown)) {
-        const acted = userAct > shownAt + 600;
-        if (acted && !shown.prep && !shown.wait) { shown = null; if (helpOn && helpPaid) { helpOn = false; helpPaid = false; } else gapUntil = now + (BOT ? 0 : GAP); if (!BOT) { hideCoach(); return; } }
-        else if (!acted && !shown.wait && now - shownAt < HOLD) nx = shown;
+        const acted = shown.prep && shown.mu !== undefined ? S.selected === shown.mu : hitAt > shownAt + 600, same = shown.mu !== undefined && nx.mu === shown.mu;
+        const keep = shown.still ? shown.still() : null; // la macchina indicata ha ancora bisogno di quell'azione?
+        if (same) {} // stessa macchina, passo successivo (es. scheda aperta -> pulsante): si va avanti
+        else if (acted && !shown.prep && !shown.wait) { shown = null; if (helpOn && helpPaid) { helpOn = false; helpPaid = false; } else gapUntil = now + (BOT ? 0 : GAP); if (!BOT) { hideCoach(); return; } }
+        else if (keep === true && !acted && !shown.wait) nx = shown; // resta sulla stessa macchina finche' serve, senza scadenza
+        else if (keep === null && !acted && !shown.wait && now - shownAt < HOLD) nx = shown;
         else if (helpOn && helpPaid && !shown.prep && !shown.wait) { shown = null; helpOn = false; helpPaid = false; if (!BOT) { hideCoach(); return; } } // consiglio richiesto scaduto: non ne parte un altro da solo
       }
       if (!shown || idOf(nx) !== idOf(shown)) shownAt = now;
-      shown = nx; held = nx;
+      shown = nx; held = nx; if (nx && nx.mu !== undefined) { lockUid = nx.mu; lockStep = S.step; } else if (lockStep !== S.step) lockUid = -1;
     } else shown = null;
     if (!want) { window.__guida.act = { kind: "off" }; if (coachShown) { coach.hidden = true; document.body.classList.remove("coach-on"); hideMarks(); coachShown = false; renderTabs(); } return; }
     const adv = cur = held;
