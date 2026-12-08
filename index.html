@@ -1712,8 +1712,8 @@ function startIntro(hasSave) {
   Music.play(); // se il browser lo permette parte subito; altrimenti al primo tocco in qualunque punto
   const first = () => { if (!$("intro").classList.contains("out")) Music.play(); }; window.addEventListener("pointerdown", first, { once: true, capture: true });
   const placeSkip = () => { const sk = $("in-skip"), r = $("tab-rank"); if (sk.hidden || !r) return; const rr = r.getBoundingClientRect(); if (!rr.height) return; // sotto i due pulsanti a sinistra
-    // 8/12: a DESTRA del pulsantino Classifica, sulla stessa riga: non copre il pallino verde della legenda (che sta sotto)
-    sk.style.left = (rr.right + 8) + "px"; sk.style.top = (rr.top + (rr.height - sk.offsetHeight) / 2) + "px"; };
+    // 8/12 (utente): SOTTO il pallino verde della legenda, che sta subito sotto Classifica: non copre nulla
+    sk.style.left = Math.max(4, rr.left) + "px"; sk.style.top = (rr.bottom + 8 + 24 + 8) + "px"; };
   placeSkip(); setTimeout(placeSkip, 300); setTimeout(placeSkip, 1500); window.addEventListener("resize", placeSkip);
   $("in-skip").onclick = () => { $("in-skip").hidden = true; stage = 2; if (!AV.name) askAvatar(enter); else enter(); }; // 4/12: Skip salta subito l'intro
   go.onclick = () => {
