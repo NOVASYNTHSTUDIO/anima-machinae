@@ -1029,7 +1029,7 @@ const Snd = (() => {
 })();
 
 // ---------------- DISEGNO: sanguigna su papiro ----------------
-const cv = document.getElementById("c"), g = cv.getContext("2d");
+const cv = document.getElementById("c"); let g = cv.getContext("2d");
 let W = 0, H = 0, DPR = 1;
 const cam = { x: 0, y: 40, z: 1 };
 const INK = ["#9a3a20", "#f0dcc4"], SOFT = ["rgba(154,58,32,0.32)", "rgba(240,220,196,0.3)"];
@@ -1201,6 +1201,15 @@ function moduleFrame(m, d, cat, ink, GA, f) {
     else for (let i = -5; i <= 5; i++) { const t = i * (H - 16) / 5, l = i % 5 ? 3 : 6; g.moveTo(t, -H); g.lineTo(t, -H - l); g.moveTo(t, H); g.lineTo(t, H + l); g.moveTo(-H, t); g.lineTo(-H - l, t); g.moveTo(H, t); g.lineTo(H + l, t); }
     g.stroke(); }
   if (k >= 7) { path(-5); g.lineWidth = 0.8; g.strokeStyle = "rgba(190,150,60,0.75)"; g.stroke(); g.strokeStyle = ink; }
+}
+// 8/12: disegno di una macchina su una tela a parte (popup "Nuova macchina"); stesso disegno del foglio
+const IMG_CACHE = {};
+function machineImg(type, S2 = 240) {
+  if (IMG_CACHE[type]) return IMG_CACHE[type]; const d = defOf(type); if (!d) return "";
+  const c = document.createElement("canvas"); c.width = c.height = S2; const g0 = g; g = c.getContext("2d");
+  try { const cat = isStorage(type) ? "magazzino" : d.category; g.translate(S2 / 2, S2 / 2); g.strokeStyle = INK[0];
+    drawDis(DIS[type] || DIS.cassa, { phase: 0, level: 10, type }, S2 * 0.36, INK[0], FILL[cat] || FILL.lavorazione, 1, 0); } catch (e) {}
+  g = g0; return (IMG_CACHE[type] = c.toDataURL());
 }
 function drawMachine(m, now, GA0 = 1) {
   const WA = isStorage(m.type) ? 1 : 1 - 0.85 * Math.min(1, Math.max(0, m.wear || 0)); // usura: da 100% a 15% di opacita', mai sotto
@@ -2504,7 +2513,7 @@ generateWorld(1508);
     b.style.background = n ? "#1e8c3c" : "rgba(250,242,222,0.96)"; b.textContent = n ? (n > 9 ? "9+" : n) : "";
     b.title = T("Legenda dei colori e consiglio del giorno", "Colour legend and tip of the day"); place(); }, 1000);
 })();
-window.__am = { fastK, novOn, rebuild, NOVITA, Snd, markOf, spentOf, refundOf, place, link, machinesDef,  saveGame, Music, materials, pools, capOf, energyCap, windShare, partiRate, inSheet, META, meritNow, seedGain, sheetR, costOf, rebirth, S, Snd, stopCam: () => { camGoal = null; }, fitAll, focusMachine, place, link, unlink, assignAutoma, tick, showPanel, cam, recomputePsi, energyBalance, goalProgress, PROG, GRID, defOf, recipesOn, recipesFor, matOn, uiOn, isStorage, machineAt, EXTRACT, goalProgress0, linkedOut, key, partiRate, LANG, MAC }; // + aiuti per la guida (interfaccia 3/12) // aggancio per test e screenshot
+window.__am = { machineImg, fastK, novOn, rebuild, NOVITA, Snd, markOf, spentOf, refundOf, place, link, machinesDef,  saveGame, Music, materials, pools, capOf, energyCap, windShare, partiRate, inSheet, META, meritNow, seedGain, sheetR, costOf, rebirth, S, Snd, stopCam: () => { camGoal = null; }, fitAll, focusMachine, place, link, unlink, assignAutoma, tick, showPanel, cam, recomputePsi, energyBalance, goalProgress, PROG, GRID, defOf, recipesOn, recipesFor, matOn, uiOn, isStorage, machineAt, EXTRACT, goalProgress0, linkedOut, key, partiRate, LANG, MAC }; // + aiuti per la guida (interfaccia 3/12) // aggancio per test e screenshot
 const resumed = loadGame(); if (!resumed) scaleStart(); setTimeout(updateRebuildBtn, 300); updateSheet(); layoutUi(); startIntro(resumed);
 resize(); if (W < 640 && !resumed) { cam.z = 0.6; cam.x = 0; cam.y = 0; } buildPalette(); applyUi(); updateHud();
 let acc = 0, lastT = performance.now(), hudT = 0;
