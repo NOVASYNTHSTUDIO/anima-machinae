@@ -1712,8 +1712,8 @@ function startIntro(hasSave) {
   Music.play(); // se il browser lo permette parte subito; altrimenti al primo tocco in qualunque punto
   const first = () => { if (!$("intro").classList.contains("out")) Music.play(); }; window.addEventListener("pointerdown", first, { once: true, capture: true });
   const placeSkip = () => { const sk = $("in-skip"), r = $("tab-rank"); if (sk.hidden || !r) return; const rr = r.getBoundingClientRect(); if (!rr.height) return; // sotto i due pulsanti a sinistra
-    const top = rr.bottom + 8; // esattamente sotto i due pulsanti (sopra il pallino della legenda finché c'è l'intro)
-    sk.style.left = Math.max(4, rr.left) + "px"; sk.style.top = top + "px"; };
+    // 8/12: a DESTRA del pulsantino Classifica, sulla stessa riga: non copre il pallino verde della legenda (che sta sotto)
+    sk.style.left = (rr.right + 8) + "px"; sk.style.top = (rr.top + (rr.height - sk.offsetHeight) / 2) + "px"; };
   placeSkip(); setTimeout(placeSkip, 300); setTimeout(placeSkip, 1500); window.addEventListener("resize", placeSkip);
   $("in-skip").onclick = () => { $("in-skip").hidden = true; stage = 2; if (!AV.name) askAvatar(enter); else enter(); }; // 4/12: Skip salta subito l'intro
   go.onclick = () => {
@@ -2355,11 +2355,16 @@ generateWorld(1508);
     + `<span style="color:#cda014">●</span> ${T("Giallo: non serve più agli obiettivi, ma può ancora dare Parti, Energia o Spirito.", "Yellow: no longer needed for objectives, but it can still give Parts, Energy or Spirit.")}<br>`
     + `${T("Senza colore: serve ancora, anche più avanti.", "No colour: still needed, also later on.")}<br><br>`
     + `<b>💡 ${T("Consiglio del giorno", "Tip of the day")}</b><br>${tip()}`; };
-  b.onclick = e => { e.stopPropagation(); box.hidden = !box.hidden; if (!box.hidden) fill(); };
+  b.onclick = e => { e.stopPropagation(); box.hidden = !box.hidden; if (!box.hidden) { place(); fill(); } };
+  // 8/12: il pallino sta sempre subito SOTTO il pulsantino Classifica (anche su telefoni dove i pulsanti sono piu' in basso), mai nascosto
+  const place = () => { const r = $("tab-rank"), rr = r && r.getBoundingClientRect(); if (!rr || !rr.height) return;
+    const top = Math.round(rr.bottom + 8), left = Math.round(rr.left + (rr.width - 24) / 2);
+    b.style.top = top + "px"; b.style.left = left + "px"; box.style.top = (top + 32) + "px"; };
+  place(); setTimeout(place, 300); setTimeout(place, 1500); window.addEventListener("resize", place);
   box.onclick = () => { box.hidden = true; };
   setInterval(() => { let n = 0; for (const m of S.machines.values()) if (onFace(m, S.face) && markOf(m) === "verde") n++;
     b.style.background = n ? "#1e8c3c" : "rgba(250,242,222,0.96)"; b.textContent = n ? (n > 9 ? "9+" : n) : "";
-    b.title = T("Legenda dei colori e consiglio del giorno", "Colour legend and tip of the day"); }, 1000);
+    b.title = T("Legenda dei colori e consiglio del giorno", "Colour legend and tip of the day"); place(); }, 1000);
 })();
 window.__am = { markOf, spentOf, refundOf, place, link, machinesDef,  saveGame, Music, materials, pools, capOf, energyCap, windShare, partiRate, inSheet, META, meritNow, seedGain, sheetR, costOf, rebirth, S, Snd, stopCam: () => { camGoal = null; }, fitAll, focusMachine, place, link, unlink, assignAutoma, tick, showPanel, cam, recomputePsi, energyBalance, goalProgress, PROG, GRID, defOf, recipesOn, recipesFor, matOn, uiOn, isStorage, machineAt, EXTRACT, goalProgress0, linkedOut, key, partiRate, LANG, MAC }; // + aiuti per la guida (interfaccia 3/12) // aggancio per test e screenshot
 const resumed = loadGame(); if (!resumed) scaleStart(); updateSheet(); layoutUi(); startIntro(resumed);
