@@ -253,7 +253,7 @@
     const f = s.type === "specchio" ? c.face : s.face, fl = flipFor(f, nm(c.type)); if (fl) return fl;
     return { drag: { a: { x: s.x, y: s.y }, b: { x: c.x, y: c.y } }, text: T(`Trascina il dito da «${nm(s.type)}» a «${nm(c.type)}»: nasce un nastro.`, `Drag your finger from «${nm(s.type)}» to «${nm(c.type)}»: a belt is born.`), sub: mat ? T("Porta " + mn(mat) + ".", "It carries " + mn(mat) + ".") : "" };
   }
-  // 8/12: macchina guasta o molto usurata -> prima si ripara, «Aggiungi un'unità» solo se e' sana
+  // 8/12: macchina guasta o molto usurata -> prima si ripara, «+1 unità» solo se e' sana
   const worn = m => a.uiOn("tau") && m.wear >= 0.5;
   const alive = m => S.machines.has(m.uid);
   const lockFirst = list => { const i = list.findIndex(m => m.uid === lockUid); if (i > 0) list.unshift(list.splice(i, 1)[0]); return list; }; // la macchina gia' indicata resta la prima scelta
@@ -265,7 +265,7 @@
     const wm = lockFirst(ms().filter(m => m.type === "mulino_vento" && worn(m)).sort((u, v) => v.wear - u.wear))[0]; if (wm) return fixAdv(wm);
     const mills = lockFirst(ms().filter(m => m.type === "mulino_vento" && m.level < 10).sort((u, v) => u.level - v.level)), low = mills[0];
     if (low && a.uiOn("upgrade") && S.pools.parti >= low.upCost() && (S.pools.parti < a.costOf("mulino_vento") || low.upCost() < a.costOf("mulino_vento") * 1.6))
-      return openM(low, { still: upStill(low), el: "#b-up", text: T("Premi «Aggiungi un'unità»: il Mulino produce più Energia.", "Press «Add a unit»: the Windmill makes more Energy.") });
+      return openM(low, { still: upStill(low), el: "#b-up", text: T("Premi «+1 unità»: il Mulino produce più Energia.", "Press «+1 unit»: the Windmill makes more Energy.") });
     const r = place("mulino_vento", null, low); if (r) { r.sub = T("Le macchine sono senza Energia: serve un altro Mulino.", "Machines are out of Energy: build another Windmill."); return r; }
     return null;
   }
@@ -307,8 +307,8 @@
           if (lk) return { wait: 1, mu: lk.uid, still: () => alive(lk) && upWait(lk), ring: ringOf(lk), text: T(`«${nm(lk.type)}» è appena cresciuta: lasciala lavorare un momento.`, `«${nm(lk.type)}» just grew: let it work for a moment.`) };
           const fe = lockFirst(linksTo(c).filter(x => makes(x, i) && (!x.idle || x.uid === lockUid) && x.level < 10 && !upWait(x)).sort((u, w) => u.level - w.level))[0];
           if (fe) upSeen.set(fe.uid, fe.level);
-          if (fe && S.pools.parti >= fe.upCost()) return openM(fe, { still: upStill(fe), el: "#b-up", text: T(`«${nm(fe.type)}» lavora troppo piano: premi «Aggiungi un'unità», porterà più ${mn(i)}.`, `«${nm(fe.type)}» is slow: press «Add a unit» so it brings more ${mn(i)}.`) });
-          if (fe && fe.level < 4) return { wait: 1, mu: fe.uid, still: upStill(fe), ring: ringOf(fe), text: T(`«${nm(fe.type)}» porta poco ${mn(i)}. Quando avrai ${fe.upCost()} π, tocca «${nm(fe.type)}» e premi «Aggiungi un'unità».`, `«${nm(fe.type)}» brings too little ${mn(i)}. When you have ${fe.upCost()} π, tap it and press «Add a unit».`), sub: T("Intanto le macchine lavorano piano. Ora hai ", "Meanwhile the machines work slowly. You have ") + Math.floor(S.pools.parti) + " π" }; }
+          if (fe && S.pools.parti >= fe.upCost()) return openM(fe, { still: upStill(fe), el: "#b-up", text: T(`«${nm(fe.type)}» lavora troppo piano: premi «+1 unità», porterà più ${mn(i)}.`, `«${nm(fe.type)}» is slow: press «+1 unit» so it brings more ${mn(i)}.`) });
+          if (fe && fe.level < 4) return { wait: 1, mu: fe.uid, still: upStill(fe), ring: ringOf(fe), text: T(`«${nm(fe.type)}» porta poco ${mn(i)}. Quando avrai ${fe.upCost()} π, tocca «${nm(fe.type)}» e premi «+1 unità».`, `«${nm(fe.type)}» brings too little ${mn(i)}. When you have ${fe.upCost()} π, tap it and press «+1 unit».`), sub: T("Intanto le macchine lavorano piano. Ora hai ", "Meanwhile the machines work slowly. You have ") + Math.floor(S.pools.parti) + " π" }; }
         continue; }
       const s = near(suppliers(i).filter(x => x.face === c.face || x.type === "specchio"), c) || near(ms().filter(x => a.isStorage(x.type) && x.face === c.face && (x.bin[i] || 0) > 0), c);
       if (s) { const r = drag(s, c, i); if (r) return r; }
@@ -389,8 +389,8 @@
         if (v0 >= n0) return null;
         const m = lockFirst(ms().filter(x => x.type === gl.machine && (!gl.on || dep(x.x, x.y) === gl.on) && (!gl.recipe || x.recipe === gl.recipe)).sort((u, w) => w.level - u.level))[0];
         if (!m) return gl.recipe ? solveMake(gl.recipe, d) : place(gl.machine, gl.on);
-        if (S.pools.parti < m.upCost()) return { wait: 1, mu: m.uid, still: upStill(m), ring: ringOf(m), text: T(`Per «Aggiungi un'unità» servono ${m.upCost()} π. Aspetta che arrivino le Parti.`, `«Add a unit» needs ${m.upCost()} π. Wait for the Parts.`) };
-        return openM(m, { still: upStill(m), el: "#b-up", text: T("Premi «Aggiungi un'unità» per far crescere la macchina.", "Press «Add a unit» to grow the machine.") });
+        if (S.pools.parti < m.upCost()) return { wait: 1, mu: m.uid, still: upStill(m), ring: ringOf(m), text: T(`Per «+1 unità» servono ${m.upCost()} π. Aspetta che arrivino le Parti.`, `«+1 unit» needs ${m.upCost()} π. Wait for the Parts.`) };
+        return openM(m, { still: upStill(m), el: "#b-up", text: T("Premi «+1 unità» per far crescere la macchina.", "Press «+1 unit» to grow the machine.") });
       }
       case "run": {
         if (v0 >= n0) return null;
