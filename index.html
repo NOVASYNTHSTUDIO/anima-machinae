@@ -1552,7 +1552,9 @@ function endPtr(e) {
   if (!press) return; const w = toWorld(...P(e)), c = cellOf(w), target = machineAt(c.x, c.y);
   if (press.from && press.moved && target && target !== press.from) { if (link(press.from.uid, target.uid)) flash("Collegato: " + press.from.def.name + " → " + target.def.name); else { unlink(press.from.uid, target.uid); Snd.link(); flash("Nastro tagliato: " + press.from.def.name + " → " + target.def.name); } }
   else if (!press.moved) {
-    if (target) showPanel(target);
+    if (target) { // 8/12: tocco sulla macchina gia' scelta = chiude la scheda se aperta, la riapre se chiusa
+      const gp = window.__guidaPanel;
+      if (gp && S.selected === target.uid) { if (gp.isOpen()) gp.close(); else gp.open(); } else showPanel(target); }
     else { const cst = defOf(S.selectedType) ? costOf(S.selectedType) : 0, m = place(S.selectedType, c.x, c.y); if (m) { undoOffer(m, cst); const dep = S.deposits.get(key(c.x, c.y)); if (m.def.category === "estrazione" && !dep) flash("Una macchina d'estrazione va posata su un giacimento."); } }
   }
   press = null; dragLine = null;
