@@ -585,7 +585,10 @@
 
   // ---------------- FESTA PER L'OBIETTIVO COMPIUTO ----------------
   let lastStep = S.step, toastT = 0;
-  function showToast(h) { toast.innerHTML = h; toast.hidden = true; void toast.offsetWidth; toast.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => toast.hidden = true, 3300); }
+  function showToast(h) { toast.innerHTML = h;
+  { const sg = document.getElementById("stage"), q = sg && sg.getBoundingClientRect(); // 8/12: il popup "Aiuto: −π" va in BASSO sul foglio, cosi' non copre la scheda del consiglio (che sta in alto)
+    if (q && q.height > 200) { toast.style.top = Math.round(q.bottom - 60) + "px"; toast.style.transform = "translate(-50%, -100%)"; } else { toast.style.top = ""; toast.style.transform = ""; } }
+    toast.hidden = true; void toast.offsetWidth; toast.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => toast.hidden = true, 3300); }
   function celebrate(i) {
     const st = a.PROG.steps[i]; if (!st) return;
     const stars = (S.stars || [])[i] || 1, u = st.unlock || {};
