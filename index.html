@@ -243,6 +243,7 @@ body.verso #dock { background: #2e2123; } body.verso .card { background: rgba(58
       <div class="grid">
         <button id="b-fit">Campo intero</button>
         <button id="b-reborn">✦ Rinascita</button>
+        <button id="b-rebuild" hidden>🔁 Ricostruisci</button>
         <button id="b-sound">🔇 Suono spento</button>
         <button id="b-flip">Gira il foglio</button>
         <button id="b-borrow">Prendi 30 s dal futuro</button>
@@ -308,6 +309,7 @@ body.verso #dock { background: #2e2123; } body.verso .card { background: rgba(58
   <div class="rb-row"><span>Semi di Spirito</span><b id="rb-seeds"></b></div>
   <div class="rb-row"><span>Se rinasci ora ricevi</span><b id="rb-gain"></b></div>
   <p class="rb-note" id="rb-note"></p>
+  <div id="rb-nov" class="rb-note"></div>
   <div id="rb-gifts"></div>
   <div class="grid"><button id="rb-go">Brucia il foglio e rinasci</button><button id="rb-close">Chiudi</button></div>
 </div>
@@ -367,7 +369,8 @@ const EN_PHRASES = [
  ["serve un foglio con Merito", "you need a sheet with Merit"], ["(al massimo un grado in più per rinascita)", "(at most one rank more per rebirth)"], ["Per salire a", "To rise to"],
  ["Il prossimo foglio:", "Next sheet:"], ["celle di lato all'inizio, macchine", "cells per side at the start, machines"], ["produzione e", "production and"], ["costo", "cost"],
  ["Tutte le macchine producono +25% per livello del dono", "All machines produce +25% per gift level"], ["Mulini, caldaie e generatori danno +25% di Energia per livello", "Windmills, boilers and generators give +25% Energy per level"],
- ["Ogni foglio nuovo comincia con più Parti, il doppio per livello", "Every new sheet starts with more Parts, double per level"], ["parti all'inizio", "parts at the start"],
+ ["Ogni foglio nuovo comincia con più Parti, il doppio per livello", "Every new sheet starts with more Parts, double per level"],
+ ["Le macchine si consumano il 15% in meno per livello del dono", "Machines wear out 15% less per gift level"], ["I nastri portano il 25% di materiale in più per livello del dono", "Belts carry 25% more material per gift level"], ["Ingranaggio", "Gear"], ["Nastro", "Belt"], ["usura", "wear"], ["nastri", "belts"], ["parti all'inizio", "parts at the start"],
  ["Prendi per", "Take for"], ["Dono preso:", "Gift taken:"], ["Ora:", "Now:"], ["nessuno", "none"], ["Mano", "Hand"], ["Vento", "Wind"], ["Memoria", "Memory"],
  ["Sei salito di grado:", "You rose in rank:"], ["Usa i Doni per il nuovo foglio.", "Use the Gifts for the new sheet."], ["Semi di Spirito", "Spirit Seeds"], ["i Doni", "the Gifts"], ["Doni", "Gifts"], ["Grado:", "Rank:"], ["Grado", "Rank"],
  // gradi e anzianita'
@@ -482,7 +485,7 @@ function tabStop() {
   try { if (typeof Music !== "undefined") Music.fade(1); } catch (e) {}
 }
 window.addEventListener("storage", e => { if (e.key === TAB_KEY && e.newValue && e.newValue !== TAB_ID) tabStop(); });
-const META = (() => { const d = { seeds: 0, rebirths: 0, gifts: { mano: 0, vento: 0, memoria: 0 }, bestStep: 0, grade: 0, bestMerit: 0, playTime: 0, senior: 0 };
+const META = (() => { const d = { seeds: 0, rebirths: 0, gifts: { mano: 0, vento: 0, memoria: 0, ingranaggio: 0, nastro: 0 }, bestStep: 0, grade: 0, bestMerit: 0, playTime: 0, senior: 0 };
   try { const o = JSON.parse(localStorage.getItem(META_KEY) || "null"); if (o) return { ...d, ...o, gifts: { ...d.gifts, ...(o.gifts || {}) } }; } catch (e) {} return d; })();
 // CONVERSIONE dei salvataggi di prima (24 gradi, 10 tappe d'Arca): ogni foglio gia' bruciato vale la percentuale
 // d'Arca che aveva costruito (META.ark[k], 0..100). Niente va perso: semi, doni, rinascite, premium e partita restano.
@@ -492,6 +495,8 @@ function saveMeta() { if (!tabOwner()) return; try { localStorage.setItem(META_K
 const GIFTS = {
   mano:    { name: "Mano", base: 10, desc: "Tutte le macchine producono +25% per livello del dono", fx: n => "×" + Math.pow(1.25, n).toFixed(2) + " produzione" },
   vento:   { name: "Vento", base: 8, desc: "Mulini, caldaie e generatori danno +25% di Energia per livello", fx: n => "×" + Math.pow(1.25, n).toFixed(2) + " energia" },
+  ingranaggio: { name: "Ingranaggio", base: 8, req: "ingranaggio", desc: "Le macchine si consumano il 15% in meno per livello del dono", fx: n => "×" + Math.pow(0.85, n).toFixed(2) + " usura" },
+  nastro:  { name: "Nastro", base: 8, req: "nastro", desc: "I nastri portano il 25% di materiale in più per livello del dono", fx: n => "×" + Math.pow(1.25, n).toFixed(2) + " nastri" },
   memoria: { name: "Memoria", base: 6, desc: "Ogni foglio nuovo comincia con più Parti, il doppio per livello", fx: n => "+" + startParti(n) + " parti all'inizio" },
 };
 const giftCost = id => GIFTS[id].base * Math.pow(2.5, META.gifts[id]);
@@ -509,9 +514,11 @@ function ageTick(dt) {
 }
 // MEMORIA DELLE RINASCITE (logica incrementale): ogni rinascita lascia un bonus di produzione PER SEMPRE che cresce
 // molto con il compito raggiunto: +0,6·(k/100)^2,5 -> rinascendo al 20 circa +1%, al 50 +11%, all'80 +34%, al 100 +60%.
-function rebirthBonus(k) { return 0.6 * Math.pow(Math.min(100, k) / 100, 2.5); }
+function rebirthBonus(k) { return 0.6 * Math.pow(Math.min(100, k) / 100, 2.5); } // vecchia formula: serve solo a convertire i salvataggi di prima
+function rebirthBonusNew(k) { return 0.6 * Math.pow(Math.min(100, k) / 100, 1.5); } // 8/12: rinascere presto conviene di piu' (20 -> +5%, 50 -> +21%, 100 -> +60%)
 const rebirthMult = () => 1 + (META.rbBonus || 0);
-const manoMult = () => Math.pow(1.25, META.gifts.mano) * rebirthMult() * (META.premium && META.premium.raddoppio_permanente ? 2 : 1), ventoMult = () => Math.pow(1.25, META.gifts.vento) * (1 + ((META.ev && META.ev.bonus && META.ev.bonus.energia) || 0));
+const noGifts = () => META.chal === "nodoni", chalMult = () => 1 + 0.1 * Object.keys(META.chalDone || {}).length;
+const manoMult = () => (noGifts() ? 1 : Math.pow(1.25, META.gifts.mano)) * chalMult() * rebirthMult() * (META.premium && META.premium.raddoppio_permanente ? 2 : 1), ventoMult = () => (noGifts() ? 1 : Math.pow(1.25, META.gifts.vento)) * (META.chal === "vento" ? 0.5 : 1) * (1 + ((META.ev && META.ev.bonus && META.ev.bonus.energia) || 0));
 // ---- GRADI: otto ordini, ognuno di 100 livelli. Il livello e' l'obiettivo raggiunto nel foglio ("Novizius Carbonis 53").
 // Si passa all'ordine successivo ogni 10 pezzi d'Arca: l'Arca ha 80 pezzi, compiuta solo a Illuminatus Lumenarca 100. ----
 const ORDERS = [
@@ -520,6 +527,20 @@ const ORDERS = [
   ["Filosofarca Temporis", "filosofo del tempo"], ["Illuminatus Lumenarca", "illuminato"]];
 const GRADE_MIN = [0, 400, 800, 1400, 2200, 3200, 4600, 6500, 9000, 12000, 16000, 21000, 27000, 34000, 42000, 52000, 64000, 78000, 95000, 115000, 140000, 170000, 200000, 225000];
 const ARK_PIECES = 80, PER_ORDER = 10;
+// 8/12 NOVITA': ogni tratto d'Arca costruito (META.arkP, centesimi di pezzo) apre una cosa nuova. Niente si ricalcola: si guarda solo l'Arca gia' fatta.
+const NOVITA = [
+  { id: "ricostruisci", at: 30, it: "Ricostruisci: rimetti con un tocco le macchine e i nastri del foglio di prima", en: "Rebuild: put back the previous sheet's machines and belts with one tap" },
+  { id: "ingranaggio", at: 80, it: "Nuovo Dono: Ingranaggio, le macchine si consumano meno", en: "New Gift: Gear, machines wear out less" },
+  { id: "auto", at: 150, it: "Ricostruisci automatico: lo schema di prima si rimette da solo quando hai le Parti", en: "Auto rebuild: the previous layout puts itself back when you have the Parts" },
+  { id: "nastro", at: 250, it: "Nuovo Dono: Nastro, i nastri portano di più", en: "New Gift: Belt, belts carry more" },
+  { id: "sfide", at: 400, it: "Le Sfide: un foglio con una regola dura e un premio per sempre", en: "Challenges: a sheet with a hard rule and a permanent reward" },
+  { id: "livelli", at: 600, it: "Ricostruisci rimette anche le unità delle macchine (pagando le Parti)", en: "Rebuild also restores machine units (paying the Parts)" },
+  { id: "veloce20", at: 1000, it: "Inizio veloce più lungo: fino all'obiettivo 20", en: "Longer fast start: up to objective 20" }];
+const novOn = id => { const v = NOVITA.find(n => n.id === id); return !!v && (META.arkP || 0) >= v.at; };
+const novTxt = v => LANG === "en" ? v.en : v.it, pezzi = p => (p / 100).toFixed(2).replace(".", LANG === "en" ? "." : ",");
+const SFIDE = { vento: { it: "Vento debole: mulini, caldaie e generatori danno metà Energia", en: "Weak wind: windmills, boilers and generators give half Energy" },
+  nodoni: { it: "Senza Doni: i Doni non valgono in questo foglio", en: "No Gifts: Gifts do not count in this sheet" } };
+const SFIDA_GOAL = 30; // premio: +10% di produzione per sempre per ogni Sfida vinta (una volta sola)
 // META.arkP: Arca costruita in centesimi di pezzo (0..8000). Rinascere all'obiettivo k aggiunge k centesimi (k% di un pezzo).
 const orderOf = p => Math.min(ORDERS.length - 1, Math.floor(p / (100 * PER_ORDER)));
 const levelName = (p, lvl) => ORDERS[orderOf(p)][0] + " " + Math.max(1, Math.min(100, lvl));
@@ -533,6 +554,9 @@ const TIER = () => Math.min(12, META.rebirths);
 // RITMO (30/11, richiesta utente): stessa identica struttura, ma TUTTA la produzione (energia, estrazione, cottura,
 // raffinazione, nastri, rendita di parti, usura) scorre 10 volte piu' lenta. Le stelle hanno tempi 10 volte piu' lunghi.
 const SLOW = 10;
+// 8/12 GIOCABILITA': i primi obiettivi di ogni foglio scorrono piu' veloci in tempo reale (x3 fino al 10, x2 fino al 15).
+// In tempo di gioco tutto resta identico: stelle, Merito, Semi e classifica non cambiano.
+const fastK = () => window.__fastOff ? 1 : S.step < 10 ? 3 : S.step < (novOn("veloce20") ? 20 : 15) ? 2 : 1;
 const K_PROD = 1.5, K_COST = 1.6, K_GOAL = 1.4, K_GROW = 1.15; // K_GROW: ogni copia della stessa macchina costa il 15% in piu'
 const tierProd = () => Math.pow(K_PROD, TIER()), tierCost = () => Math.pow(K_COST, TIER()), tierGoal = () => Math.pow(1.55, TIER() * (0.25 + 0.75 * Math.min(1, S.step / 100))); // primi obiettivi sempre piu' facili, ultimi sempre piu' esigenti
 // il foglio: un quadrato di raggio R celle; si srotola di una cella ogni 4 obiettivi e di due a ogni rinascita
@@ -745,7 +769,7 @@ function transfer(dt) {
   }
   for (const l of order) {
     const a = S.machines.get(l.from), b = S.machines.get(l.to); if (!a || !b) continue;
-    let budget = (linksDef[l.type].speed || 4) * dt / SLOW * tierProd() * (a.batch ? Math.sqrt(a.batch()) : 1); // nastri piu' rapidi nei fogli nuovi e per le macchine potenziate
+    let budget = (linksDef[l.type].speed || 4) * dt / SLOW * tierProd() * (noGifts() ? 1 : Math.pow(1.25, META.gifts.nastro || 0)) * (a.batch ? Math.sqrt(a.batch()) : 1); // nastri piu' rapidi nei fogli nuovi e per le macchine potenziate
     const src = isStorage(a.type) ? a.bin : a.bout;
     for (const k in src) {
       if (budget <= 0) break; if (src[k] <= 0 || !accepts(b, k)) continue;
@@ -802,7 +826,7 @@ function assignAutoma(m) {
   S.pools.automi -= 1; m.automi++; return true;
 }
 function tick(dt) {
-  ageTick(dt);
+  ageTick(dt / fastK());
   { let need = 0, gen = 0; for (const m of S.machines.values()) { if (isStorage(m.type)) continue; const e = m.energyPerSec(); if (e > 0) need += e * (m.idle.startsWith("manca") ? 0.2 : 1); else if (e < 0) gen += genRate(m); }
     S.powerK = need > 0 ? Math.max(0, Math.min(1, (S.pools.energia / 2 + gen) / need)) : 1; } // riserva per 2 s + produzione / domanda
   { const t = (S.simT || 0); S.wind = Math.max(0.15, Math.min(1.4, 0.8 + 0.35 * Math.sin(t / 37) + 0.2 * Math.sin(t / 11.3 + 1) + 0.08 * Math.sin(t * 0.9))); } // il vento cambia
@@ -810,7 +834,7 @@ function tick(dt) {
   const w = workers(); if (w) { const food = 0.1 * w * dt; S.fed = S.pools.cibo >= food; if (S.fed) S.pools.cibo -= food; }
   for (const m of S.machines.values()) {
     if (S.deposits.get(key(m.x, m.y)) === "cronite") m.tau = Math.min(m.tau, 0.5);
-    if (uiOn("tau") && m.idle === "" && !isStorage(m.type)) m.wear = Math.min(1, m.wear + 0.0008 * m.tau * m.tau * dt / SLOW); // l'usura arriva col tempo locale
+    if (uiOn("tau") && m.idle === "" && !isStorage(m.type)) m.wear = Math.min(1, m.wear + 0.0008 * m.tau * m.tau * dt / SLOW * (noGifts() ? 1 : Math.pow(0.85, META.gifts.ingranaggio || 0))); // l'usura arriva col tempo locale
     if (m.psi > 0 && m.wear > 0 && m.wear < 1) m.wear = Math.max(0, m.wear - 0.0006 * m.psi * dt); // lo Spirito dei cicli ripara piano
     if (isStorage(m.type)) continue;
     let edt = dt * m.tau * (1 - m.wear * 0.5) * repay;
@@ -883,7 +907,8 @@ function checkGoal() {
   (u.materials || []).forEach(id => S.unlocked.materials.add(id));
   (u.ui || []).forEach(id => S.unlocked.ui.add(id));
   META.ark ||= []; META.ark[META.rebirths] = Math.max(META.ark[META.rebirths] || 0, S.step + 1); saveMeta();
-  S.step++; S.stepT = S.simT || 0; S.stepBase = { ...S.counts }; S.stepBaseU = { ...(S.countsU || {}) };
+  S.step++; S.stepT = S.simT || 0;
+  if (META.chal && S.step >= SFIDA_GOAL && !(META.chalDone || {})[META.chal]) { (META.chalDone ||= {})[META.chal] = 1; saveMeta(); setTimeout(() => flash(LANG === "en" ? "⚔ Challenge won! +10% production forever." : "⚔ Sfida vinta! +10% di produzione per sempre."), 2500); } S.stepBase = { ...S.counts }; S.stepBaseU = { ...(S.countsU || {}) };
   const nx = PROG.steps[S.step]; if (nx) S.era = nx.era;
   if (u.machines && u.machines.length === 1) S.selectedType = u.machines[0];
   for (const m of S.machines.values()) if (!m.recipe) { const rs = recipesOn(m.type); if (rs.length) m.recipe = rs[0]; }
@@ -1004,7 +1029,7 @@ const Snd = (() => {
 })();
 
 // ---------------- DISEGNO: sanguigna su papiro ----------------
-const cv = document.getElementById("c"), g = cv.getContext("2d");
+const cv = document.getElementById("c"); let g = cv.getContext("2d");
 let W = 0, H = 0, DPR = 1;
 const cam = { x: 0, y: 40, z: 1 };
 const INK = ["#9a3a20", "#f0dcc4"], SOFT = ["rgba(154,58,32,0.32)", "rgba(240,220,196,0.3)"];
@@ -1176,6 +1201,15 @@ function moduleFrame(m, d, cat, ink, GA, f) {
     else for (let i = -5; i <= 5; i++) { const t = i * (H - 16) / 5, l = i % 5 ? 3 : 6; g.moveTo(t, -H); g.lineTo(t, -H - l); g.moveTo(t, H); g.lineTo(t, H + l); g.moveTo(-H, t); g.lineTo(-H - l, t); g.moveTo(H, t); g.lineTo(H + l, t); }
     g.stroke(); }
   if (k >= 7) { path(-5); g.lineWidth = 0.8; g.strokeStyle = "rgba(190,150,60,0.75)"; g.stroke(); g.strokeStyle = ink; }
+}
+// 8/12: disegno di una macchina su una tela a parte (popup "Nuova macchina"); stesso disegno del foglio
+const IMG_CACHE = {};
+function machineImg(type, S2 = 240) {
+  if (IMG_CACHE[type]) return IMG_CACHE[type]; const d = defOf(type); if (!d) return "";
+  const c = document.createElement("canvas"); c.width = c.height = S2; const g0 = g; g = c.getContext("2d");
+  try { const cat = isStorage(type) ? "magazzino" : d.category; g.translate(S2 / 2, S2 / 2); g.strokeStyle = INK[0];
+    drawDis(DIS[type] || DIS.cassa, { phase: 0, level: 10, type }, S2 * 0.36, INK[0], FILL[cat] || FILL.lavorazione, 1, 0); } catch (e) {}
+  g = g0; return (IMG_CACHE[type] = c.toDataURL());
 }
 function drawMachine(m, now, GA0 = 1) {
   const WA = isStorage(m.type) ? 1 : 1 - 0.85 * Math.min(1, Math.max(0, m.wear || 0)); // usura: da 100% a 15% di opacita', mai sotto
@@ -1356,7 +1390,7 @@ function applyUi() {
 function updateHud() {
   const p = S.pools, net = energyBalance(), parts = [];
   if (uiOn("energia")) parts.push(`<span class="big"><span><i>E</i> ${fmt(p.energia)} <em>/ ${fmt(energyCap())} J</em></span><small>Energia ${net >= 0 ? "+" : ""}${net.toFixed(1)}/s</small><small class="why">vento ${Math.round(S.wind * 100)}% ${S.wind > 1 ? "≋ forte" : S.wind < 0.45 ? "· calma" : "~"}</small></span>`);
-  if (uiOn("parti")) parts.push(`<span class="big"><span><i>π</i> ${fmt(p.parti)}</span><small>Parti +${partiRate().toFixed(2)}/s</small></span>`);
+  if (uiOn("parti")) parts.push(`<span class="big"><span><i>π</i> ${fmt(p.parti)}</span><small>Parti +${(partiRate() * fastK()).toFixed(2)}/s</small></span>`);
   if (uiOn("cibo")) parts.push(`<span class="big"><span><i>κ</i> ${fmt(p.cibo)}</span><small>Cibo kcal</small></span>`);
   if (S.unlocked.materials.has("*")) parts.push(`<span><i>μ</i> = ${fmt(p.munizioni)}</span>`);
   if (uiOn("automi")) parts.push(`<span><i>α</i> = ${p.automi.toFixed(0)} pronti · ${workers()} al lavoro${S.fed ? "" : " (affamati)"}</span>`);
@@ -1384,7 +1418,7 @@ function updateHud() {
   } else if (st) {
     const [v, need] = goalProgress(st.goal);
     { const el = (S.simT || 0) - (S.stepT || 0), par = parTime(S.step + 1), sl = Math.ceil((el <= par ? par : 2 * par) - el);
-      $("g-step").textContent = "Obiettivo " + (S.step + 1) + "/" + PROG.steps.length + " · " + (el <= 2 * par ? "★".repeat(starsFor(S.step + 1, el)) + " " + sl + " s" : "★"); }
+      $("g-step").textContent = "Obiettivo " + (S.step + 1) + "/" + PROG.steps.length + " · " + (el <= 2 * par ? "★".repeat(starsFor(S.step + 1, el)) + " " + Math.ceil(sl / fastK()) + " s" : "★"); }
     $("g-title").textContent = st.title; $("g-text").textContent = st.text;
     const unit = { store: " unità", produce: " prodotte", pool: "", psi: "", net_energy: " J/s", tau: "", level: "", run: " in funzione", balance: "", healed: "", automi: " al lavoro" }[st.goal.type];
     $("g-bar").style.width = Math.max(0, Math.min(100, st.goal.type === "balance" || st.goal.type === "healed" ? (v ? 100 : Math.max(0, 100 - (Math.abs(S.balance) - (st.goal.value || 400)) / 10)) : v / (need || 1) * 100)) + "%";
@@ -1526,10 +1560,17 @@ function renderReborn() {
   $("rb-seeds").textContent = META.seeds; $("rb-gain").textContent = "+" + gain;
   $("rb-note").textContent = !canRebirthNow() ? "Completa almeno il primo obiettivo per rinascere." : !canReborn() ? `Puoi rinascere anche ora: porti con te il ${pc}% di un pezzo dell'Arca, ma i Semi di Spirito arrivano solo dal 10° obiettivo.` :
     `Merito = per ogni obiettivo k, 10·k per ogni stella (★ veloce, ★★ entro il doppio, ★★★ entro il tempo), + 50 × Ψ massimo (${(S.psiMax || 0).toFixed(1)})` + (S.step >= PROG.steps.length ? ", × 1,5 perché il foglio è compiuto" : "") + `. Semi = √Merito ÷ 5` + (S.step >= PROG.steps.length ? " × 2." : ".") +
- ` Rinascendo al 100° porti un pezzo intero dell'Arca; ogni 10 pezzi sali di grado. Rinascendo ora: +${Math.round(rebirthBonus(pc) * 100)}% di produzione per sempre (al 100° sarebbe +60%). Ora hai +${Math.round((META.rbBonus || 0) * 100)}%.` + ` Il prossimo foglio: ${2 * (5 + 2 * Math.min(12, META.rebirths + 1)) + 1} celle di lato all'inizio, macchine ×${K_PROD} produzione e ×${K_COST} costo.`;
+ ` Rinascendo al 100° porti un pezzo intero dell'Arca; ogni 10 pezzi sali di grado. Rinascendo ora: +${Math.round(rebirthBonusNew(pc) * 100)}% di produzione per sempre (al 100° sarebbe +60%). Ora hai +${Math.round((META.rbBonus || 0) * 100)}%.` + ` Il prossimo foglio: ${2 * (5 + 2 * Math.min(12, META.rebirths + 1)) + 1} celle di lato all'inizio, macchine ×${K_PROD} produzione e ×${K_COST} costo.`;
+  { const nv = $("rb-nov"), en = LANG === "en", got = NOVITA.filter(v => novOn(v.id)), nx = NOVITA.find(v => !novOn(v.id));
+    let h = "<b>" + (en ? "Novelties from the Ark" : "Novità dall'Arca") + "</b><br>" + got.map(v => "✓ " + novTxt(v)).join("<br>");
+    if (nx) h += (got.length ? "<br>" : "") + "🔒 " + (en ? `With ${pezzi(nx.at)} Ark pieces: ` : `Con ${pezzi(nx.at)} pezzi d'Arca: `) + novTxt(nx) + (en ? ` (you have ${pezzi(META.arkP || 0)}).` : ` (ne hai ${pezzi(META.arkP || 0)}).`);
+    if (novOn("sfide")) { h += "<br><b>⚔ " + (en ? "Challenge for the next sheet" : "Sfida per il prossimo foglio") + "</b> " + (en ? `(reach objective ${SFIDA_GOAL}: +10% production forever)` : `(arriva all'obiettivo ${SFIDA_GOAL}: +10% di produzione per sempre)`) +
+      `<br><select id="rb-chal"><option value="">${en ? "No challenge" : "Nessuna sfida"}</option>` + Object.keys(SFIDE).map(k => `<option value="${k}"${META.chalNext === k ? " selected" : ""}>${(META.chalDone || {})[k] ? "✓ " : ""}${SFIDE[k][en ? "en" : "it"]}</option>`).join("") + "</select>"; }
+    nv.innerHTML = h; const sel = $("rb-chal"); if (sel) sel.onchange = () => { META.chalNext = sel.value; saveMeta(); }; }
   const box = $("rb-gifts"); box.innerHTML = "";
   for (const id in GIFTS) {
-    const gdef = GIFTS[id], n = META.gifts[id], cost = giftCost(id), d = document.createElement("div"); d.className = "gift";
+    if (GIFTS[id].req && !novOn(GIFTS[id].req)) continue; // 8/12: i doni nuovi si aprono con l'Arca
+    const gdef = GIFTS[id], n = META.gifts[id] || 0, cost = giftCost(id), d = document.createElement("div"); d.className = "gift";
     d.innerHTML = `<h3>${gdef.name} ${n ? roman(n) : ""}</h3><p>${gdef.desc}. Ora: ${n ? gdef.fx(n) : "nessuno"}.</p><button>Prendi per ${cost} semi</button>`;
     const btn = d.querySelector("button"); btn.disabled = META.seeds < cost;
     btn.onclick = () => { if (META.seeds < giftCost(id)) return; META.seeds -= giftCost(id); META.gifts[id]++; saveMeta(); Snd.era(); renderReborn(); flash("Dono preso: " + gdef.name + " " + roman(META.gifts[id]) + "."); };
@@ -1539,9 +1580,10 @@ function renderReborn() {
 }
 function rebirth() {
   if (!canRebirthNow()) return; const gain = seedGain();
-  const merit = meritNow(), oldO = orderOf(META.arkP), pc = Math.min(100, S.step), piece = Math.floor(META.arkP / 100);
-  META.arkP = Math.min(ARK_PIECES * 100, META.arkP + pc); META.rbBonus = (META.rbBonus || 0) + rebirthBonus(pc); META.bestMerit = Math.max(META.bestMerit, merit); setTimeout(() => pushScore(true), 500);
+  const merit = meritNow(), oldO = orderOf(META.arkP), oldArk = META.arkP || 0, pc = Math.min(100, S.step), piece = Math.floor(META.arkP / 100);
+  META.arkP = Math.min(ARK_PIECES * 100, META.arkP + pc); META.rbBonus = (META.rbBonus || 0) + rebirthBonusNew(pc); META.bestMerit = Math.max(META.bestMerit, merit); setTimeout(() => pushScore(true), 500);
   META.seeds += gain; META.rebirths++; META.bestStep = Math.max(META.bestStep, S.step); saveMeta();
+  saveBlueprint(); META.chal = (novOn("sfide") && META.chalNext) || ""; META.chalNext = ""; saveMeta();
   // il foglio brucia: si ricomincia dal Mulino
   S.machines.clear(); S.links = []; S.tears = []; S.shadows.clear();
   S.pools = { automi: 0, cibo: 0, energia: 0, munizioni: 0, parti: 0, ...PROG.start.pools }; scaleStart();
@@ -1551,15 +1593,41 @@ function rebirth() {
   updateSheet(); buildPalette(); applyUi(); updateHud(); Snd.era();
   saveGame(false); const done = META.rebirths - 1;
   showArk("L'Arca cresce", `Il foglio ${roman(done + 1)} ha aggiunto il ${pc}% di un pezzo: ${arkPieceName(piece)}. Arca: ${(META.arkP / 100).toFixed(2)}/${ARK_PIECES} pezzi.`, 35);
-  flash(`Foglio ${roman(META.rebirths + 1)}: +${gain} Semi di Spirito.` + (orderOf(META.arkP) > oldO ? ` Sei salito di grado: ${ORDERS[orderOf(META.arkP)][0]}!` : "") + " Usa i Doni per il nuovo foglio.");
+  flash(`Foglio ${roman(META.rebirths + 1)}: +${gain} Semi di Spirito.` + (orderOf(META.arkP) > oldO ? ` Sei salito di grado: ${ORDERS[orderOf(META.arkP)][0]}!` : "") + " Usa i Doni per il nuovo foglio." + NOVITA.filter(v => v.at > oldArk && v.at <= META.arkP).map(v => " ✦ " + (LANG === "en" ? "New: " : "Novità: ") + novTxt(v) + ".").join("")
+    + (META.chal ? " ⚔ " + (LANG === "en" ? "Challenge: " : "Sfida: ") + SFIDE[META.chal][LANG === "en" ? "en" : "it"] + "." : ""));
+  S.bpDone = {}; if (novOn("auto")) setTimeout(() => rebuild(true), 1500); updateRebuildBtn();
 }
+// ---- 8/12 RICOSTRUISCI: il foglio bruciato lascia il suo schema (META.bp); nel foglio nuovo si rimette con un tocco ----
+function saveBlueprint() { const ms = [...S.machines.values()], idx = new Map(ms.map((m, i) => [m.uid, i]));
+  if (!ms.length) return; META.bp = { ms: ms.map(m => [m.type, m.x, m.y, m.face, m.recipe || "", m.level || 1]), ls: S.links.filter(l => idx.has(l.from) && idx.has(l.to)).map(l => [idx.get(l.from), idx.get(l.to)]) }; }
+function rebuild(auto) {
+  const bp = META.bp; if (!bp || !bp.ms || !novOn("ricostruisci")) return 0;
+  S.bpDone ||= {}; const lv = novOn("livelli"), ids = []; let nm = 0, nl = 0, nu = 0, left = 0;
+  bp.ms.forEach(([t, x, y, f, r, L], i) => {
+    let m = null; for (const o of S.machines.values()) if (o.x === x && o.y === y && (o.face === f || o.type === "specchio" || t === "specchio")) { m = o; break; }
+    if (m) { ids[i] = m.type === t ? m.uid : 0; if (m.type === t) S.bpDone[i] = 1; }
+    else if (auto && S.bpDone[i]) ids[i] = 0; // il giocatore l'ha tolta: l'automatico non la rimette
+    else if (!defOf(t) || !S.unlocked.machines.has(t) || !inSheet(x, y) || S.pools.parti < costOf(t)) { ids[i] = 0; left++; }
+    else { const c = costOf(t); S.pools.parti -= c; m = new Machine(t, x, y, f); m.spent = c; S.machines.set(m.uid, m); ids[i] = m.uid; S.bpDone[i] = 1; nm++; }
+    if (m && m.type === t) { if (r && m.recipe !== r && recipesOn(t).includes(r)) m.recipe = r;
+      while (lv && m.level < Math.min(10, L || 1) && S.pools.parti >= m.upCost()) { const uc = m.upCost(); S.pools.parti -= uc; m.spent = spentOf(m) + uc; m.level++; nu++; } }
+  });
+  for (const [a, b] of bp.ls || []) { const A = ids[a], B = ids[b]; if (A && B && !S.links.some(l => l.from === A && l.to === B)) { S.links.push({ from: A, to: B, type: "nastro" }); nl++; } }
+  if (nm || nl || nu) { psiTimer = 99; Snd.place(); updateHud(); }
+  if (!auto) flash(LANG === "en" ? `Rebuilt ${nm} machine${nm === 1 ? "" : "s"} and ${nl} belt${nl === 1 ? "" : "s"}` + (nu ? `, +${nu} units` : "") + "." + (left ? ` ${left} still missing: they come with new objectives or more Parts.` : " Layout complete.")
+    : `Ricostruite ${nm} ${nm === 1 ? "macchina" : "macchine"} e ${nl} ${nl === 1 ? "nastro" : "nastri"}` + (nu ? `, +${nu} unità` : "") + "." + (left ? ` Ne mancano ${left}: arrivano con nuovi obiettivi o più Parti.` : " Schema completo."));
+  return nm + nl + nu;
+}
+function updateRebuildBtn() { const b = $("b-rebuild"); if (!b) return; b.hidden = !(novOn("ricostruisci") && META.bp && META.bp.ms); b.textContent = LANG === "en" ? "🔁 Rebuild" : "🔁 Ricostruisci"; }
+setInterval(() => { updateRebuildBtn(); if (novOn("auto") && META.bp && !document.hidden) rebuild(true); }, 5000);
 function updateSheet() { // due contatori: grado (grande, guadagnato) e foglio/obiettivo (piccolo, riparte a ogni rinascita)
-  const r = myLevelName(), t = "Foglio " + roman(META.rebirths + 1) + " · Obiettivo " + Math.min(S.step + 1, PROG.steps.length) + "/" + PROG.steps.length + (META.rebirths ? " · semi " + META.seeds : "");
+  const r = myLevelName(), t = "Foglio " + roman(META.rebirths + 1) + " · Obiettivo " + Math.min(S.step + 1, PROG.steps.length) + "/" + PROG.steps.length + (META.rebirths ? " · semi " + META.seeds : "") + (META.chal ? " · ⚔ " + (LANG === "en" ? "Challenge" : "Sfida") : "");
   if ($("lvl-rank").textContent !== r) $("lvl-rank").textContent = r; if ($("sheet").textContent !== t) $("sheet").textContent = t; }
-function scaleStart() { S.pools.parti = Math.round(S.pools.parti * tierCost()) + startParti(META.gifts.memoria); S.pools.energia = Math.round(S.pools.energia * tierProd()); }
+function scaleStart() { S.pools.parti = Math.round(S.pools.parti * tierCost()) + startParti(noGifts() ? 0 : META.gifts.memoria); S.pools.energia = Math.round(S.pools.energia * tierProd()); }
 // scorrere gli obiettivi: indietro fra quelli superati, avanti solo fino all'attuale
 $("g-prev").onclick = () => { const cur = S.view ?? S.step; if (cur > 0) S.view = cur - 1; updateHud(); };
 $("g-next").onclick = () => { if (S.view === null || S.view === undefined) return; S.view++; if (S.view >= S.step) S.view = null; updateHud(); };
+$("b-rebuild").onclick = () => rebuild(false);
 $("b-reborn").onclick = () => { renderReborn(); $("reborn").hidden = false; };
 // pannelli: ognuno si chiude in un piccolo pulsante in basso; tutti insieme con "Chiudi pannelli"
 const UIKEY = "anima_machinae_ui_v1"; let UIST = { off: [], dockOff: false }; try { UIST = { ...UIST, ...JSON.parse(localStorage.getItem(UIKEY) || "{}") }; } catch (e) {}
@@ -2445,12 +2513,12 @@ generateWorld(1508);
     b.style.background = n ? "#1e8c3c" : "rgba(250,242,222,0.96)"; b.textContent = n ? (n > 9 ? "9+" : n) : "";
     b.title = T("Legenda dei colori e consiglio del giorno", "Colour legend and tip of the day"); place(); }, 1000);
 })();
-window.__am = { Snd, markOf, spentOf, refundOf, place, link, machinesDef,  saveGame, Music, materials, pools, capOf, energyCap, windShare, partiRate, inSheet, META, meritNow, seedGain, sheetR, costOf, rebirth, S, Snd, stopCam: () => { camGoal = null; }, fitAll, focusMachine, place, link, unlink, assignAutoma, tick, showPanel, cam, recomputePsi, energyBalance, goalProgress, PROG, GRID, defOf, recipesOn, recipesFor, matOn, uiOn, isStorage, machineAt, EXTRACT, goalProgress0, linkedOut, key, partiRate, LANG, MAC }; // + aiuti per la guida (interfaccia 3/12) // aggancio per test e screenshot
-const resumed = loadGame(); if (!resumed) scaleStart(); updateSheet(); layoutUi(); startIntro(resumed);
+window.__am = { machineImg, fastK, novOn, rebuild, NOVITA, Snd, markOf, spentOf, refundOf, place, link, machinesDef,  saveGame, Music, materials, pools, capOf, energyCap, windShare, partiRate, inSheet, META, meritNow, seedGain, sheetR, costOf, rebirth, S, Snd, stopCam: () => { camGoal = null; }, fitAll, focusMachine, place, link, unlink, assignAutoma, tick, showPanel, cam, recomputePsi, energyBalance, goalProgress, PROG, GRID, defOf, recipesOn, recipesFor, matOn, uiOn, isStorage, machineAt, EXTRACT, goalProgress0, linkedOut, key, partiRate, LANG, MAC }; // + aiuti per la guida (interfaccia 3/12) // aggancio per test e screenshot
+const resumed = loadGame(); if (!resumed) scaleStart(); setTimeout(updateRebuildBtn, 300); updateSheet(); layoutUi(); startIntro(resumed);
 resize(); if (W < 640 && !resumed) { cam.z = 0.6; cam.x = 0; cam.y = 0; } buildPalette(); applyUi(); updateHud();
 let acc = 0, lastT = performance.now(), hudT = 0;
 function frame(now) {
-  const dt = Math.min(0.25, (now - lastT) / 1000); lastT = now; acc += dt;
+  const dt = Math.min(0.25, (now - lastT) / 1000); lastT = now; acc += dt * fastK();
   while (acc >= TICK) { acc -= TICK; tick(TICK); }
   camStep(); observe(); draw(now); Snd.frame(); arkFrame(now); if (undo) undoPos();
   if (now - hudT > 200) { hudT = now; updateHud(); }

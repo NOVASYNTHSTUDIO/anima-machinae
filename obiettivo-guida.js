@@ -172,7 +172,7 @@ body.ui2.dock-mini #goal-strip:not(.open) #goal.has-todo #g-todo{display:none!im
     const pct = Math.floor(100 * v / n), [t0, v0] = hist[0], dt = now - t0, rate = dt > 0 ? (v - v0) / dt : 0;
     const wo = mk.filter(m => m.wear >= 0.5).sort((u, w) => w.wear - u.wear)[0], woT = wo ? T(` ${label(wo)} è consumata (${Math.round(wo.wear * 100)}%): riparala per farla andare più veloce.`, ` ${label(wo)} is worn (${Math.round(wo.wear * 100)}%): repair it to make it faster.`) : "";
     const rr = avg > 0 ? avg : (dt >= 60 ? rate : 0); // ritmo usato per il tempo: media del compito, altrimenti gli ultimi minuti
-    ETA = rr > 0 ? { s: (n - v) / rr, at: performance.now() } : { s: null, at: performance.now() };
+    ETA = rr > 0 ? { s: (n - v) / rr / ((a.fastK && a.fastK()) || 1), at: performance.now() } : { s: null, at: performance.now() };
     if (dt < 30 || rate <= 0) return { c: "sl", d: det, t: T(`⏳ Le macchine lavorano (${pct}% fatto): il prossimo lotto sta arrivando.`, `⏳ The machines are working (${pct}% done): the next batch is on its way.`) + woT };
     const eta = (n - v) / (rr > 0 ? rr : rate), sure = rr > 0, min = Math.max(1, Math.round(eta / 60));
     if (eta <= 600) return { c: "sl", d: det, t: T(`✓ Tutto funziona: ${pct}% fatto`, `✓ Everything works: ${pct}% done`) + (sure ? T(`, arriva tra circa ${min} min.`, `, about ${min} min to go.`) : ".") + woT };

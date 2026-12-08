@@ -594,9 +594,10 @@
     const stars = (S.stars || [])[i] || 1, u = st.unlock || {};
     const news = (u.machines || []).map(nm), reward = "";
     toast.innerHTML = "<b>✓ " + esc(st.title) + "</b><span>" + "★".repeat(stars) + "☆".repeat(Math.max(0, 3 - stars)) + "</span>" +
-      (news.length ? "<span>" + T("Nuova macchina: ", "New machine: ") + esc(news.join(", ")) + "</span>" : "") +
+      (news.length ? "<span>" + T("Nuova macchina: ", "New machine: ") + esc(news.join(", ")) + "</span>" +
+        "<span class=\"c-newm\">" + (u.machines || []).map(id => { const src = a.machineImg ? a.machineImg(id) : ""; return src ? '<img src="' + src + '" alt="" style="width:110px;height:110px;display:inline-block;margin:4px auto 0">' : ""; }).join("") + "</span>" : "") +
       (S.step === 10 ? "<span>" + T("✦ Ora puoi fare la Rinascita (in Comandi).", "✦ Rebirth is now open (in Commands).") + "</span>" : "");
-    toast.hidden = true; void toast.offsetWidth; toast.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => toast.hidden = true, 3300);
+    toast.hidden = true; void toast.offsetWidth; toast.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => toast.hidden = true, news.length ? 5000 : 3300); // 8/12: col disegno della macchina nuova resta un po' di piu'
   }
 
   // ---------------- SPINTA GENTILE SE IL GIOCATORE E' FERMO ----------------
