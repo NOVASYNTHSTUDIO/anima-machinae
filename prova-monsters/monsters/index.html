@@ -42,6 +42,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#e3cfa4;font-family:Ge
 .card button.sec{background:transparent;color:#9a3a20;border:2px solid #9a3a20}
 .card .prize{font-size:20px;font-weight:600;margin:10px 0}
 .card .how{font-size:16px;text-align:left;margin:8px auto;max-width:360px}
+.card .rk{list-style:none;padding:0;margin:8px 0;text-align:left;font-size:16px;max-height:52vh;overflow:auto}
+.card .rk li{display:flex;gap:8px;padding:4px 6px;border-bottom:1px solid rgba(154,58,32,.18)}
+.card .rk li.me{background:rgba(154,58,32,.12);font-weight:700}
+.card .rk .n{min-width:2.4em;text-align:right;opacity:.75}.card .rk .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card .rk .v{white-space:nowrap}
 </style></head><body>
 <canvas id="v"></canvas><div class="vig"></div>
 <div id="hud"><div class="tl" id="h-sc">SCHEMA 1</div><div class="tc">MONSTERS</div><div class="tr" id="h-pt">0<small id="h-left"></small></div>
@@ -557,7 +561,7 @@ function endRun(win) {
   // premio: 1 seme per schema superato (+3 se li superi tutti), al massimo DAY_SEMI al giorno; 1 minuto di Parti π per schema
   const day = new Date().toISOString().slice(0, 10); if (SV.day !== day) { SV.day = day; SV.daySemi = 0; }
   let semi = G.cleared + (win ? 3 : 0); semi = Math.max(0, Math.min(semi, DAY_SEMI - SV.daySemi)); SV.daySemi += semi; SV.pendSemi += semi; SV.pendMin += G.cleared;
-  store();
+  store(); pushMon();
   if (win) booms.push({ p: toFlat([W / 2, H * 0.3]), t: time, sz: 3 });
   const after = { h: hullLv(), l: laserLv() };
   setTimeout(() => showEnd(win, semi, G.cleared, before, after), win ? 1600 : 1300);
@@ -783,8 +787,9 @@ function showStart() {
 <div class="st"><span>⛨ ${T("Robustezza", "Hull")} ${f2(hullLv())}</span><span>⚡ ${T("Raggio", "Beam")} ${f2(laserLv())}</span><span>★ ${T("Record: schema", "Best: scheme")} ${SV.best}</span><span>${T("Pezzi d'Arca", "Ark pieces")} ${ARK_PIECES_SHOWN}</span></div>
 <p style="font-size:15px">${T("Forza dall'Arca della plancia: ×", "Strength from the board's Ark: ×")}${f2(arkBoost())} ${T("(cresce con i pezzi d'Arca e le rinascite)", "(grows with Ark pieces and rebirths)")}</p>
 <p style="font-size:15px">${T("Premio: 1 seme e 1 minuto di Parti π per ogni schema superato (+3 semi se li superi tutti). Massimo ", "Prize: 1 seed and 1 minute of Parts π for every scheme cleared (+3 seeds if you clear them all). At most ")}${DAY_SEMI} ${T("semi al giorno.", "seeds a day.")}${pend ? "<br><b>" + T("Premi in attesa: li ricevi tornando alla plancia.", "Prizes waiting: you get them back on the board.") + "</b>" : ""}</p>
-<button id="go">${T("▶ Inizia", "▶ Start")}</button><button class="sec" id="bk">${T("↩ Torna alla plancia", "↩ Back to the board")}</button>`;
+<button id="go">${T("▶ Inizia", "▶ Start")}</button><button class="sec" id="rk">🏆 ${T("Classifica", "Leaderboard")}</button><button class="sec" id="bk">${T("↩ Torna alla plancia", "↩ Back to the board")}</button>`;
   $("go").onclick = e => { e.stopPropagation(); AU.init(); $("ov").hidden = true; newRun(); };
+  $("rk").onclick = e => { e.stopPropagation(); showRank(showStart); };
   $("bk").onclick = e => { e.stopPropagation(); back(); };
 }
 function showEnd(win, semi, cleared, b, a) {
@@ -797,9 +802,98 @@ ${cleared && semi < cleared + (win ? 3 : 0) ? `<p style="font-size:15px">${T("Ha
 ${cleared ? `<p style="font-size:15px">${T("Li ricevi quando torni alla plancia.", "You get them back on the board.")}</p>` : ""}
 <div class="st"><span>⛨ ${f2(b.h)} → <b>${f2(a.h)}</b></span><span>⚡ ${f2(b.l)} → <b>${f2(a.l)}</b></span></div>
 ${up ? `<p style="font-size:15px">${T("L'Arca è diventata un po' più forte (vale per sempre, dentro MONSTERS).", "The Ark grew a bit stronger (forever, inside MONSTERS).")}</p>` : ""}
-<button id="again">${T("↻ Ancora, dallo schema 1", "↻ Again, from scheme 1")}</button><button class="sec" id="bk">${T("↩ Torna alla plancia", "↩ Back to the board")}</button>`;
+<button id="again">${T("↻ Ancora, dallo schema 1", "↻ Again, from scheme 1")}</button><button class="sec" id="rk">🏆 ${T("Classifica", "Leaderboard")}</button><button class="sec" id="bk">${T("↩ Torna alla plancia", "↩ Back to the board")}</button>`;
   $("again").onclick = e => { e.stopPropagation(); AU.init(); $("ov").hidden = true; newRun(); };
+  $("rk").onclick = e => { e.stopPropagation(); showRank(() => showEnd(win, semi, cleared, b, a)); };
   $("bk").onclick = e => { e.stopPropagation(); back(); };
+}
+
+/* ================= CLASSIFICA ONLINE DI MONSTERS (8/12, utente) =================
+   Stesso progetto Firebase "anima-machinae" e stesso giocatore anonimo del gioco (stesso nome avatar).
+   Raccolta NUOVA "monsters": una riga per giocatore (nome, schema record, punti di sempre, piattaforma, paese).
+   La classifica di ANIMA MACHINAE, il Merito e i salvataggi non vengono toccati.
+   Letture risparmiate: i primi 100 si scaricano solo aprendo la classifica, e al massimo una volta ogni 30 minuti. */
+const FBC = { key: "AIzaSyBJxb0dIqbhUFnwWqPDifO0cXq65O5Fnkw", project: "anima-machinae" };
+const FB_DOCS = `https://firestore.googleapis.com/v1/projects/${FBC.project}/databases/(default)/documents`;
+const AUTH_KEY = "anima_machinae_auth_v1", AV_KEY = "anima_machinae_avatar_v1", MRANK_KEY = "anima_machinae_monsters_rank_v1", MSENT_KEY = "anima_machinae_monsters_sent_v1";
+const jGet = (k, d) => { try { return JSON.parse(lsGet(k, "null")) ?? d; } catch (e) { return d; } };
+const AVM = jGet(AV_KEY, { name: "", pub: true });
+const PLATFORM = (() => { const ua = navigator.userAgent || "", app = matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || document.referrer.startsWith("android-app://");
+  if (/iPhone|iPad|iPod/.test(ua)) return "ios"; if (app && /Android/.test(ua)) return "android"; if (app && /Windows/.test(ua)) return "windows"; return "web"; })();
+const COUNTRY = (() => { const m = /[-_]([A-Za-z]{2})\b/.exec(navigator.language || ""); return m ? m[1].toUpperCase() : ""; })();
+const flagOf = c => c && /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map(x => 0x1F1E6 + x.charCodeAt(0) - 65)) : "";
+const escH = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const CL = 1e10, PT_MAX = 9e9;
+const myClasse = () => SV.best * CL + Math.min(PT_MAX, Math.floor(SV.pts));
+async function fbAuth() { // come nel gioco: stesso giocatore anonimo sul dispositivo
+  let a = jGet(AUTH_KEY, null);
+  if (a && a.exp > Date.now() + 60000) return a;
+  try {
+    if (a && a.refresh) {
+      const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FBC.key}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(a.refresh) });
+      if (r.ok) { const j = await r.json(); a = { uid: j.user_id, token: j.id_token, refresh: j.refresh_token, exp: Date.now() + (+j.expires_in) * 1000 }; lsSet(AUTH_KEY, JSON.stringify(a)); return a; }
+      if (r.status !== 400) return null;
+    }
+    const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FBC.key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ returnSecureToken: true }) });
+    if (!r.ok) return null; const j = await r.json();
+    a = { uid: j.localId, token: j.idToken, refresh: j.refreshToken, exp: Date.now() + (+j.expiresIn) * 1000 }; lsSet(AUTH_KEY, JSON.stringify(a)); return a;
+  } catch (e) { return null; }
+}
+let monPushing = false;
+async function pushMon() {
+  if (BOT || monPushing || !AVM.name || !navigator.onLine) return;
+  const sent = lsGet(MSENT_KEY, "");
+  monPushing = true;
+  try {
+    const a = await fbAuth(); if (!a) return;
+    const docName = `projects/${FBC.project}/databases/(default)/documents/monsters/${a.uid}`;
+    if (AVM.pub === false) { if (sent && sent !== "off") { const r = await fetch(`${FB_DOCS}/monsters/${a.uid}?key=${FBC.key}`, { method: "DELETE", headers: { Authorization: "Bearer " + a.token } }); if (r.ok) lsSet(MSENT_KEY, "off"); } return; }
+    if (!SV.best && !SV.pts) return;
+    const v = { nome: AVM.name, schema: SV.best, punti: Math.min(PT_MAX, Math.floor(SV.pts)), piattaforma: PLATFORM, paese: COUNTRY };
+    v.classe = v.schema * CL + v.punti;
+    const sig = JSON.stringify(v); if (sig === sent) return;
+    const F = {}; for (const [k, x] of Object.entries(v)) F[k] = typeof x === "number" ? { integerValue: String(x) } : { stringValue: x };
+    const r = await fetch(`${FB_DOCS}:commit?key=${FBC.key}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + a.token },
+      body: JSON.stringify({ writes: [{ update: { name: docName, fields: F }, updateTransforms: [{ fieldPath: "agg", setToServerValue: "REQUEST_TIME" }] }] }) });
+    if (r.ok) { lsSet(MSENT_KEY, sig); const R = jGet(MRANK_KEY, null); if (R) { R.mine = v; lsSet(MRANK_KEY, JSON.stringify(R)); } }
+  } catch (e) {} finally { monPushing = false; }
+}
+const rdM = d => { const f = d.fields || {}, o = { id: (d.name || "").split("/").pop() }; for (const [k, x] of Object.entries(f)) o[k] = x.integerValue !== undefined ? +x.integerValue : x.stringValue ?? x.timestampValue; return o; };
+async function fetchMonRank(force) {
+  let R = jGet(MRANK_KEY, null);
+  if (!force && R && Date.now() - R.at < 30 * 60000) return R;
+  try {
+    const q = { structuredQuery: { from: [{ collectionId: "monsters" }], orderBy: [{ field: { fieldPath: "classe" }, direction: "DESCENDING" }], limit: 100 } };
+    const r = await fetch(`${FB_DOCS}:runQuery?key=${FBC.key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(q) });
+    if (!r.ok) throw 0;
+    const list = (await r.json()).filter(x => x.document).map(x => rdM(x.document));
+    let pos = 0; const me = jGet(AUTH_KEY, null);
+    if (me && AVM.name && AVM.pub !== false && SV.best + SV.pts > 0 && !list.some(x => x.id === me.uid) && list.length >= 100) { // posizione oltre i primi 100: un solo conteggio
+      const c = await fetch(`${FB_DOCS}:runAggregationQuery?key=${FBC.key}`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ structuredAggregationQuery: { structuredQuery: { from: [{ collectionId: "monsters" }], where: { fieldFilter: { field: { fieldPath: "classe" }, op: "GREATER_THAN", value: { integerValue: String(myClasse()) } } } }, aggregations: [{ alias: "n", count: { upTo: 1000 } }] } }) });
+      if (c.ok) { const j = await c.json(); const n = +((j[0] && j[0].result && j[0].result.aggregateFields.n.integerValue) || 0); pos = n >= 1000 ? -1 : n + 1; }
+    }
+    R = { list, pos, at: Date.now() }; lsSet(MRANK_KEY, JSON.stringify(R)); return R;
+  } catch (e) { return R ? Object.assign(R, { old: true }) : { list: [], pos: 0, at: 0, old: true }; }
+}
+async function showRank(from) {
+  const c = $("card"); $("ov").hidden = false;
+  c.innerHTML = `<h1 style="font-size:24px">🏆 ${T("CLASSIFICA", "LEADERBOARD")}</h1><div class="sub">MONSTERS · ${T("primi 100", "top 100")}</div><p>${T("Carico…", "Loading…")}</p>`;
+  const R = await fetchMonRank(false), me = jGet(AUTH_KEY, null), uid = me && me.uid;
+  let rows = R.list.filter(x => x.nome).map(x => ({ ...x, me: x.id === uid }));
+  const mineOn = AVM.name && AVM.pub !== false && SV.best + SV.pts > 0;
+  if (mineOn) { const mine = { nome: AVM.name, schema: SV.best, punti: Math.floor(SV.pts), paese: COUNTRY, classe: myClasse(), me: true };
+    const i = rows.findIndex(x => x.me); if (i >= 0) rows[i] = { ...rows[i], ...mine }; else if (rows.length < 100 || mine.classe > rows[rows.length - 1].classe) rows.push(mine);
+    rows.sort((a, b) => b.classe - a.classe); rows = rows.slice(0, 100); }
+  const inTop = rows.some(x => x.me);
+  const li = (x, i) => `<li class="${x.me ? "me" : ""}"><span class="n">${i}.</span><span class="nm">${flagOf(x.paese)} ${escH(x.nome)}</span><span class="v">${T("Schema", "Scheme")} ${x.schema} · ${fmt(x.punti)}</span></li>`;
+  let html = rows.map((x, i) => li(x, i + 1)).join("");
+  if (mineOn && !inTop) html += `<li class="me"><span class="n">${R.pos > 0 ? R.pos + "." : R.pos < 0 ? ">1000" : "…"}</span><span class="nm">${flagOf(COUNTRY)} ${escH(AVM.name)}</span><span class="v">${T("Schema", "Scheme")} ${SV.best} · ${fmt(SV.pts)}</span></li>`;
+  c.innerHTML = `<h1 style="font-size:24px">🏆 ${T("CLASSIFICA", "LEADERBOARD")}</h1><div class="sub">MONSTERS · ${T("primi 100 (online ne restano di più)", "top 100 (more are kept online)")}</div>
+${rows.length || mineOn ? `<ul class="rk">${html}</ul>` : `<p>${T("Ancora nessuno: sii il primo!", "Nobody yet: be the first!")}</p>`}
+<p style="font-size:14px;opacity:.8">${T("Ordine: schema record, poi punti di sempre.", "Order: best scheme, then all-time points.")}${!AVM.name ? " " + T("Per entrare scegli il nome dell'avatar nel gioco (Classifica).", "To join, pick your avatar name in the game (Leaderboard).") : AVM.pub === false ? " " + T("Il tuo nome è nascosto (scelta nel gioco).", "Your name is hidden (game setting).") : ""}${R.old ? "<br>" + T("Senza rete: ultima copia salvata.", "Offline: last saved copy.") : ""}</p>
+<button class="sec" id="rk-bk">${T("↩ Indietro", "↩ Back")}</button>`;
+  $("rk-bk").onclick = e => { e.stopPropagation(); from(); };
 }
 /* ================= COMANDI ================= */
 let drag = null; const ptrs = new Map();
@@ -842,6 +936,6 @@ function loop(now) { const dt = Math.min(0.05, (now - last) / 1000 || 0); last =
 function demoGiants() { if (giants.length) { for (const g of giants) { placeGiant(g); const AF = toFlat([ark.x, ark.y]), e = gTp(g, g.eye), dx = AF[0] - e[0], dy = AF[1] - e[1], L = Math.hypot(dx, dy) || 1; g.lk = [dx / L, dy / L]; } return; }
   const g = { kind: "titano", size: 1.05, cx: 1, d: 9, off: 0, th0: orbit, hp: 1, hpMax: 1, born: -10, dead: 0, n: 1, scars: [], hurt: 0, lk: [0, 1], bx: 0, by: 0, sc: 1, skew: 0, eye: [0, -570], sh: [[0, 0]], hz: [] }; giants.push(g); }
 window.__mon = { get G() { return G; }, ark, giants, SV, shoot, newRun, endRun, hullLv, laserLv, AU, get time() { return time; }, set time(v) { time = v; }, frame, update, startSchema, killGiant, spawnGiant, ARK_LINES, ARKP };
-showStart(); requestAnimationFrame(loop);
+showStart(); requestAnimationFrame(loop); setTimeout(pushMon, 3000);
 </script>
 </body></html>
