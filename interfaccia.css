@@ -212,3 +212,5 @@ body.ui2.dock-mini #goal-strip.open #goal .g-text { display: block !important; f
 body.ui2.dock-mini #goal-strip.open .g-more { display: inline-block !important; flex: 0 0 auto; align-self: flex-end; height: auto; }
 /* 8/12 ter: Obiettivo aperto anche con Macchina/Costruisci aperte: il pannello si allarga perche' ci stiano entrambi */
 @media not ((orientation: landscape) and (min-width: 700px)) { body.ui2.sheet-on:not(.dock-mini) #dock:has(#goal-strip.open) { flex: 0 0 94%; height: 94%; max-height: 94%; } }
+/* 8/12: la barra del grado in alto non deve coprire la scheda del consiglio dell'Aiuto */
+body.ui2 #coach { top: 42px; }
