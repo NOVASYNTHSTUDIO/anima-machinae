@@ -1770,7 +1770,12 @@ const ARK = (() => {
 })();
 function arkPieceName(k) { k = Math.min(ARK_PIECES - 1, k); return ARK_NAMES[k % 10] + " " + roman(Math.floor(k / 10) + 1); }
 function arkCaption() { const live = arkLive(), k = Math.floor(META.arkP / 100);
-  return live < ARK_PIECES * 100 ? `Pezzo ${k + 1}/${ARK_PIECES}: ${arkPieceName(k)} · ${META.arkP % 100}% costruito, +${Math.min(100, S.step)}% se rinasci ora · Arca al ${(live / ARK_PIECES).toFixed(1)}%` : `Arca compiuta: Illuminatus Lumenarca 100. Ogni nuovo foglio accende altre stelle intorno a lei.`; }
+  // 8/12: testo piu' chiaro (richiesta utente)
+  const plus = Math.min(100, S.step), done = (META.arkP / ARK_PIECES).toFixed(1), after = (live / ARK_PIECES).toFixed(1), EN = LANG === "en", nm = arkPieceName(k);
+  if (live < ARK_PIECES * 100) return EN
+    ? `Ark: piece ${k + 1} of ${ARK_PIECES} (${nm}) is ${META.arkP % 100}% built. Rebirth now: ${plus >= 100 ? "+1 whole piece" : "+" + plus + "% of a piece"}. Whole Ark: ${done}% (${after}% after rebirth)`
+    : `Arca: pezzo ${k + 1} di ${ARK_PIECES} (${nm}) fatto al ${META.arkP % 100}%. Se rinasci ora: ${plus >= 100 ? "+1 pezzo intero" : "+" + plus + "% di pezzo"}. Arca intera: ${done.replace(".", ",")}% (${after.replace(".", ",")}% dopo la rinascita)`;
+  return live < ARK_PIECES * 100 ? "" : `Arca compiuta: Illuminatus Lumenarca 100. Ogni nuovo foglio accende altre stelle intorno a lei.`; }
 let arkOpen = false;
 function showArk(title, text, sec) { $("av-title").textContent = title || "L'Arca"; $("av-text").textContent = text || arkCaption(); $("arkview").hidden = false; arkOpen = true; Music.play(sec || 35); }
 $("b-ark").onclick = () => showArk();

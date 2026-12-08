@@ -991,6 +991,11 @@ const Snd = (() => {
     place() { tone(82.4, 1.2, 0.2); tone(329.6, 0.5, 0.08, "triangle"); click(0.4, 900); },
     link() { tone(392, 0.4, 0.08, "triangle"); setTimeout(() => tone(588, 0.5, 0.07, "triangle"), 90); },
     retune() { if (!ctx || !drone2) return; const fifth = 1.41 + Math.min(1, S.psi / 12) * 0.09; drone2.frequency.setTargetAtTime(55 * fifth, ctx.currentTime, 1.5); },
+    sheet(open) { if (!ctx || ctx.state !== "running") return; const t = ctx.currentTime, n = Math.floor(ctx.sampleRate * 0.24), b = ctx.createBuffer(1, n, ctx.sampleRate), ch = b.getChannelData(0); // 8/12: fruscio di carta, scheda che si apre (sale) o si chiude (scende)
+      for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / n);
+      const sr = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); bp.type = "bandpass"; bp.Q.value = 1.4; sr.buffer = b;
+      bp.frequency.setValueAtTime(open ? 700 : 2600, t); bp.frequency.exponentialRampToValueAtTime(open ? 2600 : 700, t + 0.22); g.gain.value = 0.016;
+      sr.connect(bp); bp.connect(g); g.connect(master); sr.start(t); }, // 8/12: volume ridotto del 90% (utente): appena percettibile
     collapse() { if (!ctx) return; [440, 442.6, 445.2, 448].forEach(f => tone(f, 0.9, 0.03)); },
     tear() { tone(30, 3, 0.3); tone(233, 1.5, 0.08, "sawtooth"); },
     era() { [220, 329.6, 440].forEach((f, i) => setTimeout(() => tone(f, 1.4, 0.12, "triangle"), i * 160)); },
@@ -1765,7 +1770,12 @@ const ARK = (() => {
 })();
 function arkPieceName(k) { k = Math.min(ARK_PIECES - 1, k); return ARK_NAMES[k % 10] + " " + roman(Math.floor(k / 10) + 1); }
 function arkCaption() { const live = arkLive(), k = Math.floor(META.arkP / 100);
-  return live < ARK_PIECES * 100 ? `Pezzo ${k + 1}/${ARK_PIECES}: ${arkPieceName(k)} · ${META.arkP % 100}% costruito, +${Math.min(100, S.step)}% se rinasci ora · Arca al ${(live / ARK_PIECES).toFixed(1)}%` : `Arca compiuta: Illuminatus Lumenarca 100. Ogni nuovo foglio accende altre stelle intorno a lei.`; }
+  // 8/12: testo piu' chiaro (richiesta utente)
+  const plus = Math.min(100, S.step), done = (META.arkP / ARK_PIECES).toFixed(1), after = (live / ARK_PIECES).toFixed(1), EN = LANG === "en", nm = arkPieceName(k);
+  if (live < ARK_PIECES * 100) return EN
+    ? `Ark: piece ${k + 1} of ${ARK_PIECES} (${nm}) is ${META.arkP % 100}% built. Rebirth now: ${plus >= 100 ? "+1 whole piece" : "+" + plus + "% of a piece"}. Whole Ark: ${done}% (${after}% after rebirth)`
+    : `Arca: pezzo ${k + 1} di ${ARK_PIECES} (${nm}) fatto al ${META.arkP % 100}%. Se rinasci ora: ${plus >= 100 ? "+1 pezzo intero" : "+" + plus + "% di pezzo"}. Arca intera: ${done.replace(".", ",")}% (${after.replace(".", ",")}% dopo la rinascita)`;
+  return live < ARK_PIECES * 100 ? "" : `Arca compiuta: Illuminatus Lumenarca 100. Ogni nuovo foglio accende altre stelle intorno a lei.`; }
 let arkOpen = false;
 function showArk(title, text, sec) { $("av-title").textContent = title || "L'Arca"; $("av-text").textContent = text || arkCaption(); $("arkview").hidden = false; arkOpen = true; Music.play(sec || 35); }
 $("b-ark").onclick = () => showArk();
@@ -2435,7 +2445,7 @@ generateWorld(1508);
     b.style.background = n ? "#1e8c3c" : "rgba(250,242,222,0.96)"; b.textContent = n ? (n > 9 ? "9+" : n) : "";
     b.title = T("Legenda dei colori e consiglio del giorno", "Colour legend and tip of the day"); place(); }, 1000);
 })();
-window.__am = { markOf, spentOf, refundOf, place, link, machinesDef,  saveGame, Music, materials, pools, capOf, energyCap, windShare, partiRate, inSheet, META, meritNow, seedGain, sheetR, costOf, rebirth, S, Snd, stopCam: () => { camGoal = null; }, fitAll, focusMachine, place, link, unlink, assignAutoma, tick, showPanel, cam, recomputePsi, energyBalance, goalProgress, PROG, GRID, defOf, recipesOn, recipesFor, matOn, uiOn, isStorage, machineAt, EXTRACT, goalProgress0, linkedOut, key, partiRate, LANG, MAC }; // + aiuti per la guida (interfaccia 3/12) // aggancio per test e screenshot
+window.__am = { Snd, markOf, spentOf, refundOf, place, link, machinesDef,  saveGame, Music, materials, pools, capOf, energyCap, windShare, partiRate, inSheet, META, meritNow, seedGain, sheetR, costOf, rebirth, S, Snd, stopCam: () => { camGoal = null; }, fitAll, focusMachine, place, link, unlink, assignAutoma, tick, showPanel, cam, recomputePsi, energyBalance, goalProgress, PROG, GRID, defOf, recipesOn, recipesFor, matOn, uiOn, isStorage, machineAt, EXTRACT, goalProgress0, linkedOut, key, partiRate, LANG, MAC }; // + aiuti per la guida (interfaccia 3/12) // aggancio per test e screenshot
 const resumed = loadGame(); if (!resumed) scaleStart(); updateSheet(); layoutUi(); startIntro(resumed);
 resize(); if (W < 640 && !resumed) { cam.z = 0.6; cam.x = 0; cam.y = 0; } buildPalette(); applyUi(); updateHud();
 let acc = 0, lastT = performance.now(), hudT = 0;
@@ -2458,4 +2468,5 @@ requestAnimationFrame(frame);
 <script src="guida.js" defer></script>
 <script src="stelle-info.js" defer></script>
 <script src="obiettivo-guida.js" defer></script>
+<script src="campagna.js" defer></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>

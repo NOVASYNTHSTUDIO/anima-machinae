@@ -33,7 +33,7 @@
   const reborn = () => !!(a.META && a.META.rebirths > 0);
   const autoOn = () => !G.off && !reborn() && S.step < AUTO_STEPS;
   const helpCost = () => BOT || (S.step < PAY_FROM && !reborn()) ? 0 : premium() ? HELP_COST_PREMIUM : HELP_COST;
-  let collapsedFor = "", helpOn = false, helpStep = -1, coachShown = false, lastAdv = "", pulsed = null, panKey = "", panT = 0, cur = null;
+  let boardKey = "", collapsedFor = "", helpOn = false, helpStep = -1, coachShown = false, lastAdv = "", pulsed = null, panKey = "", panT = 0, cur = null;
 
   // ---------------- PANNELLI A ICONE ----------------
   document.body.classList.add("ui2"); if (BOT) document.body.classList.add("c-bot");
@@ -64,9 +64,9 @@
   shrink.onclick = () => setMiniDock(!G.mini);
   // da ridotto: un tocco su un'icona apre quella scheda sopra la striscia (max metà schermo), un altro tocco la richiude
   let sheet = false;
-  function setSheet(on) { sheet = !!on && G.mini; document.body.classList.toggle("sheet-on", sheet); if (sheet) { sizeSheet(); cards.scrollTop = 0; } }
+  function setSheet(on) { sheet = !!on && G.mini; document.body.classList.toggle("sheet-on", sheet); if (sheet) { sizeSheet(); cards.scrollTop = 0; } if (typeof sheetState === "function") sheetState(); }
   function sizeSheet() { if (!sheet) { cards.style.removeProperty("bottom"); cards.style.removeProperty("max-height"); return; }
-    const top = dock.getBoundingClientRect().top; cards.style.bottom = Math.max(0, innerHeight - top) + "px"; cards.style.maxHeight = Math.max(120, top - innerHeight * 0.5) + "px"; }
+    const top = dock.getBoundingClientRect().top; cards.style.bottom = Math.max(0, innerHeight - top) + "px"; cards.style.maxHeight = Math.max(120, top - (G.tab === "build" ? 8 : innerHeight * 0.5)) + "px"; }
   addEventListener("resize", sizeSheet);
   // scelta una macchina da costruire, la scheda si richiude da sola: il foglio torna libero per posarla
   // 8/12: scelto un pulsante dentro una scheda (es. una macchina in Costruisci, Ripara nella scheda Macchina),
@@ -137,7 +137,12 @@
     const b = document.createElement("button"); b.id = "tab-" + k; b.type = "button";
     b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[k] + "</svg><span>" + T(it, en) + "</span>";
     b.onclick = () => { if (k === "panel" && !(S.selected >= 0 && S.machines.has(S.selected))) { const m = S.machines.get(newM) || [...S.machines.values()].pop(); if (m) a.showPanel(m); return; }
-      if (k === "help") { if (!coachShown) { const c = helpCost(); if (c > 0) { if (S.pools.parti < c) { showToast("<b>💡 " + T("Aiuto: servono ", "Help: you need ") + c + " π</b><span>" + T("Ne hai ", "You have ") + Math.floor(S.pools.parti) + ". " + T("Con il Premium un aiuto costa 1 π.", "With Premium, help costs 1 π.") + "</span>"); return; } S.pools.parti -= c; showToast("<b>💡 " + T("Aiuto: −", "Help: −") + c + " π</b>"); } helpPaid = true; } // ogni tocco su Aiuto (gratis o pagato) = un solo consiglio
+      if (k === "help") { let c = helpCost(); const again = coachShown && c > 0; // 8/12: con l'Aiuto aperto, un nuovo tocco (pagato) passa al prossimo consiglio
+        let easy = false; if (c > 0 && (!coachShown || again)) { try { const r0 = advise(); easy = !!r0 && !!r0.calm; } catch (e) {} } // "Va tutto bene" (niente di obbligatorio da fare): Premium gratis, normali 1 π
+        if (easy) c = premium() ? 0 : 1;
+        if (easy && c === 0) showToast("<b>💡 " + T("Aiuto gratis", "Free help") + "</b><span>" + T("Questo consiglio è gratis per i Premium.", "This tip is free for Premium players.") + "</span>");
+        if (!coachShown || again) { if (c > 0) { if (S.pools.parti < c) { showToast("<b>💡 " + T("Aiuto: servono ", "Help: you need ") + c + " π</b><span>" + T("Ne hai ", "You have ") + Math.floor(S.pools.parti) + ". " + T("Con il Premium un aiuto costa 1 π.", "With Premium, help costs 1 π.") + "</span>"); return; } S.pools.parti -= c; showToast("<b>💡 " + T("Aiuto: −", "Help: −") + c + " π</b>" + (easy ? "<span>" + T("Va tutto bene: questo consiglio costa solo 1 π. Con il Premium è gratis.", "All is well: this tip costs only 1 π. With Premium it is free.") + "</span>" : "")); } helpPaid = true; } // ogni tocco su Aiuto (gratis o pagato) = un solo consiglio
+        if (again) { shown = null; held = null; lockUid = -1; boardKey = ""; panKey = ""; helpOn = true; helpStep = S.step; stuckNudge(false); lastAdv = ""; return; }
         helpOn = !coachShown; if (helpOn) helpStep = S.step; else if (autoOn()) { G.off = true; saveG(); } stuckNudge(false); lastAdv = ""; return; }
       if (G.mini) { if (sheet && G.tab === k) setSheet(false); else { setTab(k); setSheet(true); } renderTabs(); return; }
       setTab(G.tab === k ? null : k); };
@@ -159,6 +164,19 @@
     for (const [k] of TABS) if (tabBtn[k]) tabBtn[k].classList.toggle("on", k === "help" ? coachShown : G.tab === k && (!G.mini || sheet));
     cards.querySelectorAll(":scope > .card").forEach(c => c.classList.toggle("tab-on", c === cardOf(G.tab)));
     document.body.classList.toggle("card-on", !!G.tab && !G.mini);
+    sheetState();
+  }
+  // 8/12: Macchina o Costruisci aperte -> Obiettivo ridotto a una riga; Costruisci grande per trovare subito l'icona.
+  //       Un piccolo suono di carta quando una scheda si apre o si chiude.
+  let lastOpen = "";
+  function sheetState() {
+    const open = G.tab && (!G.mini || sheet) ? G.tab : "";
+    document.body.classList.toggle("goal-min", open === "panel" || open === "build");
+    document.body.classList.toggle("build-big", open === "build");
+    document.body.classList.toggle("sheet-on", !!open);
+    if ((open === "panel" || open === "build") && goalCard.classList.contains("open")) goalCard.classList.remove("open");
+    if (open !== lastOpen) { const was = lastOpen; lastOpen = open; if (G.mini && sheet) sizeSheet();
+      if (!BOT && a.Snd && a.Snd.sheet) try { a.Snd.sheet(!!open && (!was || open !== was)); } catch (e) {} }
   }
   let lastSel = S.selected;
   let newM = -1, maxUid = Math.max(-1, ...[...S.machines.keys()]);
@@ -170,7 +188,7 @@
   function watchSel() {
     if (S.selected === lastSel) return; lastSel = S.selected;
     if (S.selected >= 0) { if (G.tab !== "panel") prevTab = G.tab || prevTab; G.tab = "panel"; cards.scrollTop = 0; if (G.mini) setSheet(true); }
-    else if (G.tab === "panel") { G.tab = panelShut ? null : prevTab || "build"; if (G.mini) setSheet(false); } // chiusa dopo un comando: non si apre un'altra scheda
+    else if (G.tab === "panel") { G.tab = null; if (G.mini) setSheet(false); } // chiusa dopo un comando: non si apre un'altra scheda
     panelShut = false;
     renderTabs();
   }
@@ -303,12 +321,11 @@
           } }
         if (c.missK === i && String(c.idle).startsWith("manca") && a.uiOn("upgrade")) { // arriva, ma troppo poco: si potenzia chi lo porta (il piu' basso)
           const wf = lockFirst(linksTo(c).filter(x => makes(x, i) && worn(x)).sort((u, w) => w.wear - u.wear))[0]; if (wf) return fixAdv(wf);
-          const lk = linksTo(c).find(x => x.uid === lockUid && makes(x, i) && upWait(x)); // appena cresciuta: si resta su di lei, non si salta a un'altra
-          if (lk) return { wait: 1, mu: lk.uid, still: () => alive(lk) && upWait(lk), ring: ringOf(lk), text: T(`«${nm(lk.type)}» è appena cresciuta: lasciala lavorare un momento.`, `«${nm(lk.type)}» just grew: let it work for a moment.`) };
-          const fe = lockFirst(linksTo(c).filter(x => makes(x, i) && (!x.idle || x.uid === lockUid) && x.level < 10 && !upWait(x)).sort((u, w) => u.level - w.level))[0];
-          if (fe) upSeen.set(fe.uid, fe.level);
-          if (fe && S.pools.parti >= fe.upCost()) return openM(fe, { still: upStill(fe), el: "#b-up", text: T(`«${nm(fe.type)}» lavora troppo piano: premi «+1 unità», porterà più ${mn(i)}.`, `«${nm(fe.type)}» is slow: press «+1 unit» so it brings more ${mn(i)}.`) });
-          if (fe && fe.level < 4) return { wait: 1, mu: fe.uid, still: upStill(fe), ring: ringOf(fe), text: T(`«${nm(fe.type)}» porta poco ${mn(i)}. Quando avrai ${fe.upCost()} π, tocca «${nm(fe.type)}» e premi «+1 unità».`, `«${nm(fe.type)}» brings too little ${mn(i)}. When you have ${fe.upCost()} π, tap it and press «+1 unit».`), sub: T("Intanto le macchine lavorano piano. Ora hai ", "Meanwhile the machines work slowly. You have ") + Math.floor(S.pools.parti) + " π" }; }
+          // 8/12 (utente): se chi porta il materiale sta lavorando, non e' un problema: "Va tutto bene", potenziare e' solo un suggerimento.
+          // Prima qui l'Aiuto chiedeva «+1 unità» all'infinito (ogni lotto in attesa sembrava "manca").
+          const fw = linksTo(c).filter(x => makes(x, i) && !x.idle && x.level < 10).sort((u, w) => u.level - w.level)[0];
+          if (fw || linksTo(c).some(x => makes(x, i) && !x.idle)) return calmMsg(a.PROG.steps[S.step] && a.PROG.steps[S.step].goal, ringOf(fw || c), fw);
+        }
         continue; }
       const s = near(suppliers(i).filter(x => x.face === c.face || x.type === "specchio"), c) || near(ms().filter(x => a.isStorage(x.type) && x.face === c.face && (x.bin[i] || 0) > 0), c);
       if (s) { const r = drag(s, c, i); if (r) return r; }
@@ -334,7 +351,37 @@
     }
     return null;
   }
-  const waitMsg = (gl, ring) => { const [v, n] = a.goalProgress(gl); if ((S.powerK ?? 1) < 0.85) { const e = energy(); if (e) return e; } return { wait: 1, ring, text: T("Tutto collegato! Ora aspetta: le macchine lavorano da sole.", "All linked! Now wait: the machines work by themselves."), sub: (typeof v === "number" ? (Number.isInteger(n) ? Math.floor(v) + " / " + n : v.toFixed(1) + " / " + n) : "") }; };
+  // 8/12 (utente): quando non c'e' niente di obbligatorio da fare -> "Va tutto bene", con chi potenziare o riparare se vuoi
+  // 8/12 (utente): il consiglio di velocita' deve essere VERO.
+  // «+1 unità» = lotto doppio ma ogni giro dura il 25% in piu': aiuta solo se servono piu' pezzi di quelli che fa in un giro.
+  // Se la macchina del compito aspetta un ingrediente, si potenzia chi lo porta. Una macchina gia' potenziata in questo compito non si ripropone.
+  const sugDone = new Map(); let sugStep = -1;
+  function speedTip(gl, sug) {
+    if (sugStep !== S.step) { sugDone.clear(); sugStep = S.step; }
+    const mat = gl && (gl.material || (gl.type === "level" && gl.recipe)); if (!mat) return {};
+    const [v, n] = a.goalProgress(gl), left = Math.max(0, n - v);
+    const makes1 = (m, k) => !a.isStorage(m.type) && (isExt(m.type) ? dep(m.x, m.y) === k : m.recipe === k);
+    const fresh = m => { const L = sugDone.get(m.uid); return L === undefined || m.level <= L; }; // potenziata dopo il consiglio: non si ripropone
+    const mk = ms().filter(m => makes1(m, mat));
+    const outOf = m => { const r = (a.materials[m.recipe] || {}).recipe; return (r ? r.output || 1 : 1) * m.batch(); };
+    let up = null;
+    const wait = mk.find(m => String(m.idle).startsWith("manca") && m.missK);
+    if (wait) up = linksTo(wait).filter(x => makes1(x, wait.missK) && !x.idle && x.level < 10 && fresh(x)).sort((u, w) => u.level - w.level)[0] || null;
+    else up = mk.filter(m => !m.idle && m.level < 10 && fresh(m) && left > outOf(m)).sort((u, w) => u.level - w.level)[0] || null;
+    if (sug && fresh(sug) && sug.level < 10) up = sug;
+    if (up) sugDone.set(up.uid, up.level);
+    const chain = new Set(mk); for (const m of mk) for (const x of linksTo(m)) chain.add(x);
+    const wr = [...chain].filter(m => !a.isStorage(m.type) && a.uiOn("tau") && m.wear >= 0.5).sort((u, w) => w.wear - u.wear)[0] || null; // sotto il 50% rallenta poco: non si consiglia
+    return { up, wr };
+  }
+  const calmMsg = (gl, ring, sug) => { const [v, n] = gl ? a.goalProgress(gl) : [null, null];
+    const { up, wr } = speedTip(gl, sug);
+    let t = T("Va tutto bene: lascia lavorare le macchine.", "All is well: let the machines work.");
+    if (up || wr) t += T(" Se vuoi andare più veloce: ", " If you want to go faster: ") + [up ? T(`«+1 unità» su «${nm(up.type)}»`, `«+1 unit» on «${nm(up.type)}»`) : "", wr ? T(`«Ripara» «${nm(wr.type)}» (usura ${Math.round(wr.wear * 100)}%)`, `«Repair» «${nm(wr.type)}» (wear ${Math.round(wr.wear * 100)}%)`) : ""].filter(Boolean).join(T(" oppure ", " or ")) + ".";
+    else t += T(" Non serve fare niente: il pezzo arriva da solo.", " Nothing to do: the piece is on its way.");
+    const tg = up || wr; const r = tg ? ringOf(tg) : ring;
+    return { wait: 1, calm: 1, ring: r || undefined, el: r ? undefined : "#g-text", text: t, sub: (typeof v === "number" ? (Number.isInteger(n) ? Math.floor(v) + " / " + n : v.toFixed(1) + " / " + n) : "") }; };
+  const waitMsg = (gl, ring) => { if ((S.powerK ?? 1) < 0.85) { const e = energy(); if (e) return e; } return calmMsg(gl, ring); };
   const ringOf = m => m ? { x: m.x, y: m.y, f: m.face } : null;
   function solve(gl, d) {
     if (!gl || d > 3) return null;
@@ -419,7 +466,7 @@
     if (!st) return { el: "#b-reborn", text: T("Foglio compiuto! Premi «✦ Rinascita» per ricominciare più forte.", "Sheet complete! Press «✦ Rebirth» to start again stronger.") };
     let r = null;
     try { r = solve(st.goal, 0); } catch (e) { window.__guida.errors++; window.__guida.lastError = String(e && e.message || e); r = null; }
-    return r || { el: "#g-text", text: T("Leggi l'obiettivo qui sotto: dice cosa fare.", "Read the objective below: it says what to do."), sub: "" };
+    return r || calmMsg(st.goal, null);
   }
 
   // ---------------- DISEGNO DELLA GUIDA ----------------
@@ -434,7 +481,7 @@
     const adv = cur, d = cvDown; cvDown = null; if (!adv || !d) return;
     const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10;
     if (adv.drag) { const p = scr(adv.drag.a.x, adv.drag.a.y); if (moved && Math.hypot(d.x - p.x, d.y - p.y) < a.GRID * p.z) hitAt = performance.now(); }
-    else if (!moved && (adv.cell || adv.ring)) hitAt = performance.now(); // tocco (non trascinamento) sul foglio
+    else if (!moved && (adv.cell || adv.ring)) { const c = adv.cell || adv.ring, p = scr(c.x, c.y); if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < a.GRID * p.z * 0.75) hitAt = performance.now(); } // 8/12: conta solo il tocco SULLA casella indicata, non ovunque sul foglio
   }, true);
   const coach = document.createElement("div"); coach.id = "coach"; coach.hidden = true; coach.setAttribute("role", "status");
   coach.innerHTML = '<div class="c-ico">☞</div><div class="c-txt"></div><div class="c-btns"><button type="button" class="c-x">' + T("✕ Nascondi", "✕ Hide") + "</button></div>";
@@ -479,17 +526,20 @@
     if (helpOn && helpStep !== S.step) { helpOn = false; helpPaid = false; }
     if (want && performance.now() < gapUntil) { window.__guida.act = { kind: "off" }; hideCoach(); return; }
     if (want) { // un consiglio mostrato resta finche' il giocatore non lo esegue (o al massimo HOLD); poi una breve pausa prima del prossimo
+      if (shown && shown.st0 !== S.step) shown = null; // compito nuovo: si riparte
       let nx = advise(); const now = performance.now(), nid = idOf(nx);
       if (shown && nid !== idOf(shown)) {
-        const acted = shown.prep && shown.mu !== undefined ? S.selected === shown.mu : hitAt > shownAt + 600, same = shown.mu !== undefined && nx.mu === shown.mu;
-        const keep = shown.still ? shown.still() : null; // la macchina indicata ha ancora bisogno di quell'azione?
+        const acted = shown.prep && shown.mu !== undefined ? S.selected === shown.mu : hitAt > shownAt + 600, same = (shown.mu !== undefined && nx.mu === shown.mu) || (!!shown.calm && !!nx && !!nx.calm); // "Va tutto bene" si aggiorna (es. dopo +1 unità non la ripropone)
+        const keep = shown.still ? shown.still() !== false : true; // la macchina indicata ha ancora bisogno di quell'azione?
+        // 8/12 (regola dell'utente): l'Aiuto NON si sposta mai da solo su un'altra macchina o area.
+        // Cambia solo se il giocatore fa l'azione indicata, o se ripreme Aiuto (a pagamento).
         if (same) {} // stessa macchina, passo successivo (es. scheda aperta -> pulsante): si va avanti
         else if (acted && !shown.prep && !shown.wait) { shown = null; if (helpOn && helpPaid) { helpOn = false; helpPaid = false; } else gapUntil = now + (BOT ? 0 : GAP); if (!BOT) { hideCoach(); return; } }
-        else if (keep === true && !acted && !shown.wait) nx = shown; // resta sulla stessa macchina finche' serve, senza scadenza
-        else if (keep === null && !acted && !shown.wait && now - shownAt < HOLD) nx = shown;
-        else if (helpOn && helpPaid && !shown.prep && !shown.wait) { shown = null; helpOn = false; helpPaid = false; if (!BOT) { hideCoach(); return; } } // consiglio richiesto scaduto: non ne parte un altro da solo
+        else if (keep || BOT) { if (!BOT || now - shownAt < HOLD) nx = shown; } // resta fermo, senza scadenza
+        else { shown = null; if (helpOn && helpPaid) { helpOn = false; helpPaid = false; } else gapUntil = now + GAP; hideCoach(); return; } // non serve piu' (es. riparata dallo Spirito): l'Aiuto si chiude, non salta altrove
       }
       if (!shown || idOf(nx) !== idOf(shown)) shownAt = now;
+      if (nx && nx.st0 === undefined) nx.st0 = S.step;
       shown = nx; held = nx; if (nx && nx.mu !== undefined) { lockUid = nx.mu; lockStep = S.step; } else if (lockStep !== S.step) lockUid = -1;
     } else shown = null;
     if (!want) { window.__guida.act = { kind: "off" }; if (coachShown) { coach.hidden = true; document.body.classList.remove("coach-on"); hideMarks(); coachShown = false; renderTabs(); } return; }
@@ -514,6 +564,8 @@
       return;
     }
     setPulse(null);
+    { const bk = JSON.stringify([adv.cell, adv.ring, adv.drag && [adv.drag.a, adv.drag.b]]); if (bk !== boardKey) { boardKey = bk; // 8/12: l'Aiuto porta sulla plancia: tutte le schede si chiudono, visuale ampia
+      if (G.mini) { if (sheet) setSheet(false); } else if (G.tab === "panel") a.showPanel(null); else if (G.tab) setTab(null); } }
     const cell = adv.cell || (adv.ring && (adv.ring.f === undefined || adv.ring.f === S.face) ? adv.ring : null) || (adv.drag && adv.drag.a);
     if (!cell) { arrow.hidden = true; window.__guida.act = { kind: "none" }; return; }
     let p = scr(cell.x, cell.y); const R = p.R;
