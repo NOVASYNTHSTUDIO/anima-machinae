@@ -320,12 +320,11 @@
           } }
         if (c.missK === i && String(c.idle).startsWith("manca") && a.uiOn("upgrade")) { // arriva, ma troppo poco: si potenzia chi lo porta (il piu' basso)
           const wf = lockFirst(linksTo(c).filter(x => makes(x, i) && worn(x)).sort((u, w) => w.wear - u.wear))[0]; if (wf) return fixAdv(wf);
-          const lk = linksTo(c).find(x => x.uid === lockUid && makes(x, i) && upWait(x)); // appena cresciuta: si resta su di lei, non si salta a un'altra
-          if (lk) return { wait: 1, mu: lk.uid, still: () => alive(lk) && upWait(lk), ring: ringOf(lk), text: T(`«${nm(lk.type)}» è appena cresciuta: lasciala lavorare un momento.`, `«${nm(lk.type)}» just grew: let it work for a moment.`) };
-          const fe = lockFirst(linksTo(c).filter(x => makes(x, i) && (!x.idle || x.uid === lockUid) && x.level < 10 && !upWait(x)).sort((u, w) => u.level - w.level))[0];
-          if (fe) upSeen.set(fe.uid, fe.level);
-          if (fe && S.pools.parti >= fe.upCost()) return openM(fe, { still: upStill(fe), el: "#b-up", text: T(`«${nm(fe.type)}» lavora troppo piano: premi «+1 unità», porterà più ${mn(i)}.`, `«${nm(fe.type)}» is slow: press «+1 unit» so it brings more ${mn(i)}.`) });
-          if (fe && fe.level < 4) return { wait: 1, mu: fe.uid, still: upStill(fe), ring: ringOf(fe), text: T(`«${nm(fe.type)}» porta poco ${mn(i)}. Quando avrai ${fe.upCost()} π, tocca «${nm(fe.type)}» e premi «+1 unità».`, `«${nm(fe.type)}» brings too little ${mn(i)}. When you have ${fe.upCost()} π, tap it and press «+1 unit».`), sub: T("Intanto le macchine lavorano piano. Ora hai ", "Meanwhile the machines work slowly. You have ") + Math.floor(S.pools.parti) + " π" }; }
+          // 8/12 (utente): se chi porta il materiale sta lavorando, non e' un problema: "Va tutto bene", potenziare e' solo un suggerimento.
+          // Prima qui l'Aiuto chiedeva «+1 unità» all'infinito (ogni lotto in attesa sembrava "manca").
+          const fw = linksTo(c).filter(x => makes(x, i) && !x.idle && x.level < 10).sort((u, w) => u.level - w.level)[0];
+          if (fw || linksTo(c).some(x => makes(x, i) && !x.idle)) return calmMsg(a.PROG.steps[S.step] && a.PROG.steps[S.step].goal, ringOf(fw || c), fw);
+        }
         continue; }
       const s = near(suppliers(i).filter(x => x.face === c.face || x.type === "specchio"), c) || near(ms().filter(x => a.isStorage(x.type) && x.face === c.face && (x.bin[i] || 0) > 0), c);
       if (s) { const r = drag(s, c, i); if (r) return r; }
@@ -352,10 +351,10 @@
     return null;
   }
   // 8/12 (utente): quando non c'e' niente di obbligatorio da fare -> "Va tutto bene", con chi potenziare o riparare se vuoi
-  const calmMsg = (gl, ring) => { const [v, n] = gl ? a.goalProgress(gl) : [null, null];
+  const calmMsg = (gl, ring, sug) => { const [v, n] = gl ? a.goalProgress(gl) : [null, null];
     const mat = gl && (gl.material || (gl.type === "level" && gl.recipe));
     const mk = ms().filter(m => !a.isStorage(m.type) && (mat ? (isExt(m.type) ? dep(m.x, m.y) === mat : m.recipe === mat) : false) && m.level < 10).sort((u, w) => u.level - w.level);
-    const up = mk[0], wr = ms().filter(m => !a.isStorage(m.type) && a.uiOn("tau") && m.wear >= 0.3).sort((u, w) => w.wear - u.wear)[0];
+    const up = sug || mk[0], wr = ms().filter(m => !a.isStorage(m.type) && a.uiOn("tau") && m.wear >= 0.3).sort((u, w) => w.wear - u.wear)[0];
     let t = T("Va tutto bene: lascia lavorare le macchine.", "All is well: let the machines work.");
     if (up || wr) t += T(" Se vuoi andare più veloce: ", " If you want to go faster: ") + [up ? T(`«+1 unità» su «${nm(up.type)}»`, `«+1 unit» on «${nm(up.type)}»`) : "", wr ? T(`«Ripara» «${nm(wr.type)}» (usura ${Math.round(wr.wear * 100)}%)`, `«Repair» «${nm(wr.type)}» (wear ${Math.round(wr.wear * 100)}%)`) : ""].filter(Boolean).join(T(" oppure ", " or ")) + ".";
     const tg = up || wr; const r = tg ? ringOf(tg) : ring;
@@ -460,7 +459,7 @@
     const adv = cur, d = cvDown; cvDown = null; if (!adv || !d) return;
     const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10;
     if (adv.drag) { const p = scr(adv.drag.a.x, adv.drag.a.y); if (moved && Math.hypot(d.x - p.x, d.y - p.y) < a.GRID * p.z) hitAt = performance.now(); }
-    else if (!moved && (adv.cell || adv.ring)) hitAt = performance.now(); // tocco (non trascinamento) sul foglio
+    else if (!moved && (adv.cell || adv.ring)) { const c = adv.cell || adv.ring, p = scr(c.x, c.y); if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < a.GRID * p.z * 0.75) hitAt = performance.now(); } // 8/12: conta solo il tocco SULLA casella indicata, non ovunque sul foglio
   }, true);
   const coach = document.createElement("div"); coach.id = "coach"; coach.hidden = true; coach.setAttribute("role", "status");
   coach.innerHTML = '<div class="c-ico">☞</div><div class="c-txt"></div><div class="c-btns"><button type="button" class="c-x">' + T("✕ Nascondi", "✕ Hide") + "</button></div>";
