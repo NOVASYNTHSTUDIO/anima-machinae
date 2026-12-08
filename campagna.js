@@ -15,7 +15,15 @@
     { bg: "sepia(.5) contrast(1.08) brightness(.96)", ink: "brightness(.72)", fr: "border:7px double #3a2410;outline:2px solid #b8913a;outline-offset:-11px" },
     { bg: "sepia(.35) saturate(1.6) brightness(1.05)", ink: "hue-rotate(10deg) brightness(.75)", fr: "border:9px solid transparent;border-image:linear-gradient(135deg,#f3d272,#a8761c,#fff0b5,#a8761c) 1;box-shadow:inset 0 0 40px rgba(220,170,60,.45)" }];
   const COL = ["#8b2b14", "#6b3a1a", "#2f4b5e", "#6a4520", "#2e5a3a", "#5a2e6a", "#3a2410", "#8a6414"];
-  const test = +new URLSearchParams(location.search).get("ordine");
+  const Q = new URLSearchParams(location.search), test = +Q.get("ordine"), testF = +Q.get("foglio");
+  // 8/12: la CORNICE cresce a ogni foglio (rinascita): 1 = linea sottile ... 12 e oltre = cornice d'oro piena di fregi
+  const sheetNo = () => testF >= 1 ? testF : (a.META.rebirths || 0) + 1;
+  const ORN = ["", "", "", "◆", "◆", "⚙", "⚙", "❖", "❖", "✠", "✠", "✺", "✺"];
+  function frameCSS(n, c) { n = Math.min(12, n); const gold = "#b8913a"; let x = "";
+    x += n <= 1 ? `border:2px solid ${c};` : n <= 2 ? `border:4px double ${c};` : n <= 5 ? `border:${n + 2}px double ${c};` : n <= 8 ? `border:${n}px ridge ${c};` : n <= 11 ? `border:${n}px double ${c};` : `border:12px solid transparent;border-image:linear-gradient(135deg,#f3d272,#a8761c,#fff0b5,#a8761c) 1;`;
+    if (n >= 4) x += `box-shadow:inset 0 0 ${10 + n * 4}px rgba(90,40,10,${(0.12 + n * 0.03).toFixed(2)})${n >= 11 ? ",0 0 18px rgba(230,180,70,.55)" : ""};`;
+    if (n >= 7) x += `outline:${n >= 10 ? 2 : 1}px ${n >= 10 ? "solid" : "dashed"} ${n >= 10 ? gold : c};outline-offset:-${n + 8}px;`;
+    return x; }
   const order = () => test >= 1 && test <= 8 ? test - 1 : Math.min(7, Math.floor((a.META.arkP || 0) / 1000));
 
   const st = document.createElement("style"); document.head.appendChild(st);
@@ -30,7 +38,7 @@
 #c-bar[hidden],#c-pop[hidden],#c-frame[hidden],#c-stars[hidden]{display:none!important}
 #hint{top:40px!important}`;
   const bar = document.createElement("div"); bar.id = "c-bar"; bar.setAttribute("role", "button"); document.body.appendChild(bar);
-  const fr = document.createElement("div"); fr.id = "c-frame"; document.body.appendChild(fr);
+  const fr = document.createElement("div"); fr.id = "c-frame"; document.body.appendChild(fr); for (let j = 0; j < 4; j++) fr.appendChild(document.createElement("i"));
   const pop = document.createElement("div"); pop.id = "c-pop"; pop.hidden = true; document.body.appendChild(pop);
   bar.addEventListener("click", e => { e.stopPropagation(); pop.hidden = !pop.hidden; if (!pop.hidden) { fill(); place(); } });
 
@@ -56,18 +64,18 @@
     Object.assign(fr.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
     if (!pop.hidden) { const b = bar.getBoundingClientRect(); Object.assign(pop.style, { left: Math.max(46, Math.min(innerWidth - pop.offsetWidth - 6, b.left + b.width / 2 - pop.offsetWidth / 2)) + "px", top: b.bottom + 6 + "px" }); }
   }
-  let lastO = -1;
+  let lastO = -1, lastF = -1;
   function tick() {
     const intro = $("intro"), inIntro = !!(intro && !intro.hidden && !intro.classList.contains("out") && getComputedStyle(intro).display !== "none");
     bar.hidden = fr.hidden = inIntro; if (inIntro) { pop.hidden = true; return; }
     const o = order();
     if (o !== lastO) { lastO = o; const L = LOOK[o]; document.body.style.setProperty("--cb", COL[o]);
-      st.textContent = `#bg{filter:${L.bg}} #c{filter:${L.ink}} #c-frame{${L.fr}}`; }
-    const inOrd = Math.max(0, Math.floor((a.META.arkP || 0) / 100) - o * 10), part = (a.META.arkP || 0) % 100 > 0;
-    const starTxt = test ? "✦✦✦✧" : "✦".repeat(Math.min(10, inOrd)) + (part ? "✧" : "");
+      st.textContent = `#bg{filter:${L.bg}} #c{filter:${L.ink}}`; lastF = -1; }
+    const f = sheetNo(); if (f !== lastF) { lastF = f; const n = Math.min(12, f), orn = ORN[n], big = 12 + n * 1.6, col = n >= 9 ? "#b8913a" : COL[o];
+      ["border", "borderImage", "boxShadow", "outline", "outlineOffset"].forEach(k => fr.style[k] = ""); fr.style.cssText += ";" + frameCSS(f, COL[o]); fr.querySelectorAll("i").forEach((e, j) => { e.textContent = orn; e.style.cssText = `position:absolute;font-style:normal;line-height:1;font-size:${big}px;color:${col};${j < 2 ? "top" : "bottom"}:2px;${j % 2 ? "right" : "left"}:4px`; }); }
     const rk = test ? ORD[o] + " " + Math.max(1, Math.min(100, a.S.step || 0)) : (($("lvl-rank") || {}).textContent || ORD[o]), sh = ((($("sheet") || {}).textContent) || "").split("·")[0].trim();
     if (!bar.firstChild) { bar.append(document.createElement("span"), document.createElement("small")); }
-    if (bar.firstChild.textContent !== rk) bar.firstChild.textContent = rk; const sm = (sh ? "· " + sh + " " : "") + starTxt; if (bar.lastChild.textContent !== sm) bar.lastChild.textContent = sm;
+    if (bar.firstChild.textContent !== rk) bar.firstChild.textContent = rk; const sm = "· " + T("Foglio", "Sheet") + " " + sheetNo(); if (bar.lastChild.textContent !== sm) bar.lastChild.textContent = sm;
     if (!pop.hidden) fill(); place();
   }
   addEventListener("resize", place); setInterval(tick, 1000); tick();
