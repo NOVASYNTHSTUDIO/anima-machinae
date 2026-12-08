@@ -210,3 +210,5 @@ body.ui2:not(.dock-mini) #dock:has(#goal-strip.open) { max-height: none; }
 /* 8/12 bis: anche con «Riduci», toccando l'Obiettivo si apre a meta' schermo con tutto il testo */
 body.ui2.dock-mini #goal-strip.open #goal .g-text { display: block !important; flex: 1 0 100%; -webkit-line-clamp: unset; }
 body.ui2.dock-mini #goal-strip.open .g-more { display: inline-block !important; flex: 0 0 auto; align-self: flex-end; height: auto; }
+/* 8/12 ter: Obiettivo aperto anche con Macchina/Costruisci aperte: il pannello si allarga perche' ci stiano entrambi */
+@media not ((orientation: landscape) and (min-width: 700px)) { body.ui2.sheet-on:not(.dock-mini) #dock:has(#goal-strip.open) { flex: 0 0 94%; height: 94%; max-height: 94%; } }

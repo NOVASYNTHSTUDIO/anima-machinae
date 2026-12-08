@@ -171,11 +171,10 @@
   let lastOpen = "";
   function sheetState() {
     const open = G.tab && (!G.mini || sheet) ? G.tab : "";
-    document.body.classList.toggle("goal-min", open === "panel" || open === "build");
+    document.body.classList.toggle("goal-min", (open === "panel" || open === "build") && !goalCard.classList.contains("open"));
     document.body.classList.toggle("build-big", open === "build");
     document.body.classList.toggle("sheet-on", !!open);
-    if ((open === "panel" || open === "build") && goalCard.classList.contains("open")) goalCard.classList.remove("open");
-    if (open !== lastOpen) { const was = lastOpen; lastOpen = open; if (G.mini && sheet) sizeSheet();
+    if (open !== lastOpen) { const was = lastOpen; lastOpen = open; if ((open === "panel" || open === "build") && goalCard.classList.contains("open")) goalCard.classList.remove("open"); // 8/12: si richiude solo quando APRI Macchina/Costruisci, poi un tocco sull'Obiettivo lo riapre if (G.mini && sheet) sizeSheet();
       if (!BOT && a.Snd && a.Snd.sheet) try { a.Snd.sheet(!!open && (!was || open !== was)); } catch (e) {} }
   }
   let lastSel = S.selected;
