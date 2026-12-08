@@ -136,6 +136,12 @@ button .f { font-style: italic; opacity: 0.75; margin-left: 6px; font-size: 0.85
 #intro.out { opacity: 0; pointer-events: none; }
 #in-skip[hidden] { display: none; }
 #b-autofix { position: fixed; left: 6px; top: 150px; z-index: 30; min-width: 0; padding: 0; border-radius: 50%; font-weight: 700; display: flex; align-items: center; justify-content: center; line-height: 1; } /* 8/12: Autoripara (Premium), sotto il posto di Skip */
+#autofix-pop { position: fixed; z-index: 45; max-width: min(300px, calc(100vw - 60px)); background: #f3e6c8; color: #6b2e1b; border: 2px solid var(--sanguine, #9b3a20); border-radius: 12px; padding: 8px 10px; font-size: 0.85rem; line-height: 1.35; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+#autofix-pop[hidden] { display: none; }
+#autofix-pop p { margin: 4px 0; } #autofix-pop .af-why { font-size: 0.8rem; opacity: 0.9; } #autofix-pop small { opacity: 0.7; }
+#autofix-pop .af-opts { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+#autofix-pop .af-opts button { flex: 1 1 auto; min-width: 0; padding: 3px 6px; font-size: 0.85rem; }
+#autofix-pop .af-opts button.sel { background: #2e7d32; color: #fff; border-color: #2e7d32; }
 #b-autofix.on { background: #2e7d32 !important; color: #fff !important; border-color: #2e7d32 !important; }
 #in-skip { position: fixed; left: 6px; top: 84px; z-index: 42; min-width: 0; padding: 3px 9px; font-size: 0.8rem; border-radius: 13px; } /* 4/12: salta l'introduzione, sotto i due pulsanti a sinistra */
 #intro .in-box { max-width: 560px; display: flex; flex-direction: column; gap: 14px; align-items: center; text-align: center; }
@@ -400,7 +406,7 @@ const EN_PHRASES = [
  ["gli ingranaggi del tempo", "the gears of Time"], ["il nucleo di antimateria", "the antimatter core"], ["la prua e l'alone", "the prow and the halo"], ["la grande orbita", "the great orbit"], ["le stelle", "the stars"],
  ["L'Arca cresce", "The Ark grows"], ["costruisce:", "builds:"], ["Arca al", "Ark at"], ["Arca compiuta: ogni nuovo foglio accende altre stelle intorno a lei", "Ark complete: every new sheet lights more stars around her"], ["ha montato", "assembled"], ["Ora il foglio", "Now sheet"],
  // premium
- ["Raddoppio permanente", "Permanent doubling"], ["Tutte le macchine producono il doppio, per sempre, in ogni foglio. Anche il Mulino. In più: Autoripara (pulsante A a sinistra) ripara da sola, ogni 5 minuti, le macchine oltre il 95% di usura.", "All machines produce double, forever, on every sheet. Windmill included. Plus: Auto-repair (A button on the left) repairs machines above 95% wear by itself, every 5 minutes."],
+ ["Raddoppio permanente", "Permanent doubling"], ["Tutte le macchine producono il doppio, per sempre, in ogni foglio. Anche il Mulino. In più: Autoripara (pulsante A a sinistra) ripara da sola, ogni 5 minuti, le macchine all'usura che scegli (10%, 50%, 95% o 100%).", "All machines produce double, forever, on every sheet. Windmill included. Plus: Auto-repair (A button on the left) repairs machines by itself every 5 minutes, at the wear you choose (10%, 50%, 95% or 100%)."],
  ["✓ Già tuo", "✓ Already yours"], ["Nell'app dello Store", "In the Store app"], ["Compra", "Buy"],
  ["Il pagamento passa dal Microsoft Store. Gli sblocchi restano tuoi anche se reinstalli il gioco.", "Payment goes through the Microsoft Store. Unlocks stay yours even if you reinstall the game."],
  ["Gli sblocchi si comprano nella versione del gioco scaricata dal Microsoft Store.", "Unlocks can be bought in the version of the game downloaded from the Microsoft Store."],
@@ -1430,15 +1436,28 @@ $("b-empty").onclick = () => { const m = S.machines.get(S.selected); if (!m || !
   let show = () => { const p = isPrem(), on = p && !!META.autoFix;
     btn.textContent = "A"; // 8/12 (utente): tondino con la sola "A", come Aiuto e Classifica
     btn.classList.toggle("on", on);
-    btn.title = p ? L("Autoripara: ogni 5 minuti ripara da sola le macchine oltre il 95% di usura (costo normale). Tocca per accendere/spegnere.", "Auto-repair: every 5 minutes repairs machines above 95% wear (normal cost). Tap to switch on/off.")
+    btn.title = p ? L("Autoripara: tocca per scegliere a che usura riparare.", "Auto-repair: tap to choose at what wear to repair.")
       : L("Autoripara è Premium. Tocca per sapere come averla.", "Auto-repair is Premium. Tap to see how to get it."); };
   const run = () => { if (!isPrem() || !META.autoFix) return; let n = 0, c = 0;
-    for (const m of S.machines.values()) { if (isStorage(m.type) || m.wear < 0.95) continue; const k = m.fixCost(); if (S.pools.parti < k) continue; S.pools.parti -= k; m.wear = 0; n++; c += k; }
+    for (const m of S.machines.values()) { if (isStorage(m.type) || m.wear < (META.autoFixAt || 0.95) - 1e-9) continue; const k = m.fixCost(); if (S.pools.parti < k) continue; S.pools.parti -= k; m.wear = 0; n++; c += k; }
     if (n) { Snd.place(); flash(L(`Autoripara: ${n} ${n > 1 ? "macchine riparate" : "macchina riparata"} (${c} π).`, `Auto-repair: ${n} machine${n > 1 ? "s" : ""} repaired (${c} π).`)); } };
+  // 8/12 (utente): per i Premium la "A" apre un menu: a che usura riparare (Spento, 10%, 50%, 95%, 100%). Ritocco sulla "A" = chiude.
+  const pop = document.createElement("div"); pop.id = "autofix-pop"; pop.hidden = true; document.body.appendChild(pop);
+  const LV = [0, 0.1, 0.5, 0.95, 1];
+  const fillPop = () => { const cur = META.autoFix ? (META.autoFixAt || 0.95) : 0;
+    pop.innerHTML = "<b>" + L("🔧 Autoripara", "🔧 Auto-repair") + "</b><p>" + L("Ogni 5 minuti di gioco ripara da sola le macchine che hanno raggiunto l'usura scelta.", "Every 5 minutes of play it repairs the machines that reached the chosen wear.") + "</p><div class=\"af-opts\">"
+      + LV.map(v => `<button type="button" data-v="${v}" class="${v === cur ? "sel" : ""}">${v ? Math.round(v * 100) + "%" : L("Spento", "Off")}</button>`).join("") + "</div><p class=\"af-why\">"
+      + L("Il costo di Ripara NON è fisso: cresce con l'usura. Al 10% costa circa un decimo che al 100% (arrotondato in su, mai meno di 1 π). Esempio alla 2ª rinascita: Trivella 1 π al 10% e 6 π al 100%; Forno 2 π e 11 π. Riparare presto costa poco ogni volta, ma ripari più volte: in tutto spendi un po' di più. Riparare tardi costa di più ogni volta, ma ripari meno volte. L'usura però rallenta la macchina: al 50% va al 75% della velocità. Al 100% si guasta e va al 30%.",
+          "The Repair cost is NOT fixed: it grows with wear. At 10% it costs about a tenth of 100% (rounded up, never less than 1 π). Example at the 2nd rebirth: Drill 1 π at 10% and 6 π at 100%; Furnace 2 π and 11 π. Repairing early costs little each time, but you repair more often: in total you spend a bit more. Repairing late costs more each time, but you repair less often. But wear slows the machine down: at 50% it runs at 75% speed. At 100% it breaks down and runs at 30%.")
+      + "</p><small>" + L("Tocca di nuovo «A» per chiudere.", "Tap «A» again to close.") + "</small>";
+    pop.querySelectorAll("button").forEach(b => b.onclick = ev => { ev.stopPropagation(); const v = +b.dataset.v;
+      META.autoFix = v > 0; if (v > 0) META.autoFixAt = v; saveMeta(); show(); fillPop();
+      if (META.autoFix) { S.autoFixT = S.simT || 0; run(); }
+      flash(META.autoFix ? L(`Autoripara accesa: ripara le macchine al ${Math.round(v * 100)}% di usura.`, `Auto-repair on: repairs machines at ${Math.round(v * 100)}% wear.`) : L("Autoripara spenta.", "Auto-repair off.")); }); };
+  const placePop = () => { const r = btn.getBoundingClientRect(); pop.style.left = Math.round(r.right + 8) + "px"; pop.style.top = Math.round(r.top) + "px"; };
   btn.onclick = e => { e.stopPropagation();
-    if (!isPrem()) { flash(L("Autoripara è Premium: si attiva da sola quando compri il Premium (Comandi → ★ Premium).", "Auto-repair is Premium: it turns on by itself when you buy Premium (Commands → ★ Premium).")); $("b-shop").click(); return; }
-    META.autoFix = !META.autoFix; saveMeta(); show(); if (META.autoFix) { S.autoFixT = S.simT || 0; run(); }
-    flash(META.autoFix ? L("Autoripara accesa: ogni 5 minuti ripara le macchine oltre il 95% di usura.", "Auto-repair on: every 5 minutes it repairs machines above 95% wear.") : L("Autoripara spenta.", "Auto-repair off.")); };
+    if (!isPrem()) { pop.hidden = true; flash(L("Autoripara è Premium: si attiva da sola quando compri il Premium (Comandi → ★ Premium).", "Auto-repair is Premium: it turns on by itself when you buy Premium (Commands → ★ Premium).")); $("b-shop").click(); return; }
+    if (pop.hidden) { fillPop(); placePop(); pop.hidden = false; } else pop.hidden = true; };
   setInterval(() => { show(); const t = S.simT || 0; if (S.autoFixT == null || t < S.autoFixT) S.autoFixT = t; if (t - S.autoFixT >= EVERY) { S.autoFixT = t; run(); } }, 1000);
   // posto: a sinistra, sotto il pallino verde e sotto lo spazio di Skip (anche quando Skip non c'e')
   const place = () => { const r = $("tab-rank"), rr = r && r.getBoundingClientRect(); if (!rr || !rr.height) return;
@@ -1780,7 +1799,7 @@ function startIntro(hasSave) {
 const STORE_BILLING = "https://store.microsoft.com/billing";
 const PLAY_BILLING = "https://play.google.com/billing"; // app Android (Trusted Web Activity) scaricata da Google Play
 let storeUrl = "";
-const PRODUCTS = [{ id: "raddoppio_permanente", name: "Raddoppio permanente", desc: "Tutte le macchine producono il doppio, per sempre, in ogni foglio. Anche il Mulino. In più: Autoripara (pulsante A a sinistra) ripara da sola, ogni 5 minuti, le macchine oltre il 95% di usura." }];
+const PRODUCTS = [{ id: "raddoppio_permanente", name: "Raddoppio permanente", desc: "Tutte le macchine producono il doppio, per sempre, in ogni foglio. Anche il Mulino. In più: Autoripara (pulsante A a sinistra) ripara da sola, ogni 5 minuti, le macchine all'usura che scegli (10%, 50%, 95% o 100%)." }];
 let storeSvc = null;
 async function storeInit() {
   if (BOT || !("getDigitalGoodsService" in window)) return;
