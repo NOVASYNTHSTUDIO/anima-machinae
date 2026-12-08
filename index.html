@@ -162,7 +162,9 @@ body.verso #reborn { background: rgba(58, 42, 44, 0.97); border-color: var(--ink
 #panel .formula { font-style: italic; font-size: 0.8rem; opacity: 0.75; margin-top: 6px; } /* 8/12: formula piccola, in fondo alla scheda */
 #panel .kv { font-size: 0.95rem; line-height: 1.45; color: #6b2e1b; word-break: break-word; } /* 8/12: frasi semplici, non sigle */
 #panel .grid button { min-height: 30px; padding-top: 3px; padding-bottom: 3px; white-space: nowrap; font-size: 0.92rem; } /* 8/12: pulsanti piu' bassi (erano 44 px), su una riga */
-@media (max-width: 380px) { #panel .grid button { white-space: normal; } }
+#panel .grid { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; } /* 8/12: pulsanti piu' piccoli, ognuno su UNA riga */
+#panel .grid button { min-height: 26px; padding: 2px 6px; font-size: 0.82rem; white-space: nowrap; text-align: center; flex: 1 1 auto; }
+#panel select { margin-top: 4px; }
 #panel select { font-family: var(--math); font-size: 0.95rem; color: var(--sanguine); background: transparent; border: 1px solid var(--sanguine-soft); padding: 4px; width: 100%; }
 #panel .btns { display: flex; gap: 6px; flex-wrap: wrap; }
 #hint { font-family: var(--display); font-style: italic; font-size: 0.95rem; opacity: 0.85; }
@@ -204,9 +206,10 @@ body.verso #dock { background: #2e2123; } body.verso .card { background: rgba(58
   <div id="cards">
     <section class="card" id="panel" hidden>
       <header><h3 id="p-name"></h3><button id="b-close" class="x">✕ Chiudi</button></header>
+      <select id="p-recipe" aria-label="Ricetta"></select><!-- 8/12: tendina in cima, sempre visibile -->
       <div class="grid">
         <button id="b-fix">Ripara</button>
-        <button id="b-up">Aggiungi un'unità</button>
+        <button id="b-up">+1 unità</button>
         <button id="b-tfast">Velocità × 2</button>
         <button id="b-tslow">Velocità ÷ 2</button>
         <button id="b-focus">Avvicina</button>
@@ -214,7 +217,6 @@ body.verso #dock { background: #2e2123; } body.verso .card { background: rgba(58
         <button id="b-empty">Svuota</button>
         <button id="b-del">Smonta</button>
       </div>
-      <select id="p-recipe" aria-label="Ricetta"></select>
       <div class="kv" id="p-kv"></div>
       <div class="formula" id="p-formula"></div>
     </section>
@@ -1397,12 +1399,12 @@ function updateHud() {
     if (m.automi) out.push(L(`Automi: ${m.automi}, produzione +${m.automi * 50}%`, `Automata: ${m.automi}, production +${m.automi * 50}%`) + (S.fed ? "" : L(", ma senza Cibo non aiutano", ", but without Food they do not help")));
     out.push(m.observed ? L("Sullo schermo: lavora regolare.", "On screen: works steadily.") : L("Fuori dallo schermo: la velocità oscilla un po'.", "Off screen: its speed wobbles a little."));
     $("p-kv").innerHTML = out.join("<br>") + extractLine(m) + markLine(m);
-    $("p-name").textContent = m.def.name + " · " + L("livello", "level") + " " + m.level + " · " + L("Usura", "Wear") + " " + (m.wear * 100).toFixed(0) + "%"; // 8/12: usura sulla stessa riga
+    $("p-name").textContent = m.def.name + " · " + L("Liv", "Lv") + " " + m.level + " · " + L("Usura", "Wear") + " " + (m.wear * 100).toFixed(0) + "%"; // 8/12: usura sulla stessa riga
     $("b-tfast").textContent = L("Velocità × 2", "Speed × 2"); $("b-tslow").textContent = L("Velocità ÷ 2", "Speed ÷ 2"); }
   $("b-empty").hidden = !isStorage(m.type); $("b-empty").disabled = m.stored() < 1;
   $("b-del").textContent = (LANG === "en" ? "Dismantle" : "Smonta") + " (+" + refundOf(m) + " π)";
   $("b-fix").hidden = !uiOn("tau"); $("b-fix").textContent = (LANG === "en" ? "Repair" : "Ripara") + " (" + m.fixCost() + " π)"; $("b-fix").disabled = m.wear < 0.05 || S.pools.parti < m.fixCost();
-  $("b-up").disabled = S.pools.parti < m.upCost() || m.level >= 10; $("b-up").textContent = m.level >= 10 ? (LANG === "en" ? "Top level" : "Livello massimo") : (LANG === "en" ? "Add a unit" : "Aggiungi un'unità") + " (" + m.upCost() + " π)";
+  $("b-up").disabled = S.pools.parti < m.upCost() || m.level >= 10; $("b-up").textContent = m.level >= 10 ? (LANG === "en" ? "Top level" : "Livello massimo") : (LANG === "en" ? "+1 unit" : "+1 unità") + " (" + m.upCost() + " π)";
   $("b-auto").disabled = S.pools.automi < 1 || m.automi >= 3 || isStorage(m.type);
 }
 function showPanel(m) {
