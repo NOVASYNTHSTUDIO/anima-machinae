@@ -135,6 +135,8 @@ button .f { font-style: italic; opacity: 0.75; margin-left: 6px; font-size: 0.85
 #intro { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; padding: 16px; overflow-y: auto; background: radial-gradient(ellipse at 50% 40%, #efe0bd 0%, #e3cfa4 55%, #c8ab72 100%); transition: opacity 1.2s; }
 #intro.out { opacity: 0; pointer-events: none; }
 #in-skip[hidden] { display: none; }
+#b-autofix { position: fixed; left: 6px; top: 150px; z-index: 30; min-width: 0; padding: 2px 8px; font-size: 0.75rem; border-radius: 12px; opacity: 0.9; } /* 8/12: Autoripara (Premium), sotto il posto di Skip */
+#b-autofix.on { background: #2e7d32; color: #fff; border-color: #2e7d32; opacity: 1; }
 #in-skip { position: fixed; left: 6px; top: 84px; z-index: 42; min-width: 0; padding: 3px 9px; font-size: 0.8rem; border-radius: 13px; } /* 4/12: salta l'introduzione, sotto i due pulsanti a sinistra */
 #intro .in-box { max-width: 560px; display: flex; flex-direction: column; gap: 14px; align-items: center; text-align: center; }
 #intro h1 { margin: 0; font-family: var(--display); font-weight: 700; letter-spacing: 0.1em; font-size: clamp(2rem, 8vw, 3rem); line-height: 1.1; }
@@ -266,6 +268,7 @@ body.verso #dock { background: #2e2123; } body.verso .card { background: rgba(58
   <h1>VIBRANIAM<span>ANIMA MACHINAE</span></h1><div id="in-text"><p class="lead">Una missione per l'evoluzione della specie.</p></div>
   <button id="in-go" class="pill">▶ Tocca per iniziare</button><p id="in-legal"></p></div></div>
 <button id="in-skip" type="button" aria-label="Skip">Skip</button>
+<button id="b-autofix" type="button" aria-label="Autoripara">🔧 Auto</button>
 <div id="shop" class="dlg" hidden role="dialog" aria-labelledby="shop-title">
   <h2 id="shop-title">★ Premium</h2>
   <div id="shop-list"></div><p class="rb-note" id="shop-note"></p>
@@ -1419,6 +1422,28 @@ $("b-tfast").onclick = () => { const m = S.machines.get(S.selected); if (m) m.ta
 $("b-tslow").onclick = () => { const m = S.machines.get(S.selected); if (m) m.tau = Math.max(0.25, m.tau / 2); };
 // svuotare un magazzino butta via quello che contiene (scorie, avanzi): libera posto, ma il materiale e' perso
 $("b-empty").onclick = () => { const m = S.machines.get(S.selected); if (!m || !isStorage(m.type)) return; m.bin = {}; Snd.link(); flash(m.def.name + " svuotata: il contenuto è perso, ma c'è di nuovo posto."); };
+// 8/12 (utente): AUTORIPARA, solo Premium. Ogni 5 minuti di gioco ripara le macchine con usura >= 95%, al costo normale di «Ripara».
+// Premium = un acquisto in META.premium (oggi il Raddoppio permanente), riconosciuto dallo Store a ogni avvio. Scelta on/off salvata in META.autoFix.
+{ const btn = $("b-autofix"), EVERY = 300;
+  const isPrem = () => !!META.premium && Object.values(META.premium).some(Boolean);
+  const L = (it, en) => LANG === "en" ? en : it;
+  const show = () => { const p = isPrem(), on = p && !!META.autoFix;
+    btn.textContent = (p ? "🔧 " : "🔒 ") + "Auto" + (on ? " ✓" : "");
+    btn.classList.toggle("on", on);
+    btn.title = p ? L("Autoripara: ogni 5 minuti ripara da sola le macchine oltre il 95% di usura (costo normale). Tocca per accendere/spegnere.", "Auto-repair: every 5 minutes repairs machines above 95% wear (normal cost). Tap to switch on/off.")
+      : L("Autoripara è Premium. Tocca per sapere come averla.", "Auto-repair is Premium. Tap to see how to get it."); };
+  const run = () => { if (!isPrem() || !META.autoFix) return; let n = 0, c = 0;
+    for (const m of S.machines.values()) { if (isStorage(m.type) || m.wear < 0.95) continue; const k = m.fixCost(); if (S.pools.parti < k) continue; S.pools.parti -= k; m.wear = 0; n++; c += k; }
+    if (n) { Snd.place(); flash(L(`Autoripara: ${n} ${n > 1 ? "macchine riparate" : "macchina riparata"} (${c} π).`, `Auto-repair: ${n} machine${n > 1 ? "s" : ""} repaired (${c} π).`)); } };
+  btn.onclick = e => { e.stopPropagation();
+    if (!isPrem()) { flash(L("Autoripara è Premium: si attiva da sola quando compri il Premium (Comandi → ★ Premium).", "Auto-repair is Premium: it turns on by itself when you buy Premium (Commands → ★ Premium).")); $("b-shop").click(); return; }
+    META.autoFix = !META.autoFix; saveMeta(); show(); if (META.autoFix) { S.autoFixT = S.simT || 0; run(); }
+    flash(META.autoFix ? L("Autoripara accesa: ogni 5 minuti ripara le macchine oltre il 95% di usura.", "Auto-repair on: every 5 minutes it repairs machines above 95% wear.") : L("Autoripara spenta.", "Auto-repair off.")); };
+  setInterval(() => { show(); const t = S.simT || 0; if (S.autoFixT == null || t < S.autoFixT) S.autoFixT = t; if (t - S.autoFixT >= EVERY) { S.autoFixT = t; run(); } }, 1000);
+  // posto: a sinistra, sotto il pallino verde e sotto lo spazio di Skip (anche quando Skip non c'e')
+  const place = () => { const r = $("tab-rank"), rr = r && r.getBoundingClientRect(); if (!rr || !rr.height) return;
+    btn.style.left = Math.max(4, rr.left) + "px"; btn.style.top = Math.round(rr.bottom + 8 + 24 + 8 + 26 + 8) + "px"; };
+  show(); place(); setTimeout(place, 300); setTimeout(place, 1500); setInterval(place, 2000); window.addEventListener("resize", place); }
 $("b-fix").onclick = () => { const m = S.machines.get(S.selected); if (!m || S.pools.parti < m.fixCost()) return; S.pools.parti -= m.fixCost(); m.wear = 0; Snd.place(); flash(m.def.name + " riparata."); };
 // ---- Smonta: restituisce 3/4 di quanto speso davvero per la macchina (costruzione + ogni n + 1) ----
 // m.spent si salva con la partita; per le macchine costruite prima si stima (prima copia + n + 1 fatti)

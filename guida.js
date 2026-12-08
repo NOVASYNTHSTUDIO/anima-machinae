@@ -413,6 +413,7 @@
     return null;
   }
   window.__guida.advise = () => advise(); // per le prove
+  window.__guida.helpOn = () => coachShown; // 8/12: le linee blu dell'Obiettivo tornano a lampeggiare solo con l'Aiuto attivo
   function advise() {
     const st = a.PROG.steps[S.step];
     if (!st) return { el: "#b-reborn", text: T("Foglio compiuto! Premi «✦ Rinascita» per ricominciare più forte.", "Sheet complete! Press «✦ Rebirth» to start again stronger.") };

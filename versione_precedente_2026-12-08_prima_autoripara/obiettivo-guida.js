@@ -1,0 +1,143 @@
+// 8/12/2026: scheda Obiettivo che si accorcia (richiesta utente).
+// 1) "Da fare": restano solo i sottocompiti non ancora fatti (costruire, collegare, produrre).
+// 2) Linea blu che lampeggia subito e poi ogni 4 secondi fra le macchine da collegare, anche lontane.
+// 3) Avviso dentro la scheda: quali risorse mancano e a quali macchine.
+// Solo interfaccia: le regole del gioco non cambiano.
+(function () {
+  const a = window.__am; if (!a) return;
+  const S = a.S, $ = id => document.getElementById(id);
+  const EN = a.LANG === "en", T = (it, en) => EN ? en : it;
+  const nm = t => (a.defOf(t) || {}).name || t;
+  const mn = k => (a.materials[k] || a.pools[k] || {}).name || k;
+  const ms = () => [...S.machines.values()];
+  const dep = m => S.deposits.get(a.key(m.x, m.y));
+  const isExt = t => a.EXTRACT.includes(t);
+  const makes = (m, k) => isExt(m.type) ? dep(m) === k : m.recipe === k;
+  const into = c => S.links.filter(l => l.to === c.uid).map(l => S.machines.get(l.from)).filter(Boolean);
+  const outOf = c => S.links.filter(l => l.from === c.uid).map(l => S.machines.get(l.to)).filter(Boolean);
+  const gets = (c, k) => into(c).some(s => makes(s, k) || (a.isStorage(s.type) && (((s.bin || {})[k] || 0) > 0 || into(s).some(x => makes(x, k)))));
+  const d2 = (p, q) => (p.x - q.x) ** 2 + (p.y - q.y) ** 2;
+  const near = (list, p) => list.sort((u, w) => d2(u, p) - d2(w, p))[0];
+  const typeFor = k => ((a.MAC && a.MAC.machines) || []).map(d => d.id).find(t => !isExt(t) && a.recipesFor(t).includes(k));
+  const label = m => nm(m.type) + (m.recipe ? " (" + mn(m.recipe) + ")" : isExt(m.type) && dep(m) ? " (" + mn(dep(m)) + ")" : "");
+
+  // ---- sottocompiti del compito attuale: [{ text, done }], linee da collegare, macchine da controllare
+  function plan() {
+    const st = a.PROG.steps[S.step]; if (!st) return null;
+    const g = st.goal, todo = [], lines = [], watch = [];
+    const add = (text, done) => todo.push({ text, done: !!done });
+    const material = g.material || (g.type === "level" && g.recipe) || null;
+    if (material && /^(produce|store|level)$/.test(g.type)) {
+      const k = material, r = (a.materials[k] || {}).recipe;
+      if (r && r.inputs) {
+        const T0 = typeFor(k), cs = ms().filter(m => m.type === T0 && m.recipe === k);
+        const c = near(cs.slice(), cs.find(m => m.uid === S.selected) || { x: 0, y: 0 });
+        add(T(`Costruisci ${nm(T0)} impostata su ${mn(k)}`, `Build a ${nm(T0)} set to ${mn(k)}`), cs.length);
+        if (c) {
+          watch.push(c);
+          for (const i in r.inputs) {
+            if (a.pools[i]) continue; // Energia e riserve arrivano da sole
+            const viaStore = String(c.idle).startsWith("manca") && c.missK === i && !into(c).some(s => makes(s, i)); // arriva solo da una Cassa quasi vuota
+            const ok = gets(c, i) && !viaStore, sup = near(ms().filter(m => m !== c && makes(m, i)), c);
+            if (ok) { into(c).filter(s => makes(s, i)).forEach(s => watch.push(s)); continue; }
+            if (sup) { add(T(`Nastro: ${label(sup)} → ${nm(c.type)} (porta ${mn(i)})`, `Belt: ${label(sup)} → ${nm(c.type)} (carries ${mn(i)})`), false); lines.push([sup, c]); }
+            else add(T(`Serve ${mn(i)}: costruisci la macchina che lo fa`, `${mn(i)} is needed: build the machine that makes it`), false);
+          }
+          if (g.type === "store" && !outOf(c).some(o => a.isStorage(o.type))) {
+            const st2 = near(ms().filter(o => a.isStorage(o.type) && o.face === c.face), c);
+            add(T(`Nastro: ${nm(c.type)} → una Cassa`, `Belt: ${nm(c.type)} → a storage`), false); if (st2) lines.push([c, st2]);
+          }
+        }
+      } else if (g.type === "store") { // materiale grezzo da un giacimento
+        const ex = ms().filter(m => isExt(m.type) && dep(m) === k);
+        add(T(`Costruisci un estrattore su ${mn(k)}`, `Build an extractor on ${mn(k)}`), ex.length);
+        const e = ex[0]; if (e) { watch.push(e);
+          if (!outOf(e).some(o => a.isStorage(o.type))) { const st2 = near(ms().filter(o => a.isStorage(o.type) && o.face === e.face), e); add(T(`Nastro: ${label(e)} → una Cassa`, `Belt: ${label(e)} → a storage`), false); if (st2) lines.push([e, st2]); } }
+      }
+    }
+    if (g.type === "build") {
+      const ok = ms().filter(m => m.type === g.machine && (!g.on || dep(m) === g.on));
+      const [v, n] = a.goalProgress0(g);
+      add(T(`Costruisci ${nm(g.machine)}${g.on ? " su " + mn(g.on) : ""}${n > 1 ? ` (${Math.min(ok.length, n)}/${n})` : ""}`, `Build ${nm(g.machine)}${g.on ? " on " + mn(g.on) : ""}${n > 1 ? ` (${Math.min(ok.length, n)}/${n})` : ""}`), ok.length >= n);
+      if (isExt(g.machine) && S.unlocked.machines.has("cassa")) for (const e of ok) { watch.push(e);
+        if (!a.linkedOut(e)) { const to = near(ms().filter(o => o !== e && o.face === e.face && (a.isStorage(o.type) || (o.recipe && ((a.materials[o.recipe] || {}).recipe || {}).inputs && g.on in a.materials[o.recipe].recipe.inputs))), e);
+          add(T(`Nastro: ${label(e)} → una Cassa o la macchina che usa ${mn(g.on || dep(e))}`, `Belt: ${label(e)} → a storage or the machine that uses ${mn(g.on || dep(e))}`), v >= n); if (to) lines.push([e, to]); } }
+    }
+    for (const x of g.also || []) {
+      const [v, n] = a.goalProgress0(x); if (v >= n) continue;
+      if (x.type === "link") {
+        const fit = (m, t, on, rec) => m.type === t && (!on || dep(m) === on) && (!rec || m.recipe === rec);
+        const A = ms().filter(m => fit(m, x.from, x.from_on, x.from_recipe)), B = ms().filter(m => fit(m, x.to, null, x.to_recipe));
+        const nmA = nm(x.from) + (x.from_on ? " (" + mn(x.from_on) + ")" : x.from_recipe ? " (" + mn(x.from_recipe) + ")" : "");
+        const nmB = nm(x.to) + (x.to_recipe ? " (" + mn(x.to_recipe) + ")" : "");
+        if (todo.some(t => !t.done && t.text.includes(nmA) && t.text.includes(nm(x.to)))) continue;
+        add(T(`Nastro: ${nmA} → ${nmB}`, `Belt: ${nmA} → ${nmB}`), false);
+        if (A.length && B.length) { const b = B[0], f = near(A.slice(), b); lines.push([f, b]); }
+      } else if (x.type === "build") add(T(`Costruisci ${nm(x.machine)}${x.on ? " su " + mn(x.on) : ""}`, `Build ${nm(x.machine)}${x.on ? " on " + mn(x.on) : ""}`), false);
+    }
+    const own = /^(produce|store|level|build)$/.test(g.type); // per gli altri compiti (Spirito, Energia...) il testo intero resta visibile
+    if (!todo.length) return null; // compiti di altro tipo (Spirito, Energia, velocità...): resta il testo intero
+    if (/^(produce|store)$/.test(g.type)) { const [v, n] = a.goalProgress(g); add(T(`${g.type === "store" ? "Raccogli" : "Produci"} ${n} ${mn(material)}: ora ${Math.floor(v)}`, `${g.type === "store" ? "Collect" : "Produce"} ${n} ${mn(material)}: now ${Math.floor(v)}`), v >= n); }
+    if (g.type === "level") { const [v, n] = a.goalProgress(g); add(T(`Porta ${nm(g.machine)} a livello ${n}: ora ${v}`, `Bring ${nm(g.machine)} to level ${n}: now ${v}`), v >= n); }
+    // risorse che mancano alle macchine del compito (e a chi le rifornisce)
+    const warn = [], seen = new Set();
+    for (const m of watch) { if (seen.has(m.uid)) continue; seen.add(m.uid);
+      if (m.idle && /^manca|E = 0|nessun/.test(m.idle)) warn.push(nm(m.type) + ": " + m.idle); }
+    return { own, todo: todo.filter(t => !t.done), warn, lines: lines.filter(([p, q]) => p && q && p !== q) };
+  }
+
+  // ---- scheda Obiettivo
+  const gText = $("g-text"), goal = $("goal"); if (!gText || !goal) return;
+  const box = document.createElement("div"); box.id = "g-todo"; box.className = "g-text g-todo"; gText.after(box);
+  const css = document.createElement("style");
+  css.textContent = `#goal.has-todo:not(.keep-text) #g-text{display:none!important}
+#goal-strip.open #goal.has-todo #g-text{display:block!important;opacity:.75;font-size:.85em;margin-top:4px}
+#g-todo{display:none}#goal.has-todo #g-todo{display:block}
+body.ui2.dock-mini #goal-strip:not(.open) #goal.has-todo #g-todo{display:none!important}
+#g-todo .td{display:block}#g-todo .td::before{content:"☐ ";color:#1e5bd8}
+#g-todo .wn{display:block;color:#a3261a;font-weight:600}
+#g-lines{position:absolute;inset:0;pointer-events:none;z-index:1}`;
+  document.head.appendChild(css);
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+  let P = null, sig = "", cycle0 = performance.now();
+  function refresh() {
+    try { P = plan(); } catch (e) { P = null; }
+    if (!P || (!P.todo.length && !P.warn.length)) { goal.classList.remove("has-todo"); box.innerHTML = ""; sig = ""; return; }
+    const items = P.todo.map(t => `<span class="td">${esc(t.text)}</span>`), w = P.warn.map(x => `<span class="wn">⚠ ${esc(x)}</span>`);
+    const last = P.todo.length && /^(Produci|Raccogli|Produce|Collect|Porta|Bring)/.test(P.todo[P.todo.length - 1].text) ? items.pop() : null;
+    const html = items.join("") + w.join("") + (last || "");
+    const s2 = P.todo.map(t => t.text).join("|"); if (s2 !== sig) { sig = s2; cycle0 = performance.now(); } // cambia qualcosa: la linea blu lampeggia subito
+    if (box.innerHTML !== html) box.innerHTML = html;
+    goal.classList.add("has-todo"); goal.classList.toggle("keep-text", !P.own);
+  }
+  setInterval(refresh, 500); refresh();
+
+  // ---- linea blu fra le macchine da collegare: lampeggia subito e poi ogni 4 s (1,6 s visibile)
+  const stage = $("stage"), cv = $("c"); if (!stage || !cv) return;
+  const lc = document.createElement("canvas"); lc.id = "g-lines"; cv.after(lc);
+  const g2 = lc.getContext("2d");
+  function draw(now) {
+    requestAnimationFrame(draw);
+    const W = cv.clientWidth, H = cv.clientHeight, dpr = devicePixelRatio || 1;
+    if (lc.width !== Math.round(W * dpr) || lc.height !== Math.round(H * dpr)) { lc.width = Math.round(W * dpr); lc.height = Math.round(H * dpr); lc.style.width = W + "px"; lc.style.height = H + "px"; }
+    lc.style.left = cv.offsetLeft + "px"; lc.style.top = cv.offsetTop + "px";
+    g2.setTransform(1, 0, 0, 1, 0, 0); g2.clearRect(0, 0, lc.width, lc.height);
+    if (!P || !P.lines.length || document.body.classList.contains("card-on")) return;
+    const t = (now - cycle0) % 4000; if (t > 1600) return;
+    const al = t < 200 ? t / 200 : t > 1300 ? (1600 - t) / 300 : 1;
+    const cam = a.cam, G = a.GRID, sc = p => ({ x: (p.x * G - cam.x) * cam.z + W / 2, y: (p.y * G - cam.y) * cam.z + H / 2 });
+    g2.setTransform(dpr, 0, 0, dpr, 0, 0); g2.globalAlpha = al; g2.strokeStyle = "#1e5bd8"; g2.fillStyle = "#1e5bd8"; g2.lineCap = "round";
+    for (const [p, q] of P.lines) {
+      const onF = m => m.face === S.face || m.type === "specchio"; if (!onF(p) || !onF(q)) continue;
+      const A = sc(p), B = sc(q);
+      g2.lineWidth = 4; g2.setLineDash([12, 8]); g2.lineDashOffset = -now / 40;
+      g2.beginPath(); g2.moveTo(A.x, A.y); g2.lineTo(B.x, B.y); g2.stroke(); g2.setLineDash([]);
+      const ang = Math.atan2(B.y - A.y, B.x - A.x), r = 0.45 * G * cam.z, E = { x: B.x - Math.cos(ang) * r, y: B.y - Math.sin(ang) * r };
+      g2.beginPath(); g2.moveTo(E.x, E.y); g2.lineTo(E.x - 14 * Math.cos(ang - 0.45), E.y - 14 * Math.sin(ang - 0.45)); g2.lineTo(E.x - 14 * Math.cos(ang + 0.45), E.y - 14 * Math.sin(ang + 0.45)); g2.closePath(); g2.fill();
+      for (const Q of [A, B]) { g2.lineWidth = 3; g2.beginPath(); g2.arc(Q.x, Q.y, r, 0, 6.283); g2.stroke(); }
+    }
+    g2.globalAlpha = 1;
+  }
+  requestAnimationFrame(draw);
+  window.__obiettivo = { plan: () => plan() }; // per le prove
+})();
