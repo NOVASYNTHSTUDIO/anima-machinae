@@ -1,6 +1,6 @@
 // 8/12/2026: scheda Obiettivo che si accorcia (richiesta utente).
 // 1) "Da fare": restano solo i sottocompiti non ancora fatti (costruire, collegare, produrre).
-// 2) Linea blu che lampeggia subito e poi ogni 4 secondi fra le macchine da collegare, anche lontane.
+// 2) Linea blu sottile che lampeggia subito, poi ogni 5 secondi solo con l'Aiuto attivo, fra le macchine da collegare.
 // 3) Avviso dentro la scheda: quali risorse mancano e a quali macchine.
 // Solo interfaccia: le regole del gioco non cambiano.
 (function () {
@@ -99,7 +99,7 @@ body.ui2.dock-mini #goal-strip:not(.open) #goal.has-todo #g-todo{display:none!im
 #g-lines{position:absolute;inset:0;pointer-events:none;z-index:1}`;
   document.head.appendChild(css);
   const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
-  let P = null, sig = "", cycle0 = performance.now();
+  let P = null, sig = "", cycle0 = performance.now(), helpT = 0;
   function refresh() {
     try { P = plan(); } catch (e) { P = null; }
     if (!P || (!P.todo.length && !P.warn.length)) { goal.classList.remove("has-todo"); box.innerHTML = ""; sig = ""; return; }
@@ -123,18 +123,21 @@ body.ui2.dock-mini #goal-strip:not(.open) #goal.has-todo #g-todo{display:none!im
     lc.style.left = cv.offsetLeft + "px"; lc.style.top = cv.offsetTop + "px";
     g2.setTransform(1, 0, 0, 1, 0, 0); g2.clearRect(0, 0, lc.width, lc.height);
     if (!P || !P.lines.length || document.body.classList.contains("card-on")) return;
-    const t = (now - cycle0) % 4000; if (t > 1600) return;
+    // 8/12 (utente): lampeggia SUBITO una volta quando compare un sottocompito nuovo; poi ogni 5 s solo con l'Aiuto attivo (che si paga: 8 π, 1 π Premium)
+    const help = !!(window.__guida && window.__guida.helpOn && window.__guida.helpOn());
+    if (help && !helpT) helpT = now; if (!help) helpT = 0;
+    let t = now - cycle0; if (t > 1600) { if (!help) return; t = (now - helpT) % 5000; if (t > 1600) return; }
     const al = t < 200 ? t / 200 : t > 1300 ? (1600 - t) / 300 : 1;
     const cam = a.cam, G = a.GRID, sc = p => ({ x: (p.x * G - cam.x) * cam.z + W / 2, y: (p.y * G - cam.y) * cam.z + H / 2 });
-    g2.setTransform(dpr, 0, 0, dpr, 0, 0); g2.globalAlpha = al; g2.strokeStyle = "#1e5bd8"; g2.fillStyle = "#1e5bd8"; g2.lineCap = "round";
+    g2.setTransform(dpr, 0, 0, dpr, 0, 0); g2.globalAlpha = 0.85 * al; g2.strokeStyle = "#1e5bd8"; g2.fillStyle = "#1e5bd8"; g2.lineCap = "round";
     for (const [p, q] of P.lines) {
       const onF = m => m.face === S.face || m.type === "specchio"; if (!onF(p) || !onF(q)) continue;
       const A = sc(p), B = sc(q);
-      g2.lineWidth = 4; g2.setLineDash([12, 8]); g2.lineDashOffset = -now / 40;
+      g2.lineWidth = 1.5; g2.setLineDash([6, 5]); g2.lineDashOffset = -now / 60; // 8/12: sottile, non a pennarello
       g2.beginPath(); g2.moveTo(A.x, A.y); g2.lineTo(B.x, B.y); g2.stroke(); g2.setLineDash([]);
       const ang = Math.atan2(B.y - A.y, B.x - A.x), r = 0.45 * G * cam.z, E = { x: B.x - Math.cos(ang) * r, y: B.y - Math.sin(ang) * r };
-      g2.beginPath(); g2.moveTo(E.x, E.y); g2.lineTo(E.x - 14 * Math.cos(ang - 0.45), E.y - 14 * Math.sin(ang - 0.45)); g2.lineTo(E.x - 14 * Math.cos(ang + 0.45), E.y - 14 * Math.sin(ang + 0.45)); g2.closePath(); g2.fill();
-      for (const Q of [A, B]) { g2.lineWidth = 3; g2.beginPath(); g2.arc(Q.x, Q.y, r, 0, 6.283); g2.stroke(); }
+      g2.beginPath(); g2.moveTo(E.x, E.y); g2.lineTo(E.x - 8 * Math.cos(ang - 0.45), E.y - 8 * Math.sin(ang - 0.45)); g2.lineTo(E.x - 8 * Math.cos(ang + 0.45), E.y - 8 * Math.sin(ang + 0.45)); g2.closePath(); g2.fill();
+      for (const Q of [A, B]) { g2.lineWidth = 1.2; g2.beginPath(); g2.arc(Q.x, Q.y, r, 0, 6.283); g2.stroke(); }
     }
     g2.globalAlpha = 1;
   }
