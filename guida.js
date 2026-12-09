@@ -243,7 +243,7 @@
     if (best) memo[mk] = { x: best.x, y: best.y };
     return best ? { x: best.x, y: best.y } : null;
   }
-  const flipFor = (f, why) => f !== S.face ? { prep: 1, el: "#b-flip", text: f ? T("Gira il foglio: " + why + " è sul Verso.", "Turn the sheet: " + why + " is on the Verso.") : T("Gira il foglio: " + why + " è sul Recto.", "Turn the sheet: " + why + " is on the Recto.") } : null;
+  const flipFor = (f, why) => f !== S.face ? { prep: 1, still: () => S.face !== f, el: "#b-flip", text: f ? T("Gira il foglio: " + why + " è sul Verso.", "Turn the sheet: " + why + " is on the Verso.") : T("Gira il foglio: " + why + " è sul Recto.", "Turn the sheet: " + why + " is on the Recto.") } : null;
 
   function place(t, on, anchor, faceHint) {
     if (!S.unlocked.machines.has(t)) return null;
@@ -252,8 +252,8 @@
     const cost = a.costOf(t);
     if (S.pools.parti < cost) return { wait: 1, el: "#mini", text: T(`Per «${nm(t)}» servono ${cost} π (Parti). Ne hai ${Math.floor(S.pools.parti)}.`, `«${nm(t)}» needs ${cost} π (Parts). You have ${Math.floor(S.pools.parti)}.`), sub: T("Aspetta un poco: le Parti arrivano da sole.", "Wait a little: Parts arrive by themselves.") };
     if (on && f !== S.face) return flipFor(f, T("il giacimento di " + mn(on), "the " + mn(on) + " deposit"));
-    if (f !== S.face) return { el: "#b-flip", text: f ? T(`Gira il foglio: «${nm(t)}» va sul Verso.`, `Turn the sheet: «${nm(t)}» goes on the Verso.`) : T(`Gira il foglio: «${nm(t)}» va sul Recto, il lato chiaro.`, `Turn the sheet: «${nm(t)}» goes on the Recto, the light side.`) };
-    if (S.selectedType !== t) return { prep: 1, el: "#pal-" + t, text: T(`Scegli «${nm(t)}» fra le macchine.`, `Pick «${nm(t)}» from the machines.`) };
+    if (f !== S.face) return { still: () => S.face !== f, el: "#b-flip", text: f ? T(`Gira il foglio: «${nm(t)}» va sul Verso.`, `Turn the sheet: «${nm(t)}» goes on the Verso.`) : T(`Gira il foglio: «${nm(t)}» va sul Recto, il lato chiaro.`, `Turn the sheet: «${nm(t)}» goes on the Recto, the light side.`) };
+    if (S.selectedType !== t) return { prep: 1, still: () => S.selectedType !== t, el: "#pal-" + t, text: T(`Scegli «${nm(t)}» fra le macchine.`, `Pick «${nm(t)}» from the machines.`) };
     const c = on ? freeCell("dep", f, on, anchor || { x: 0, y: 0 }) : freeCell("free", f, null, anchor);
     if (!c) return { el: "#b-fit", text: on ? T(`Cerca un giacimento libero di ${mn(on)}: trascina il foglio o premi «Campo intero».`, `Look for a free ${mn(on)} deposit: drag the sheet or press «Whole field».`) : T("Il foglio è pieno: fai posto smontando una macchina che non serve.", "The sheet is full: make room by dismantling a machine you don't need.") };
     return { cell: c, text: on ? T(`Tocca il giacimento di ${mn(on)} indicato dalla freccia: ci posi «${nm(t)}».`, `Tap the ${mn(on)} deposit under the arrow: «${nm(t)}» goes there.`) : T(`Tocca il punto vuoto indicato dalla freccia: ci posi «${nm(t)}».`, `Tap the empty spot under the arrow: «${nm(t)}» goes there.`) };
@@ -533,6 +533,7 @@
         // 8/12 (regola dell'utente): l'Aiuto NON si sposta mai da solo su un'altra macchina o area.
         // Cambia solo se il giocatore fa l'azione indicata, o se ripreme Aiuto (a pagamento).
         if (same) {} // stessa macchina, passo successivo (es. scheda aperta -> pulsante): si va avanti
+        else if (shown.prep && (acted || !keep)) {} // 9/12: passo di preparazione fatto (macchina scelta fra le icone, foglio girato): si passa subito al passo dopo. Prima l'Aiuto restava su «Scegli X fra le macchine» anche dopo averla scelta
         else if (acted && !shown.prep && !shown.wait) { shown = null; if (helpOn && helpPaid) { helpOn = false; helpPaid = false; } else gapUntil = now + (BOT ? 0 : GAP); if (!BOT) { hideCoach(); return; } }
         else if (keep || BOT) { if (!BOT || now - shownAt < HOLD) nx = shown; } // resta fermo, senza scadenza
         else { shown = null; if (helpOn && helpPaid) { helpOn = false; helpPaid = false; } else gapUntil = now + GAP; hideCoach(); return; } // non serve piu' (es. riparata dallo Spirito): l'Aiuto si chiude, non salta altrove
