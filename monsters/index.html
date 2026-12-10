@@ -72,11 +72,13 @@ const QS = new URLSearchParams(location.search);
 const META = (() => { try { return JSON.parse(lsGet(META_KEY, "{}")) || {}; } catch (e) { return {}; } })();
 const ARKP = Math.max(0, Math.min(8000, +(QS.get("a") || META.arkP || 0) || 0)); // pezzi d'Arca raggiunti (centesimi di pezzo)
 // 12 schemi: 10 di mostri + il canyon (4°) e i rami mostruosi (8°)
-const SEQ = ["m", "m", "m", "canyon", "m", "m", "m", "rami", "m", "m", "m", "m"].concat(Array(20).fill("c")); // 13-32 (utente 8/12): vista che gira intorno a mostri enormi, scariche elettriche
+// 33-91 (utente 10/12): 59 schemi "p" = mondi psichedelici, 10 tipi di avventura ripetuti con varianti più difficili
+const TRIP = []; for (let r = 1; r <= 6; r++) for (const k of ["tunnel", "giardino", "occhi", "onde", "frattale", "serpente", "lucciole", "vortice", "mandala", "medusa"]) { if (r === 6 && k === "lucciole") continue; TRIP.push([k, r]); }
+const SEQ = ["m", "m", "m", "canyon", "m", "m", "m", "rami", "m", "m", "m", "m"].concat(Array(20).fill("c")).concat(TRIP.map(() => "p")); // 13-32 (utente 8/12): vista che gira intorno a mostri enormi, scariche elettriche
 const SCHEMI = SEQ.length, DAY_SEMI = 20;
 // difficoltà (8/12, utente): schemi 1-2 più facili; dal 3° in poi cresce molto, più della forza dell'Arca
-const dHP = s => s <= 2 ? 0.7 + 0.1 * (s - 1) : s <= 12 ? 1.3 * Math.pow(1.2, s - 3) : 1.3 * Math.pow(1.2, 9) * Math.pow(1.14, s - 12);
-const dDMG = s => s <= 2 ? 0.6 + 0.1 * (s - 1) : s <= 12 ? 1.2 * Math.pow(1.22, s - 3) : 1.2 * Math.pow(1.22, 9) * Math.pow(1.13, s - 12);
+const dHP = s => s <= 2 ? 0.7 + 0.1 * (s - 1) : s <= 12 ? 1.3 * Math.pow(1.2, s - 3) : 1.3 * Math.pow(1.2, 9) * Math.pow(1.14, Math.min(s, 32) - 12) * Math.pow(1.035, Math.max(0, s - 32)); // dal 33° sale piano
+const dDMG = s => s <= 2 ? 0.6 + 0.1 * (s - 1) : s <= 12 ? 1.2 * Math.pow(1.22, s - 3) : 1.2 * Math.pow(1.22, 9) * Math.pow(1.13, Math.min(s, 32) - 12) * Math.pow(1.03, Math.max(0, s - 32));
 const mIdx = s => SEQ.slice(0, s).filter(x => x === "m" || x === "c").length;
 function loadSave() { const d = { pts: 0, best: 0, deaths: 0, runs: 0, wins: 0, pendSemi: 0, pendMin: 0, day: "", daySemi: 0 };
   try { return Object.assign(d, JSON.parse(lsGet(KEY, "{}")) || {}); } catch (e) { return d; } }
@@ -454,8 +456,8 @@ function newRun() {
   bolts.length = giants.length = attacks.length = spores.length = chips.length = beams.length = booms.length = 0;
   ark.tx = W * 0.5; ark.ty = H * 0.74; trail.length = 0; SV.runs++; store(); startSchema(1);
 }
-function startSchema(s) { G.s = s; G.m = mIdx(s); G.circ = SEQ[s - 1] === "c"; bolts.length = 0; G.spawned = 0; G.killed = 0; G.plan = schemaPlan(Math.max(1, G.m)); G.fly = null; F = null; if (SEQ[s - 1] === "canyon" || SEQ[s - 1] === "rami") startFly(SEQ[s - 1]); G.next = time + 3.5; G.stT = time; AU.setLevel(s); ark.hp = Math.min(ark.hpMax, ark.hp + ark.hpMax * 0.5);
-  banner(T("SCHEMA ", "SCHEME ") + s, SEQ[s - 1] === "canyon" ? T("Canyon: resta fra le pareti, rompi i massi col raggio", "Canyon: stay between the walls, break the rocks with the beam") : SEQ[s - 1] === "rami" ? T("Rami mostruosi: passa tra i rami, il raggio li taglia", "Monstrous branches: pass between them, the beam cuts them") : s === 13 ? T("La vista gira intorno ai mostri · attento alle scariche elettriche", "The view circles the monsters · beware of electric bolts") : s === 1 ? T("Trascina per muovere l'Arca · tocca per sparare", "Drag to move the Ark · tap to fire") : T("L'Arca si ripara a metà", "The Ark repairs by half")); hud(); }
+function startSchema(s) { G.s = s; G.m = mIdx(s); G.circ = SEQ[s - 1] === "c"; bolts.length = 0; G.spawned = 0; G.killed = 0; G.plan = schemaPlan(Math.max(1, G.m)); G.fly = null; F = null; G.trip = null; TR = null; if (SEQ[s - 1] === "canyon" || SEQ[s - 1] === "rami") startFly(SEQ[s - 1]); if (SEQ[s - 1] === "p") startTrip(...TRIP[s - 1 - SEQ.indexOf("p")]); G.next = time + 3.5; G.stT = time; AU.setLevel(s); ark.hp = Math.min(ark.hpMax, ark.hp + ark.hpMax * 0.5);
+  banner(T("SCHEMA ", "SCHEME ") + s, SEQ[s - 1] === "p" ? T(...TRIP_TXT[TRIP[s - 1 - SEQ.indexOf("p")][0]]) : SEQ[s - 1] === "canyon" ? T("Canyon: resta fra le pareti, rompi i massi col raggio", "Canyon: stay between the walls, break the rocks with the beam") : SEQ[s - 1] === "rami" ? T("Rami mostruosi: passa tra i rami, il raggio li taglia", "Monstrous branches: pass between them, the beam cuts them") : s === 13 ? T("La vista gira intorno ai mostri · attento alle scariche elettriche", "The view circles the monsters · beware of electric bolts") : s === 1 ? T("Trascina per muovere l'Arca · tocca per sparare", "Drag to move the Ark · tap to fire") : T("L'Arca si ripara a metà", "The Ark repairs by half")); hud(); }
 function spawnGiant() {
   const s = Math.max(1, G.m), kind = KINDS[(G.seq++) % 4], p = G.plan, used = giants.map(g => g.off);
   let off = 0, best = -1; for (let i = 0; i < 8; i++) { const o = (Math.random() * 2 - 1) * 0.75; const dmin = used.reduce((m, u) => Math.min(m, Math.abs(u - o)), 9); if (dmin > best) { best = dmin; off = o; } }
@@ -491,9 +493,10 @@ function shoot(sx, sy) { // un colpo del raggio verso il punto toccato (schermo)
   const cost = 6; if (ark.en < cost) { ark.en = Math.max(0, ark.en); return; }
   ark.en -= cost; const P = toFlat([sx, sy]); const b = { p: P, t: time, hit: false }; beams.push(b);
   const pn = (sx / W - 0.5) * 1.4; AU.zap(pn);
-  if (G.fly) b.s = [sx, sy];
+  if (G.fly || G.trip) b.s = [sx, sy];
   for (const sp of spores) if (!sp.dead && Math.hypot(sp.x - sx, sp.y - sy) < 34) { sp.dead = time; G.pts += 25 * G.s; AU.pop(pn); b.hit = true; return; }
   if (G.fly) { flyShoot(sx, sy, b, pn); return; }
+  if (G.trip) { tripShoot(sx, sy, b, pn); return; }
   const h = hitTest(P); if (!h) return;
   const g = h.g, dmg = 0.5 * laserLv() * (h.weak ? 2.6 : 1); g.hp -= dmg; g.hurt = 1; b.hit = true; b.big = h.weak;
   G.pts += Math.round(dmg * 20 * G.s);
@@ -518,7 +521,7 @@ function update(dt) {
   // vista che gira lentamente intorno ai mostri, seguendo un poco l'Arca
   orbit += dt * ((G.circ ? Math.min(0.32, 0.12 + 0.01 * (G.s - 13)) : 0.03) + (ark.x / W - 0.5) * 0.06); scroll += dt * 0.35; quake = Math.max(0, quake - dt * 6);
   const hitR = arkSc * 2.8;
-  if (G.fly) updateFly(dt); else {
+  if (G.fly) updateFly(dt); else if (G.trip) updateTrip(dt); else {
   // mostri
   const alive = giants.filter(g => !g.dead);
   if (G.spawned < G.plan.n && alive.length < G.plan.conc && time >= G.next) { spawnGiant(); G.next = time + 7 + Math.random() * 4; }
@@ -570,7 +573,7 @@ function endRun(win) {
 function frame() {
   const t = time, A = [ark.x, ark.y];
   const sh = quake * 2.4, sx = Math.sin(t * 61) * sh, sy = Math.cos(t * 47) * sh;
-  if (G && G.fly) frameFly(t, A, sx, sy); else {
+  if (G && G.fly) frameFly(t, A, sx, sy); else if (G && G.trip) frameTrip(t, A, sx, sy); else {
   for (const C of [XB, XF]) { C.setTransform(1, 0, 0, 1, 0, 0); C.clearRect(0, 0, FB.width, FB.height); C.setTransform(DPR, 0, 0, DPR, sx * DPR, sy * DPR); }
   // cielo: tratti che scorrono
   XB.strokeStyle = INKC; XB.lineWidth = 0.7;
@@ -620,6 +623,7 @@ function frame() {
   blurLayer(B3, 2.0, A[0], A[1], 420 * kb, 700 * kb);
   if (!LOW) { CX.drawImage(B1, 0, 0, CV.width, CV.height); CX.drawImage(B2, 0, 0, CV.width, CV.height); } CX.drawImage(B3, 0, 0, CV.width, CV.height);
   if (G && G.fly) flyOverlay(A);
+  if (G && G.trip) tripOverlay(A);
   // nitidi sopra: spore, mira, salute dei mostri
   CX.setTransform(DPR, 0, 0, DPR, 0, 0); CX.strokeStyle = INKC; CX.fillStyle = INKC;
   for (const s of spores) { const a = s.dead ? 1 - (time - s.dead) / 0.5 : 1; if (a <= 0) continue; CX.globalAlpha = a; CX.lineWidth = 1.4; const r = 7 + Math.sin(time * 12 + s.t) * 1.5;
@@ -767,10 +771,214 @@ function flyOverlay(A) { // buio intorno: luce vicino all'Arca; occhi che brilla
 
 function arkCore(A) { const yaw = ARKV.yaw, pit = ARKV.pit, cy = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pit), spt = Math.sin(pit), p = [4.9, 0, 0];
   const x = p[0] * cy + p[2] * syw, z0 = -p[0] * syw + p[2] * cy, y = p[1] * cp - z0 * spt, z = p[1] * spt + z0 * cp, k = cl(1 - 0.045 * z, 0.55, 1.8); return [A[0] + x * arkSc * k, A[1] - y * arkSc * k]; }
+/* ================= SCHEMI 33-91: MONDI PSICHEDELICI (10/12, utente) =================
+   59 schemi in fondo ai 32 di prima (che restano identici). 10 tipi di avventura, ripetuti con varianti sempre più difficili.
+   Solo visuale: colori che ruotano piano, geometrie che si deformano in modo morbido.
+   SICUREZZA: nessun lampeggio rapido, nessun contrasto stroboscopico (colori e forme cambiano in modo continuo, pochi secondi per giro). */
+let TR = null;
+const hsl = (h, s, l, a) => `hsla(${((h % 360) + 360) % 360 | 0},${s}%,${l}%,${a})`;
+const TRIP_TXT = {
+  tunnel: ["Tunnel caleidoscopico: passa nei varchi degli anelli · il raggio apre varchi", "Kaleidoscope tunnel: fly through the gaps in the rings · the beam opens gaps"],
+  giardino: ["Giardino di spirali: abbatti i fiori che sputano spore", "Spiral garden: shoot down the flowers that spit spores"],
+  occhi: ["Cielo di occhi: chiudi tutti gli occhi col raggio", "Sky of eyes: close every eye with the beam"],
+  onde: ["Mare di colori: passa nei varchi delle onde", "Sea of colours: slip through the gaps in the waves"],
+  frattale: ["Albero frattale: colpisci le gemme in cima ai rami", "Fractal tree: hit the buds at the tips of the branches"],
+  serpente: ["Serpente arcobaleno: taglialo pezzo per pezzo, non toccarlo", "Rainbow serpent: cut it piece by piece, don't touch it"],
+  lucciole: ["Lucciole: raccogli le luci con l'Arca, evita le bolle", "Fireflies: collect the lights with the Ark, avoid the blobs"],
+  vortice: ["Vortice: resisti al risucchio e rompi i cristalli", "Vortex: resist the pull and break the crystals"],
+  mandala: ["Mandala vivo: rompi i petali, poi il cuore", "Living mandala: break the petals, then the heart"],
+  medusa: ["Medusa cosmica: schiva le frustate, colpisci la campana", "Cosmic jellyfish: dodge the lashes, hit the bell"] };
+const tripMin = () => Math.min(W, H);
+function startTrip(kind, v) {
+  TR = G.trip = { kind, v, t0: time, dur: 0, goal: 0, got: 0, spawned: 0, ents: [], rings: [], bands: [], tele: [], hue: (G.s * 47) % 360, next: time + 2.5, hitT: 0, ph: Math.random() * 9, cx: W * 0.5, cy: H * 0.3, burstT: time + 3 };
+  for (const s of spores) s.dead = s.dead || time;
+  const hpU = dHP(G.s), mk = (o) => { o.hpMax = o.hp; o.dead = 0; o.born = time; o.ph = Math.random() * 9; o.fireT = time + 2 + Math.random() * 2; TR.ents.push(o); return o; };
+  if (kind === "tunnel" || kind === "onde") TR.dur = 50 + 6 * v;
+  else if (kind === "giardino") TR.goal = 5 + v;
+  else if (kind === "occhi") TR.goal = 7 + 2 * v;
+  else if (kind === "lucciole") { TR.goal = 10 + 2 * v; for (let i = 0; i < 2 + v; i++) mk({ type: "blob", x: W * Math.random(), y: H * (0.4 + Math.random() * 0.5), vx: (Math.random() - 0.5) * 80, vy: (Math.random() - 0.5) * 80, r: 18 * Math.max(0.8, U()), hp: 1.2 * hpU }); }
+  else if (kind === "vortice") TR.goal = 5 + v;
+  else if (kind === "frattale") { const dep = v >= 3 ? 4 : 3; TR.dep = dep; for (let i = 0; i < 1 << dep; i++) mk({ type: "tip", i, x: 0, y: 0, r: 20 * Math.max(0.8, U()), hp: 1.6 * hpU * (1 + 0.08 * v) }); TR.goal = 1 << dep; }
+  else if (kind === "serpente") { const n = 10 + 2 * v; for (let i = 0; i < n; i++) mk({ type: "seg", i, x: -100, y: -100, r: (i ? 13 : 17) * Math.max(0.8, U()), hp: 1.2 * hpU * (1 + 0.05 * v) }); TR.goal = n; TR.spd = 0.32 + 0.04 * v; }
+  else if (kind === "mandala") { const n = Math.min(10, 5 + v); TR.cx = W * 0.5; TR.cy = H * 0.26; for (let i = 0; i < n; i++) mk({ type: "petal", i, n, x: 0, y: 0, r: 20 * Math.max(0.8, U()), hp: 2.4 * hpU * (1 + 0.06 * v) });
+    mk({ type: "core", x: TR.cx, y: TR.cy, r: 30 * Math.max(0.8, U()), hp: 9 * hpU * (1 + 0.1 * v) }); TR.goal = n + 1; }
+  else if (kind === "medusa") { mk({ type: "medusa", x: W * 0.5, y: H * 0.22, r: tripMin() * 0.13, hp: 26 * hpU * (1 + 0.12 * v) }); TR.goal = 1; TR.lashT = time + 3; }
+  ark.tx = W * 0.5; ark.ty = H * 0.76;
+}
+function tripSpore(x, y, k, ang) { // spora verso l'Arca (o in una direzione data)
+  const v = tripMin() * 0.16 * (1 + 0.03 * TR.v) * (k || 1); let dx = ark.x - x, dy = ark.y - y; if (ang != null) { dx = Math.cos(ang); dy = Math.sin(ang); } const L = Math.hypot(dx, dy) || 1;
+  spores.push({ x, y, vx: dx / L * v, vy: dy / L * v, t: time, dead: 0, dmg: 3 * dDMG(G.s) }); }
+function tripHit(dmg, p) { if (G.over || time - TR.hitT < 0.6) return; TR.hitT = time; hurtArk(dmg); AU.scrape(p); }
+function treeTips(t) { // punte dell'albero frattale (radice in alto, cresce verso il basso)
+  const out = [], L0 = H * 0.15, rec = (x, y, a, L, d, idx) => { const x2 = x + Math.cos(a) * L, y2 = y + Math.sin(a) * L;
+    if (d === TR.dep) { out.push([x, y, x2, y2, d, idx]); return; } out.push([x, y, x2, y2, d, -1]); const sw = 0.42 + 0.1 * Math.sin(t * 0.5 + d + TR.ph);
+    rec(x2, y2, a - sw + 0.08 * Math.sin(t * 0.7 + idx), L * 0.74, d + 1, idx * 2); rec(x2, y2, a + sw + 0.08 * Math.cos(t * 0.6 + idx), L * 0.74, d + 1, idx * 2 + 1); };
+  rec(W * 0.5 + Math.sin(t * 0.2) * W * 0.05, -6, Math.PI / 2, L0, 0, 0); return out; }
+function serpPos(i, t) { const tt = t * TR.spd - i * 0.09; return [W * 0.5 + W * 0.4 * Math.sin(tt * 1.3 + TR.ph), H * 0.33 + H * 0.2 * Math.sin(tt * 2.1)]; }
+function updateTrip(dt) {
+  const v = TR.v, el = time - TR.t0, hitR = arkSc * 1.6, mn = tripMin(), kd = TR.kind, live = TR.ents.filter(e => !e.dead);
+  if (G.over) return;
+  if (TR.dur) G.pts += dt * 25 * G.s;
+  if (kd === "tunnel") { const C = [TR.cx, TR.cy];
+    if (time >= TR.next) { const open = Math.max(3, 6 - Math.floor(v / 2)), g0 = Math.floor(Math.random() * 12), segs = Array.from({ length: 12 }, (_, i) => ((i - g0 + 12) % 12) >= open);
+      TR.rings.push({ r: 4, spd: H * (0.15 + 0.018 * v), segs, rot: Math.random() * 6.28, rs: (Math.random() < 0.5 ? -1 : 1) * (0.15 + 0.05 * v), hit: false }); TR.next = time + Math.max(1.5, 3.1 - 0.25 * v); }
+    const da = Math.hypot(ark.x - C[0], ark.y - C[1]), aa = Math.atan2(ark.y - C[1], ark.x - C[0]);
+    for (const R of TR.rings) { R.r += R.spd * dt * (0.6 + R.r / (H * 0.8)); R.rot += R.rs * dt;
+      if (!R.hit && Math.abs(da - R.r) < hitR + 6) { const i = Math.floor((((aa - R.rot) % 6.2832) + 6.2832) % 6.2832 / (6.2832 / 12)); if (R.segs[i]) { R.hit = true; tripHit(6 * dDMG(G.s), (ark.x / W - 0.5)); } } }
+    TR.rings = TR.rings.filter(R => R.r < Math.hypot(W, H)); }
+  else if (kd === "onde") {
+    if (time >= TR.next) { TR.bands.push({ y: -40, gx: W * (0.2 + Math.random() * 0.6), gw: Math.max(arkSc * 4.2, W * (0.17 - 0.012 * v)), ph: Math.random() * 6, A: 10 + 4 * v, drift: v >= 3 ? (Math.random() < 0.5 ? -1 : 1) * W * 0.05 : 0, hit: false });
+      TR.next = time + Math.max(1.4, 2.8 - 0.2 * v); }
+    for (const B of TR.bands) { B.y += H * (0.17 + 0.02 * v) * dt; B.gx = cl(B.gx + B.drift * dt, W * 0.12, W * 0.88); if (B.gx <= W * 0.12 || B.gx >= W * 0.88) B.drift = -B.drift;
+      const by = B.y + B.A * Math.sin(ark.x * 0.012 + B.ph + time * 1.2);
+      if (!B.hit && Math.abs(ark.y - by) < hitR + 5 && Math.abs(ark.x - B.gx) > B.gw - arkSc) { B.hit = true; tripHit(6 * dDMG(G.s), (ark.x / W - 0.5)); } }
+    TR.bands = TR.bands.filter(B => B.y < H + 60); }
+  else if (kd === "giardino" || kd === "occhi" || kd === "vortice") { // nemici che arrivano a gruppi
+    const conc = kd === "occhi" ? 3 + Math.floor(v / 2) : 2 + Math.floor(v / 3);
+    if (TR.spawned < TR.goal && live.length < conc && time >= TR.next) { TR.spawned++; TR.next = time + 2.2;
+      const hpK = kd === "giardino" ? 3 : kd === "occhi" ? 2 : 2.6, e = { type: kd, x: W * (0.12 + Math.random() * 0.76), y: H * (0.1 + Math.random() * 0.24), r: (kd === "giardino" ? 34 : kd === "occhi" ? 30 : 26) * Math.max(0.8, U()), hp: hpK * dHP(G.s) * (1 + 0.06 * v) };
+      if (kd === "vortice") { e.or = mn * (0.17 + Math.random() * 0.22); e.oa = Math.random() * 6.28; e.ow = (Math.random() < 0.5 ? -1 : 1) * (0.35 + 0.05 * v); }
+      e.hpMax = e.hp; e.dead = 0; e.born = time; e.ph = Math.random() * 9; e.fireT = time + 2 + Math.random() * 2; TR.ents.push(e); }
+    for (const e of live) {
+      if (kd === "giardino") { e.x += Math.sin(time * 0.4 + e.ph) * 18 * dt; e.y += Math.cos(time * 0.3 + e.ph) * 10 * dt; }
+      if (kd === "vortice") { e.oa += e.ow * dt; e.x = TR.cx + Math.cos(e.oa) * e.or; e.y = TR.cy + Math.sin(e.oa) * e.or * 0.8; }
+      if (time - e.born > 1 && time >= e.fireT) { if (kd === "giardino" && v >= 3) { const a = Math.atan2(ark.y - e.y, ark.x - e.x); for (const d of [-0.25, 0, 0.25]) tripSpore(e.x, e.y, 0.9, a + d); } else tripSpore(e.x, e.y);
+        e.fireT = time + Math.max(1.8, (kd === "occhi" ? 3.6 : 3.9) - 0.25 * v) * (0.8 + Math.random() * 0.4); AU.spore(e.x / W - 0.5); } }
+    if (kd === "vortice") { const dx = TR.cx - ark.x, dy = TR.cy - ark.y, L = Math.hypot(dx, dy) || 1, P = mn * (0.55 + 0.12 * v);
+      ark.vx += dx / L * P * dt; ark.vy += dy / L * P * dt; if (L < arkSc * 3 + mn * 0.06) tripHit(4 * dDMG(G.s), 0); } }
+  else if (kd === "frattale") { const segs = treeTips(time); for (const s of segs) if (s[5] >= 0) { const e = TR.ents[s[5]]; e.x = s[2]; e.y = s[3]; }
+    for (const e of live) if (time >= e.fireT) { tripSpore(e.x, e.y, 0.8); e.fireT = time + Math.max(3, 7.5 - 0.5 * v) * (0.7 + Math.random() * 0.6); AU.spore(e.x / W - 0.5); } }
+  else if (kd === "serpente") { let head = null;
+    for (const e of TR.ents) { const p = serpPos(e.i, time); e.x = p[0]; e.y = p[1]; if (!e.dead && !head) head = e; }
+    for (const e of live) if (Math.hypot(e.x - ark.x, e.y - ark.y) < e.r + hitR) { tripHit(5 * dDMG(G.s), (ark.x / W - 0.5)); break; }
+    if (head && time >= TR.burstT) { tripSpore(head.x, head.y); if (v >= 4) { const a = Math.atan2(ark.y - head.y, ark.x - head.x); tripSpore(head.x, head.y, 1, a + 0.3); tripSpore(head.x, head.y, 1, a - 0.3); }
+      TR.burstT = time + Math.max(1.6, 3.2 - 0.22 * v); AU.spore(head.x / W - 0.5); } }
+  else if (kd === "lucciole") {
+    const lights = live.filter(e => e.type === "luce");
+    if (lights.length < 2 && TR.spawned < TR.goal + 6 && time >= TR.next) { TR.spawned++; TR.next = time + 0.8; TR.ents.push({ type: "luce", x: W * (0.1 + Math.random() * 0.8), y: H * (0.46 + Math.random() * 0.4), r: 18, hp: 1, hpMax: 1, dead: 0, born: time, ph: Math.random() * 9 }); }
+    for (const e of live) { if (e.type === "luce") { e.x += Math.sin(time * 0.8 + e.ph) * 20 * dt; e.y += Math.cos(time * 0.6 + e.ph) * 14 * dt;
+        if (Math.hypot(e.x - ark.x, e.y - ark.y) < e.r + hitR * 1.3) { e.dead = time; TR.got++; G.pts += 120 * G.s; AU.pop(e.x / W - 0.5); }
+        else if (time - e.born > 14) { e.dead = time; TR.spawned--; } continue; }
+      const sp = 1 + 0.12 * v; e.x += e.vx * sp * dt; e.y += e.vy * sp * dt; if (e.x < 20 || e.x > W - 20) e.vx = -e.vx; if (e.y < H * 0.36 || e.y > H * 0.95) e.vy = -e.vy; e.x = cl(e.x, 20, W - 20); e.y = cl(e.y, H * 0.36, H * 0.95);
+      e.vx += (ark.x - e.x) * 0.05 * v * dt; e.vy += (ark.y - e.y) * 0.05 * v * dt; const s2 = Math.hypot(e.vx, e.vy), mx = 70 + 14 * v; if (s2 > mx) { e.vx *= mx / s2; e.vy *= mx / s2; }
+      if (Math.hypot(e.x - ark.x, e.y - ark.y) < e.r + hitR) tripHit(4 * dDMG(G.s), (ark.x / W - 0.5)); }
+    for (const e of TR.ents) if (e.type === "blob" && e.dead && time - e.dead > 6 && !e.back) { e.back = true; TR.ents.push({ type: "blob", x: Math.random() < 0.5 ? 25 : W - 25, y: H * 0.4, vx: (Math.random() - 0.5) * 80, vy: 40, r: e.r, hp: e.hpMax, hpMax: e.hpMax, dead: 0, born: time, ph: Math.random() * 9 }); } }
+  else if (kd === "mandala") { const n = TR.ents[0].n, w = 0.35 + 0.05 * v, R = mn * 0.2 * (1 + 0.08 * Math.sin(time * 0.7));
+    for (const e of TR.ents) if (e.type === "petal") { const a = e.i / n * 6.2832 + time * w; e.x = TR.cx + Math.cos(a) * R; e.y = TR.cy + Math.sin(a) * R * 0.85; }
+    const core = TR.ents[TR.ents.length - 1], petals = live.filter(e => e.type === "petal");
+    if (time >= TR.burstT) { const src = petals.length ? petals[Math.floor(Math.random() * petals.length)] : core, k = 6 + v, a0 = Math.random() * 6.28;
+      if (!src.dead) { for (let i = 0; i < k; i++) tripSpore(src.x, src.y, 0.55, a0 + i / k * 6.2832); AU.spore(src.x / W - 0.5); }
+      TR.burstT = time + Math.max(1.8, 4 - 0.25 * v) * (petals.length ? 1 : 0.7); } }
+  else if (kd === "medusa") { const m = TR.ents[0];
+    if (!m.dead) { m.x = W * 0.5 + Math.sin(time * 0.3 + TR.ph) * W * 0.25; m.y = H * 0.2 + Math.sin(time * 0.5) * H * 0.03;
+      if (time >= TR.lashT) { TR.tele.push({ x: cl(ark.x + ark.vx * 0.2, 10, W - 10), t: time + 1.1, done: false }); TR.lashT = time + Math.max(1.6, 3.6 - 0.25 * v) * (0.85 + Math.random() * 0.3); AU.charge(ark.x / W - 0.5); }
+      if (time >= TR.burstT) { const a = Math.atan2(ark.y - m.y, ark.x - m.x); for (const d of [-0.35, 0, 0.35]) tripSpore(m.x, m.y + m.r * 0.5, 0.8, a + d); TR.burstT = time + Math.max(2.5, 5 - 0.3 * v); AU.spore(m.x / W - 0.5); } }
+    for (const L of TR.tele) if (!L.done && time >= L.t) { L.done = true; if (!m.dead) { AU.bolt(L.x / W - 0.5); if (Math.abs(ark.x - L.x) < arkSc * 2.6) tripHit(8 * dDMG(G.s), (L.x / W - 0.5)); } }
+    TR.tele = TR.tele.filter(L => time < L.t + 0.6); }
+  // fine dello schema: tempo resistito o bersagli finiti (tutto, non a metà)
+  const done = TR.dur ? el >= TR.dur : TR.got >= TR.goal;
+  if (done && !G.over) { for (const s of spores) s.dead = s.dead || time; TR = null; G.trip = null; schemaDone(); }
+}
+function tripKill(e) { e.dead = time; if (e.type !== "blob") TR.got++; const big = e.type === "medusa" || e.type === "core";
+  G.pts += (big ? 1500 : e.type === "blob" ? 40 : 150) * G.s; booms.push({ p: toFlat([e.x, e.y]), t: time, sz: big ? 2 : 0.5 }); if (big) { AU.boom(1.5); quake = Math.max(quake, 4); } else AU.crack(e.x / W - 0.5); }
+function tripShoot(sx, sy, b, pn) {
+  const dmgU = 0.5 * laserLv(), bits = (n) => { for (let i = 0; i < n; i++) chips.push({ x: sx, y: sy, vx: (Math.random() - 0.5) * 260, vy: -80 - Math.random() * 200, r: Math.random() * 6, w: 3 + Math.random() * 7, t: time, scr: 1 }); };
+  if (TR.kind === "tunnel") { const d = Math.hypot(sx - TR.cx, sy - TR.cy), a = Math.atan2(sy - TR.cy, sx - TR.cx);
+    for (const R of TR.rings) if (Math.abs(d - R.r) < 20) { const i = Math.floor((((a - R.rot) % 6.2832) + 6.2832) % 6.2832 / (6.2832 / 12)); if (R.segs[i]) { R.segs[i] = false; G.pts += 30 * G.s; bits(4); AU.crack(pn); b.hit = true; return; } }
+    return; }
+  let best = null, bd = 1e9;
+  for (const e of TR.ents) { if (e.dead || e.type === "luce") continue; const d = Math.hypot(e.x - sx, e.y - sy); if (d < e.r + 16 && d < bd) { bd = d; best = e; } }
+  if (!best) return;
+  if (best.type === "core" && TR.ents.some(e => e.type === "petal" && !e.dead)) { bits(2); AU.chip(pn); return; } // il cuore è protetto finché ci sono petali
+  best.hp -= dmgU; best.hurt = time; b.hit = true; G.pts += Math.round(dmgU * 20 * G.s); bits(3); AU.chip(pn);
+  if (best.hp <= 0) tripKill(best); }
+/* ---- disegno: sfondo che si deforma piano (colori che ruotano lenti), poi creature a colori, poi l'Arca ---- */
+function tripBG(C, t, ox) { const kd = TR.kind, h0 = TR.hue + t * 11, cx = TR.cx + ox, cy = TR.cy, mn = tripMin();
+  const gr = C.createRadialGradient(cx, cy, 10, cx, cy, Math.max(W, H)); gr.addColorStop(0, hsl(h0, 80, 68, 0.42)); gr.addColorStop(0.5, hsl(h0 + 90, 75, 58, 0.38)); gr.addColorStop(1, hsl(h0 + 200, 70, 46, 0.44)); C.fillStyle = gr; C.fillRect(0, 0, W * 1.5, H);
+  C.lineCap = "round";
+  if (kd === "tunnel" || kd === "vortice") { // spirali che girano
+    const arms = 9; for (let k = 0; k < arms; k++) { C.strokeStyle = hsl(h0 + k * 40, 70, 45, 0.45); C.lineWidth = 1.6; C.beginPath();
+      for (let i = 0; i <= 40; i++) { const r = 6 * Math.pow(1.13, i), a = k / arms * 6.2832 + i * 0.16 * (kd === "vortice" ? 1.6 : 1) - t * (kd === "vortice" ? 0.6 : 0.25); const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.85; i ? C.lineTo(x, y) : C.moveTo(x, y); if (r > Math.max(W, H) * 1.2) break; } C.stroke(); } }
+  else if (kd === "giardino" || kd === "lucciole") { // fiore della vita: cerchi che respirano
+    const s = mn * 0.16, rr = s * (0.95 + 0.12 * Math.sin(t * 0.6)); let n = 0;
+    for (let y = -s; y < H + s; y += s * 0.866) for (let x = -s + ((Math.round(y / (s * 0.866)) & 1) ? s / 2 : 0); x < W * 1.5 + s; x += s) { C.strokeStyle = hsl(h0 + x * 0.15 + y * 0.2, 65, 45, 0.3); C.lineWidth = 1; C.beginPath(); C.arc(x + Math.sin(t * 0.3 + y * 0.01) * 8, y, rr, 0, 6.2832); C.stroke(); if (++n > 260) break; } }
+  else if (kd === "occhi" || kd === "mandala") { // mandala di poligoni che girano in versi opposti
+    for (let k = 1; k < 13; k++) { const r = k * mn * 0.075 * (1 + 0.05 * Math.sin(t * 0.8 - k * 0.5)), sides = 6 + (k % 3) * 2, a0 = t * 0.12 * (k % 2 ? 1 : -1);
+      C.strokeStyle = hsl(h0 + k * 28, 70, 45, 0.42); C.lineWidth = 1.3; C.beginPath(); for (let i = 0; i <= sides; i++) { const a = a0 + i / sides * 6.2832; const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; i ? C.lineTo(x, y) : C.moveTo(x, y); } C.stroke();
+      C.lineWidth = 0.8; for (let i = 0; i < sides; i++) { const a = a0 + (i + 0.5) / sides * 6.2832; C.beginPath(); C.moveTo(cx + Math.cos(a) * r * 0.8, cy + Math.sin(a) * r * 0.8); C.quadraticCurveTo(cx + Math.cos(a + 0.2) * r * 1.15, cy + Math.sin(a + 0.2) * r * 1.15, cx + Math.cos(a) * r * 1.3, cy + Math.sin(a) * r * 1.3); C.stroke(); } } }
+  else if (kd === "onde" || kd === "serpente") { // reticolo che ondeggia
+    const st = mn * 0.09; C.lineWidth = 1;
+    for (let y = 0; y < H + st; y += st) { C.strokeStyle = hsl(h0 + y * 0.3, 70, 45, 0.35); C.beginPath(); for (let x = 0; x <= W * 1.5; x += 24) { const yy = y + Math.sin(x * 0.01 + t * 0.7 + y * 0.02) * st * 0.35; x ? C.lineTo(x, yy) : C.moveTo(x, yy); } C.stroke(); }
+    for (let x = 0; x < W * 1.5; x += st) { C.strokeStyle = hsl(h0 + 180 + x * 0.2, 70, 45, 0.25); C.beginPath(); for (let y = 0; y <= H; y += 24) { const xx = x + Math.sin(y * 0.012 - t * 0.6 + x * 0.01) * st * 0.35; y ? C.lineTo(xx, y) : C.moveTo(xx, y); } C.stroke(); } }
+  else { // frattale, medusa: anelli che si allargano piano
+    const st = mn * 0.11, off = (t * 14) % st; for (let r = off; r < Math.max(W, H) * 1.3; r += st) { C.strokeStyle = hsl(h0 + r * 0.4, 70, 45, 0.38); C.lineWidth = 1.4; C.beginPath();
+      for (let i = 0; i <= 48; i++) { const a = i / 48 * 6.2832, w = 1 + 0.06 * Math.sin(a * 5 + t * 0.5 + r * 0.01); const x = cx + Math.cos(a) * r * w, y = cy + Math.sin(a) * r * w * 0.8; i ? C.lineTo(x, y) : C.moveTo(x, y); } C.stroke(); } } }
+function frameTrip(t, A, sx, sy) {
+  ARKV.yaw = t * 0.22 + 0.6; ARKV.pit = -0.8 + cl(-ark.vy * 0.0006, -0.25, 0.25) + Math.sin(t * 0.5) * 0.06; ARKV.roll = cl(-ark.vx * 0.0008, -0.35, 0.35);
+  const ox = W * 0.25, amp = 5 + 1.5 * TR.v;
+  XB.setTransform(1, 0, 0, 1, 0, 0); XB.clearRect(0, 0, FB.width, FB.height); XB.setTransform(DPR, 0, 0, DPR, 0, 0); tripBG(XB, t, ox);
+  XS.setTransform(1, 0, 0, 1, 0, 0); XS.drawImage(paper, 0, 0);
+  const st = LOW ? 6 : 4; for (let y = 0; y < H; y += st) { const dx = Math.sin(y * 0.011 + t * 0.9) * amp + Math.sin(y * 0.027 - t * 0.55) * amp * 0.5; // mondo che ondeggia (lento)
+    XS.drawImage(FB, (ox - dx) * DPR, y * DPR, W * DPR, st * DPR, 0, y * DPR, W * DPR, st * DPR + 1); }
+  XS.setTransform(DPR, 0, 0, DPR, sx * DPR, sy * DPR);
+  const C = XS, h0 = TR.hue + t * 11, kd = TR.kind; C.lineCap = "round"; C.lineJoin = "round";
+  if (kd === "tunnel") for (const R of TR.rings) { const lw = 4 + R.r * 0.025, a = Math.min(1, R.r / 60); for (let i = 0; i < 12; i++) { if (!R.segs[i]) continue; const a0 = R.rot + i / 12 * 6.2832;
+      C.globalAlpha = a; C.strokeStyle = hsl(h0 + i * 30, 75, 42, 0.9); C.lineWidth = lw; C.beginPath(); C.arc(TR.cx, TR.cy, R.r, a0 + 0.03, a0 + 6.2832 / 12 - 0.03); C.stroke();
+      C.strokeStyle = INKC; C.lineWidth = 1; C.beginPath(); C.arc(TR.cx, TR.cy, R.r + lw * 0.7, a0 + 0.03, a0 + 6.2832 / 12 - 0.03); C.stroke(); } C.globalAlpha = 1; }
+  if (kd === "onde") for (const B of TR.bands) { for (let k = 0; k < 3; k++) { C.strokeStyle = k ? hsl(h0 + B.y * 0.3 + k * 60, 75, 45, 0.8) : INKC; C.lineWidth = k ? 5 - k : 1.4;
+      for (const side of [-1, 1]) { C.beginPath(); const xa = side < 0 ? -10 : B.gx + B.gw, xb = side < 0 ? B.gx - B.gw : W + 10;
+        for (let x = xa; x <= xb; x += 10) { const y = B.y + B.A * Math.sin(x * 0.012 + B.ph + time * 1.2) + (k - 1) * 6; x === xa ? C.moveTo(x, y) : C.lineTo(x, y); } C.stroke(); } }
+    for (const side of [-1, 1]) { const x = B.gx + side * B.gw, y = B.y + B.A * Math.sin(x * 0.012 + B.ph + time * 1.2); C.strokeStyle = INKC; C.lineWidth = 1; C.beginPath(); for (let i = 0; i < 20; i++) { const a = i * 0.5 + t * 2 * side, r = i * 0.6; i ? C.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : C.moveTo(x, y); } C.stroke(); } }
+  if (kd === "frattale") for (const s of treeTips(t)) { const tip = s[5] >= 0 ? TR.ents[s[5]] : null; C.strokeStyle = tip && tip.dead ? "rgba(120,90,60,.35)" : hsl(h0 + s[4] * 45, 70, 38, 0.85); C.lineWidth = Math.max(1, 9 - s[4] * 1.8); C.beginPath(); C.moveTo(s[0], s[1]); C.lineTo(s[2], s[3]); C.stroke(); }
+  if (kd === "vortice") { const r = arkSc * 3 + tripMin() * 0.06; for (let k = 0; k < 5; k++) { C.strokeStyle = hsl(h0 + 180 + k * 30, 60, 30, 0.6); C.lineWidth = 2; C.beginPath(); C.arc(TR.cx, TR.cy, r * (1 - k * 0.18), t * (1 + k * 0.3), t * (1 + k * 0.3) + 4.5); C.stroke(); } }
+  if (kd === "medusa") { const m = TR.ents[0]; if (!m.dead || time - m.dead < 1.5) { const a = m.dead ? 1 - (time - m.dead) / 1.5 : 1; C.globalAlpha = a;
+      for (let k = 0; k < 9; k++) { const x0 = m.x + (k - 4) * m.r * 0.22; C.strokeStyle = hsl(h0 + k * 40, 70, 45, 0.75); C.lineWidth = 2.2; C.beginPath(); C.moveTo(x0, m.y + m.r * 0.4);
+        for (let i = 1; i <= 16; i++) { const y = m.y + m.r * 0.4 + i * H * 0.028, x = x0 + Math.sin(i * 0.5 - t * 1.6 + k) * (6 + i * 1.6); C.lineTo(x, y); } C.stroke(); }
+      for (let k = 5; k >= 1; k--) { C.fillStyle = hsl(h0 + k * 50, 70, 62, 0.35); C.strokeStyle = k === 5 ? INKC : hsl(h0 + k * 50, 70, 35, 0.8); C.lineWidth = k === 5 ? 1.6 : 1; const r = m.r * k / 5 * (1 + 0.05 * Math.sin(t * 1.4 - k));
+        C.beginPath(); C.ellipse(m.x, m.y + m.r * 0.3, r, r * 0.85, 0, Math.PI, 2 * Math.PI); for (let i = 0; i <= 10; i++) C.lineTo(m.x + r - i * r / 5, m.y + m.r * 0.3 + (i % 2 ? 6 : 0)); C.closePath(); C.fill(); C.stroke(); }
+      C.globalAlpha = 1; } }
+  for (const e of TR.ents) { const a = e.dead ? Math.max(0, 1 - (time - e.dead) / 0.6) : sm((time - e.born) / 0.8); if (a <= 0 || e.type === "medusa") continue; C.save(); C.globalAlpha = a; C.translate(e.x, e.y); const r = e.r, hh = h0 + (e.i || 0) * 33 + e.ph * 20;
+    if (e.type === "giardino" || e.type === "petal") { const k = e.type === "petal" ? 6 : 5 + TR.v; C.rotate(t * (e.type === "petal" ? 0.8 : 0.5) + e.ph);
+      for (let i = 0; i < k; i++) { C.rotate(6.2832 / k); C.fillStyle = hsl(hh + i * 25, 75, 60, 0.6); C.strokeStyle = INKC; C.lineWidth = 1; C.beginPath(); C.moveTo(0, 0); C.bezierCurveTo(r * 0.5, -r * 0.5, r * 1.1, -r * 0.1, r * 1.05, r * 0.25 * Math.sin(t + i)); C.bezierCurveTo(r * 0.7, r * 0.3, r * 0.3, r * 0.2, 0, 0); C.fill(); C.stroke(); }
+      C.fillStyle = hsl(hh + 180, 70, 45, 0.9); C.beginPath(); C.arc(0, 0, r * 0.25, 0, 6.2832); C.fill(); C.stroke(); }
+    else if (e.type === "occhi" || e.type === "tip" || e.type === "core") { const open = e.dead ? 1 - Math.min(1, (time - e.dead) / 0.4) : sm((time - e.born) / 1.2) * (0.75 + 0.25 * Math.sin(t * 0.9 + e.ph)), lk = [ark.x - e.x, ark.y - e.y], L = Math.hypot(...lk) || 1;
+      if (e.type !== "occhi") { for (let k = 3; k >= 1; k--) { C.strokeStyle = hsl(hh + k * 40, 70, 45, 0.6); C.lineWidth = 1.2; C.beginPath(); for (let i = 0; i <= 12; i++) { const an = i / 12 * 6.2832 + t * 0.4 * (k % 2 ? 1 : -1), rr = r * (0.9 + k * 0.28) * (i % 2 ? 0.8 : 1); i ? C.lineTo(Math.cos(an) * rr, Math.sin(an) * rr) : C.moveTo(Math.cos(an) * rr, Math.sin(an) * rr); } C.stroke(); } }
+      C.fillStyle = "rgba(245,235,215,.9)"; C.strokeStyle = INKC; C.lineWidth = 1.4; C.beginPath(); C.ellipse(0, 0, r, r * 0.62 * Math.max(0.08, open), 0, 0, 6.2832); C.fill(); C.stroke();
+      if (open > 0.15) { C.save(); C.clip(); const ix = lk[0] / L * r * 0.3, iy = lk[1] / L * r * 0.2; for (let k = 4; k >= 1; k--) { C.fillStyle = hsl(hh + k * 45, 75, 30 + k * 8, 1); C.beginPath(); C.arc(ix, iy, r * 0.12 * k, 0, 6.2832); C.fill(); } C.fillStyle = "#2a1208"; C.beginPath(); C.arc(ix, iy, r * 0.12, 0, 6.2832); C.fill(); C.restore(); }
+      if (e.type === "core" && TR.ents.some(q => q.type === "petal" && !q.dead)) { C.strokeStyle = INKC; C.setLineDash([4, 5]); C.lineWidth = 1; C.beginPath(); C.arc(0, 0, r * 1.5, 0, 6.2832); C.stroke(); C.setLineDash([]); } }
+    else if (e.type === "vortice") { C.rotate(t * 0.7 + e.ph); C.fillStyle = hsl(hh, 70, 60, 0.7); C.strokeStyle = INKC; C.lineWidth = 1.2; C.beginPath(); for (let i = 0; i < 6; i++) { const an = i / 6 * 6.2832; C.lineTo(Math.cos(an) * r * (i % 2 ? 0.55 : 1.1), Math.sin(an) * r * (i % 2 ? 0.55 : 1.1)); } C.closePath(); C.fill(); C.stroke();
+      C.beginPath(); for (let i = 0; i < 6; i += 2) { const an = i / 6 * 6.2832; C.moveTo(0, 0); C.lineTo(Math.cos(an) * r * 1.1, Math.sin(an) * r * 1.1); } C.stroke(); }
+    else if (e.type === "seg") { C.fillStyle = hsl(h0 + e.i * 24, 78, 58, 0.85); C.strokeStyle = INKC; C.lineWidth = 1.3; C.beginPath(); C.arc(0, 0, r, 0, 6.2832); C.fill(); C.stroke(); C.beginPath(); C.arc(0, 0, r * 0.55, 0, 6.2832); C.stroke();
+      if (e === TR.ents.find(q => !q.dead)) { C.fillStyle = "#2a1208"; for (const d of [-1, 1]) { C.beginPath(); C.arc(d * r * 0.4, -r * 0.2, r * 0.16, 0, 6.2832); C.fill(); } } }
+    else if (e.type === "luce") { const p = 1 + 0.15 * Math.sin(t * 2 + e.ph); for (let k = 3; k >= 1; k--) { C.fillStyle = hsl(h0 + 60 + k * 30, 90, 70 + k * 5, 0.25 + 0.2 * (3 - k)); C.beginPath(); C.arc(0, 0, r * k * 0.6 * p, 0, 6.2832); C.fill(); }
+      C.strokeStyle = INKC; C.lineWidth = 1; C.beginPath(); for (let i = 0; i < 5; i++) { const an = -1.5708 + i * 2.513; C.lineTo(Math.cos(an) * r * 0.7, Math.sin(an) * r * 0.7); } C.closePath(); C.stroke(); }
+    else if (e.type === "blob") { C.fillStyle = hsl(h0 + 200 + e.ph * 30, 55, 40, 0.55); C.strokeStyle = INKC; C.lineWidth = 1.4; C.beginPath(); for (let i = 0; i <= 16; i++) { const an = i / 16 * 6.2832, rr = r * (1 + 0.18 * Math.sin(an * 3 + t * 2 + e.ph)); i ? C.lineTo(Math.cos(an) * rr, Math.sin(an) * rr) : C.moveTo(Math.cos(an) * rr, Math.sin(an) * rr); } C.closePath(); C.fill(); C.stroke();
+      C.fillStyle = "#2a1208"; C.beginPath(); C.arc(r * 0.25, -r * 0.2, r * 0.12, 0, 6.2832); C.arc(-r * 0.25, -r * 0.2, r * 0.12, 0, 6.2832); C.fill(); }
+    C.restore(); }
+  C.strokeStyle = INKC; C.lineWidth = 1.2;
+  for (const c of chips) { const k = (time - c.t) / 1.6; C.globalAlpha = Math.max(0, 1 - k); C.save(); C.translate(c.x, c.y); C.rotate(c.r); C.strokeRect(-c.w / 2, -c.w / 3, c.w, c.w * 0.66); C.restore(); } C.globalAlpha = 1;
+  for (const b of booms) { const p = toScr(b.p); impact(C, p, (time - b.t) / 1.6, b.sz, 1.3); }
+  { const gr = C.createRadialGradient(A[0], A[1], 10, A[0], A[1], arkSc * 10); gr.addColorStop(0, "rgba(236,222,186,.9)"); gr.addColorStop(0.55, "rgba(236,222,186,.55)"); gr.addColorStop(1, "rgba(236,222,186,0)"); C.fillStyle = gr; C.fillRect(-20, -20, W + 40, H + 40); }
+  XS.setTransform(1, 0, 0, 1, 0, 0);
+  if (!(G.over && ark.hp <= 0)) drawArk(XS, A[0] + sx * 0.5, A[1] + sy * 0.5, t, 1 - ark.hp / ark.hpMax, ark.flash);
+  XS.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const core = arkCore(A);
+  for (const b of beams) if (b.s) ray(XS, core[0], core[1], b.s, t, 1 - (time - b.t) / 0.35, b.big);
+  XS.setTransform(1, 0, 0, 1, 0, 0);
+}
+function tripOverlay(A) { // nitido sopra la sfocatura: frustate annunciate (linea tratteggiata ferma, niente lampeggi) e salute dei bersagli grossi
+  CX.setTransform(DPR, 0, 0, DPR, 0, 0); CX.strokeStyle = INKC; CX.fillStyle = INKC;
+  if (TR.kind === "medusa") for (const L of TR.tele) { if (time < L.t) { CX.globalAlpha = 0.45 + 0.4 * (1 - (L.t - time) / 1.1); CX.lineWidth = 1.2; CX.setLineDash([6, 8]); CX.beginPath(); CX.moveTo(L.x, H * 0.28); CX.lineTo(L.x, H); CX.stroke(); CX.setLineDash([]); }
+    else { const a = 1 - (time - L.t) / 0.6; CX.globalAlpha = Math.max(0, a) * 0.8; CX.strokeStyle = hsl(TR.hue + time * 11 + 120, 70, 40, 1); CX.lineWidth = arkSc * 2.2; CX.beginPath(); CX.moveTo(L.x, H * 0.28); CX.bezierCurveTo(L.x + 30, H * 0.5, L.x - 30, H * 0.7, L.x, H); CX.stroke(); CX.strokeStyle = INKC; } }
+  CX.globalAlpha = 0.85; CX.lineWidth = 1;
+  for (const e of TR.ents) { if (e.dead || e.type === "luce" || e.hp >= e.hpMax) continue; const w = e.type === "medusa" || e.type === "core" ? 140 : 40, y = e.y - (e.type === "medusa" ? e.r * 0.8 : e.r + 10);
+    CX.strokeRect(e.x - w / 2, y, w, 4); CX.fillRect(e.x - w / 2, y, w * Math.max(0, e.hp / e.hpMax), 4); }
+  CX.globalAlpha = 1;
+}
 /* ================= HUD e schermate ================= */
 let hudT = 0;
 function hud() { if (!G) return; $("h-sc").textContent = T("SCHEMA ", "SCHEME ") + G.s + "/" + SCHEMI; $("h-pt").firstChild.textContent = fmt(G.pts);
-  $("h-left").textContent = G.fly ? T("percorso ", "path ") + Math.min(100, Math.floor(G.fly.pos / G.fly.len * 100)) + "%" : T("mostri ", "monsters ") + Math.max(0, G.plan.n - G.killed); $("en").firstChild.style.width = ark.en + "%";
+  $("h-left").textContent = G.trip ? (G.trip.dur ? T("resisti ", "hold on ") + Math.max(0, Math.ceil(G.trip.dur - (time - G.trip.t0))) + " s" : (G.trip.kind === "lucciole" ? T("luci ", "lights ") : T("bersagli ", "targets ")) + Math.max(0, G.trip.goal - G.trip.got)) : G.fly ? T("percorso ", "path ") + Math.min(100, Math.floor(G.fly.pos / G.fly.len * 100)) + "%" : T("mostri ", "monsters ") + Math.max(0, G.plan.n - G.killed); $("en").firstChild.style.width = ark.en + "%";
   const hp = Math.max(0, ark.hp / ark.hpMax); $("hp").firstChild.style.width = hp * 100 + "%"; $("hp").classList.toggle("low", hp < 0.3); }
 let bnT = 0;
 function banner(t, s) { $("bn-t").textContent = t; $("bn-s").textContent = s || ""; $("banner").classList.add("on"); clearTimeout(bnT); bnT = setTimeout(() => $("banner").classList.remove("on"), 3200); }
@@ -779,7 +987,7 @@ function showStart() {
   const c = $("card"); $("ov").hidden = false;
   const pend = SV.pendSemi || SV.pendMin;
   c.innerHTML = `<h1>MONSTERS</h1><div class="sub">VIBRANIAM ANIMA MACHINAE</div>
-<p>${T("La tua Arca contro mostri sempre più grandi. 32 schemi: un canyon (4°), i rami mostruosi (8°) e dal 13° la vista gira intorno a mostri enormi che lanciano scariche elettriche.", "Your Ark against ever bigger monsters. 32 schemes: a canyon (4th), monstrous branches (8th) and from the 13th the view circles around huge monsters that throw electric bolts.")}</p>
+<p>${T("La tua Arca contro mostri sempre più grandi. " + SCHEMI + " schemi: un canyon (4°), i rami mostruosi (8°), dal 13° la vista gira intorno a mostri enormi che lanciano scariche elettriche e dal 33° mondi psichedelici: tunnel, mandala, serpenti, meduse e altro.", "Your Ark against ever bigger monsters. " + SCHEMI + " schemes: a canyon (4th), monstrous branches (8th), from the 13th the view circles around huge monsters that throw electric bolts and from the 33rd psychedelic worlds: tunnels, mandalas, serpents, jellyfish and more.")}</p>
 <div class="how">• ${T("<b>Muovi</b> l'Arca: trascina il dito (sul PC: frecce o W A S D).", "<b>Move</b> the Ark: drag your finger (on PC: arrows or W A S D).")}<br>
 • ${T("<b>Spara</b> il raggio: tocca dove vuoi colpire. Tieni premuto per sparare di continuo (sul PC: clic del mouse).", "<b>Fire</b> the beam: tap where you want to hit. Hold to keep firing (on PC: mouse click).")}<br>
 • ${T("L'occhio è il punto debole. Schiva braccia, morsi e spore.", "The eye is the weak spot. Dodge arms, bites and spores.")}<br>
@@ -943,7 +1151,7 @@ function loop(now) { const dt = Math.min(0.05, (now - last) / 1000 || 0); last =
   requestAnimationFrame(loop); }
 function demoGiants() { if (giants.length) { for (const g of giants) { placeGiant(g); const AF = toFlat([ark.x, ark.y]), e = gTp(g, g.eye), dx = AF[0] - e[0], dy = AF[1] - e[1], L = Math.hypot(dx, dy) || 1; g.lk = [dx / L, dy / L]; } return; }
   const g = { kind: "titano", size: 1.05, cx: 1, d: 9, off: 0, th0: orbit, hp: 1, hpMax: 1, born: -10, dead: 0, n: 1, scars: [], hurt: 0, lk: [0, 1], bx: 0, by: 0, sc: 1, skew: 0, eye: [0, -570], sh: [[0, 0]], hz: [] }; giants.push(g); }
-window.__mon = { get G() { return G; }, ark, giants, SV, shoot, newRun, endRun, hullLv, laserLv, AU, get time() { return time; }, set time(v) { time = v; }, frame, update, startSchema, killGiant, spawnGiant, ARK_LINES, ARKP };
+window.__mon = { get G() { return G; }, ark, giants, SV, shoot, newRun, endRun, hullLv, laserLv, AU, get time() { return time; }, set time(v) { time = v; }, frame, update, startSchema, killGiant, spawnGiant, ARK_LINES, ARKP, get TR() { return TR; }, TRIP };
 showStart(); requestAnimationFrame(loop); setTimeout(pushMon, 3000);
 </script>
 </body></html>
