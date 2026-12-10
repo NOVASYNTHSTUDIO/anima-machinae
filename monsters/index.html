@@ -45,7 +45,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#e3cfa4;font-family:Ge
 .card .rk{list-style:none;padding:0;margin:8px 0;text-align:left;font-size:16px;max-height:52vh;overflow:auto}
 .card .rk li{display:flex;gap:8px;padding:4px 6px;border-bottom:1px solid rgba(154,58,32,.18)}
 .card .rk li.me{background:rgba(154,58,32,.12);font-weight:700}
-.card .rk .n{min-width:2.4em;text-align:right;opacity:.75}.card .rk .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card .rk .v{white-space:nowrap}
+.card .rk .n{min-width:2.4em;text-align:right;opacity:.75}.card .rk .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card .rk .v{white-space:nowrap;font-size:.82em;align-self:center}
 </style></head><body>
 <canvas id="v"></canvas><div class="vig"></div>
 <div id="hud"><div class="tl" id="h-sc">SCHEMA 1</div><div class="tc">MONSTERS</div><div class="tr" id="h-pt">0<small id="h-left"></small></div>
@@ -876,22 +876,30 @@ async function fetchMonRank(force) {
     R = { list, pos, at: Date.now() }; lsSet(MRANK_KEY, JSON.stringify(R)); return R;
   } catch (e) { return R ? Object.assign(R, { old: true }) : { list: [], pos: 0, at: 0, old: true }; }
 }
+/* Automi rivali (10/12, richiesta utente): 2 avversari FISSI del gioco, dichiarati come tali, solo in visualizzazione (mai scritti nel database).
+   Salgono piano dal 8/12/2026 (uscita di MONSTERS): Vapore circa 1 schema al giorno, Ruotadentata circa 1 ogni 2 giorni. */
+const MON_RIVALS = [["Automa Vapore", 1.0, 3, 0], ["Automa Ruotadentata", 0.55, 2, 1]];
+function monRivals() { const days = Math.max(0, (Date.now() - Date.UTC(2026, 11, 8)) / 864e5);
+  return MON_RIVALS.map(([n, sp, s0, i]) => { const sc = Math.min(32, s0 + Math.floor(days * sp)), pu = sc * 185000 + ((Math.floor(days * 24) * 7919 + i * 3571) % 90000);
+    return { id: "bot" + i, nome: n, schema: sc, punti: pu, classe: sc * CL + pu, bot: true }; }); }
 async function showRank(from) {
   const c = $("card"); $("ov").hidden = false;
   c.innerHTML = `<h1 style="font-size:24px">🏆 ${T("CLASSIFICA", "LEADERBOARD")}</h1><div class="sub">MONSTERS · ${T("primi 100", "top 100")}</div><p>${T("Carico…", "Loading…")}</p>`;
   const R = await fetchMonRank(false), me = jGet(AUTH_KEY, null), uid = me && me.uid;
-  let rows = R.list.filter(x => x.nome).map(x => ({ ...x, me: x.id === uid }));
+  let rows = R.list.filter(x => x.nome && !/^automa/i.test(x.nome)).map(x => ({ ...x, me: x.id === uid })).concat(monRivals());
+  rows.sort((a, b) => b.classe - a.classe);
   const mineOn = AVM.name && AVM.pub !== false && SV.best + SV.pts > 0;
   if (mineOn) { const mine = { nome: AVM.name, schema: SV.best, punti: Math.floor(SV.pts), paese: COUNTRY, classe: myClasse(), me: true };
     const i = rows.findIndex(x => x.me); if (i >= 0) rows[i] = { ...rows[i], ...mine }; else if (rows.length < 100 || mine.classe > rows[rows.length - 1].classe) rows.push(mine);
     rows.sort((a, b) => b.classe - a.classe); rows = rows.slice(0, 100); }
+  rows = rows.slice(0, 100);
   const inTop = rows.some(x => x.me);
-  const li = (x, i) => `<li class="${x.me ? "me" : ""}"><span class="n">${i}.</span><span class="nm">${flagOf(x.paese)} ${escH(x.nome)}</span><span class="v">${T("Schema", "Scheme")} ${x.schema} · ${fmt(x.punti)}</span></li>`;
+  const li = (x, i) => `<li class="${x.me ? "me" : ""}"><span class="n">${i}.</span><span class="nm">${x.bot ? "🤖" : flagOf(x.paese)} ${escH(x.nome)}</span><span class="v">${T("Schema", "Scheme")} ${x.schema} · ${fmt(x.punti)}</span></li>`;
   let html = rows.map((x, i) => li(x, i + 1)).join("");
   if (mineOn && !inTop) html += `<li class="me"><span class="n">${R.pos > 0 ? R.pos + "." : R.pos < 0 ? ">1000" : "…"}</span><span class="nm">${flagOf(COUNTRY)} ${escH(AVM.name)}</span><span class="v">${T("Schema", "Scheme")} ${SV.best} · ${fmt(SV.pts)}</span></li>`;
   c.innerHTML = `<h1 style="font-size:24px">🏆 ${T("CLASSIFICA", "LEADERBOARD")}</h1><div class="sub">MONSTERS · ${T("primi 100 (online ne restano di più)", "top 100 (more are kept online)")}</div>
 ${rows.length || mineOn ? `<ul class="rk">${html}</ul>` : `<p>${T("Ancora nessuno: sii il primo!", "Nobody yet: be the first!")}</p>`}
-<p style="font-size:14px;opacity:.8">${T("Ordine: schema record, poi punti di sempre.", "Order: best scheme, then all-time points.")}${!AVM.name ? " " + T("Per entrare scegli il nome dell'avatar nel gioco (Classifica).", "To join, pick your avatar name in the game (Leaderboard).") : AVM.pub === false ? " " + T("Il tuo nome è nascosto (scelta nel gioco).", "Your name is hidden (game setting).") : ""}${R.old ? "<br>" + T("Senza rete: ultima copia salvata.", "Offline: last saved copy.") : ""}</p>
+<p style="font-size:14px;opacity:.8">${T("Ordine: schema record, poi punti di sempre.", "Order: best scheme, then all-time points.")} ${T("🤖 = Automi rivali: avversari del gioco, non persone.", "🤖 = Rival Automata: game opponents, not people.")}${!AVM.name ? " " + T("Per entrare scegli il nome dell'avatar nel gioco (Classifica).", "To join, pick your avatar name in the game (Leaderboard).") : AVM.pub === false ? " " + T("Il tuo nome è nascosto (scelta nel gioco).", "Your name is hidden (game setting).") : ""}${R.old ? "<br>" + T("Senza rete: ultima copia salvata.", "Offline: last saved copy.") : ""}</p>
 <button class="sec" id="rk-bk">${T("↩ Indietro", "↩ Back")}</button>`;
   $("rk-bk").onclick = e => { e.stopPropagation(); from(); };
 }
