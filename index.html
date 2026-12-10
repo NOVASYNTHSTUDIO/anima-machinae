@@ -414,6 +414,8 @@ const EN_PHRASES = [
  ["Il pagamento passa dal Microsoft Store. Gli sblocchi restano tuoi anche se reinstalli il gioco.", "Payment goes through the Microsoft Store. Unlocks stay yours even if you reinstall the game."],
  ["Gli sblocchi si comprano nella versione del gioco scaricata dal Microsoft Store.", "Unlocks can be bought in the version of the game downloaded from the Microsoft Store."],
  ["Il pagamento passa da Google Play. Gli sblocchi restano tuoi anche se reinstalli il gioco.", "Payment goes through Google Play. Unlocks stay yours even if you reinstall the game."],
+ ["Il pagamento passa dall'App Store di Apple. Gli sblocchi restano tuoi anche se reinstalli il gioco.", "Payment goes through Apple's App Store. Unlocks stay yours even if you reinstall the game."],
+ ["Comparirà nella classifica pubblica, accanto al tuo grado. Non usare il tuo nome vero.", "It will appear on the public leaderboard, next to your rank. Do not use your real name."],
  ["Gli sblocchi si comprano nella versione del gioco scaricata da Google Play o dal Microsoft Store.", "Unlocks can be bought in the version of the game downloaded from Google Play or the Microsoft Store."],
  ["↻ Ripristina acquisti", "↻ Restore purchases"], ["Acquisti ripristinati.", "Purchases restored."], ["Nessun acquisto da ripristinare.", "No purchases to restore."], ["Grazie! Sblocco attivo:", "Thank you! Unlock active:"], ["Acquisto non completato.", "Purchase not completed."],
  ["🌐 English", "🌐 Italiano"], ["📜 Termini e privacy", "📜 Terms & privacy"], ["🗼 Torre di Vibraniam", "🗼 Vibraniam Tower"],
@@ -1875,6 +1877,8 @@ function startIntro(hasSave) {
 // Nella versione Store l'acquisto passa dallo Store (Digital Goods API + Payment Request). Nella versione web semplice il
 // pulsante spiega dove comprarli. Lo sblocco resta in META.premium e viene ripristinato dallo Store a ogni avvio.
 const STORE_BILLING = "https://store.microsoft.com/billing";
+// app iPhone/iPad (Apple): il guscio iOS inietta questo ponte per gli acquisti; li' non si nominano altre piattaforme
+const APPLE_APP = !!(window.__animaAppleIAP || (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.appleIAP));
 const PLAY_BILLING = "https://play.google.com/billing"; // app Android (Trusted Web Activity) scaricata da Google Play
 let storeUrl = "";
 const PRODUCTS = [{ id: "raddoppio_permanente", name: "Raddoppio permanente", desc: "Tutte le macchine producono il doppio, per sempre, in ogni foglio. Anche il Mulino. In più: Autoripara (pulsante A a sinistra) ripara da sola, ogni 5 minuti, le macchine all'usura che scegli (10%, 50%, 95% o 100%)." }];
@@ -1907,6 +1911,7 @@ async function renderShop() {
   if (storeSvc) { const r = document.createElement("button"); r.textContent = "↻ Ripristina acquisti";
     r.onclick = async () => { const n = await restorePurchases(); flash(n ? "Acquisti ripristinati." : "Nessun acquisto da ripristinare."); renderShop(); }; box.appendChild(r); }
   $("shop-note").textContent = !storeSvc ? "Gli sblocchi si comprano nella versione del gioco scaricata da Google Play o dal Microsoft Store."
+    : storeUrl === PLAY_BILLING && APPLE_APP ? "Il pagamento passa dall'App Store di Apple. Gli sblocchi restano tuoi anche se reinstalli il gioco."
     : storeUrl === PLAY_BILLING ? "Il pagamento passa da Google Play. Gli sblocchi restano tuoi anche se reinstalli il gioco."
     : "Il pagamento passa dal Microsoft Store. Gli sblocchi restano tuoi anche se reinstalli il gioco.";
 }
@@ -1982,6 +1987,7 @@ $("b-legal").onclick = () => window.open(LEGAL("index.html"), "_blank", "noopene
 const PLATFORM = (() => { const ua = navigator.userAgent || "", app = matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || document.referrer.startsWith("android-app://");
   if (/iPhone|iPad|iPod/.test(ua)) return "ios"; if (app && /Android/.test(ua)) return "android"; if (app && /Windows/.test(ua)) return "windows"; return "web"; })();
 const COUNTRY = (() => { const m = /[-_]([A-Za-z]{2})\b/.exec(navigator.language || ""); return m ? m[1].toUpperCase() : ""; })();
+if (APPLE_APP) { const avp = document.querySelector("#avatar p"); if (avp) avp.textContent = TR("Comparirà nella classifica pubblica, accanto al tuo grado. Non usare il tuo nome vero."); }
 const PLAT_ICON = { windows: "🪟 Windows", android: "🤖 Android", ios: "📱 iOS", web: "🌐 Web" };
 const flagOf = c => c && /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map(x => 0x1F1E6 + x.charCodeAt(0) - 65)) : "";
 // accesso anonimo (Firebase Auth via REST): il token si rinnova da solo, l'identita' resta la stessa sul dispositivo
@@ -2059,7 +2065,7 @@ function renderRank() {
   if (AV.name && AV.pub !== false) { const mine = { nome: AV.name, grado: rankScore(), merito: myMerit(), piattaforma: PLATFORM, paese: COUNTRY, obiettivo: S.step, me: true };
     const i = rows.findIndex(x => x.me); if (i >= 0) rows[i] = { ...rows[i], ...mine }; else if (!myPos || myPos <= 30) rows.push(mine); }
   rows = rows.concat(rivals()).sort((a, b) => b.grado - a.grado || b.merito - a.merito).slice(0, 30);
-  $("rank").innerHTML = rows.map((x, i) => `<li class="${x.me ? "me" : ""}${x.bot ? " bot" : ""}"><span>${i + 1}.</span><span class="n">${x.bot ? "" : flagOf(x.paese) + " "}${esc(x.nome)}${x.me ? " (" + TR("tu") + ")" : ""}<small>${x.bot ? TR("🤖 Automa rivale") : esc(PLAT_ICON[x.piattaforma] || "") + (x.obiettivo ? " · " + TR("Obiettivo") + " " + x.obiettivo : "")}</small></span><span class="g">${esc(levelName(x.grado, x.bot ? x.obiettivo : x.obiettivo || 1))}<small>${TR("Merito")} ${x.merito}</small></span></li>`).join("");
+  $("rank").innerHTML = rows.map((x, i) => `<li class="${x.me ? "me" : ""}${x.bot ? " bot" : ""}"><span>${i + 1}.</span><span class="n">${x.bot ? "" : flagOf(x.paese) + " "}${esc(x.nome)}${x.me ? " (" + TR("tu") + ")" : ""}<small>${x.bot ? TR("🤖 Automa rivale") : (APPLE_APP ? (x.obiettivo ? TR("Obiettivo") + " " + x.obiettivo : "") : esc(PLAT_ICON[x.piattaforma] || "") + (x.obiettivo ? " · " + TR("Obiettivo") + " " + x.obiettivo : ""))}</small></span><span class="g">${esc(levelName(x.grado, x.bot ? x.obiettivo : x.obiettivo || 1))}<small>${TR("Merito")} ${x.merito}</small></span></li>`).join("");
   const inList = rows.some(x => x.me);
   $("rank-me").textContent = AV.pub === false ? TR("Non sei nella classifica online (scelta tua). Puoi cambiarlo da Nome avatar.")
     : !inList && myPos ? TR("La tua posizione") + ": " + myPos + " · " + AV.name : "";
