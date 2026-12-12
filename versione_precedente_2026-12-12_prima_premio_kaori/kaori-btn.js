@@ -1,0 +1,46 @@
+// 12/12 (utente): MONSTERS KAORI — Demo Beta (pagina kaori/, 10 livelli anime + 10 video).
+// - Tondino "K" a SINISTRA, SOTTO tutti gli altri della colonna (A, M, timer): stessa misura e aspetto, non sposta nulla.
+// - Tocco = popup "Monsters Kaori — Demo Beta" con pulsante per entrare nei 10 livelli; ritocco o "Chiudi" = chiude.
+// - Gioco a parte, offline: NON tocca Merito, classifica, premi, Firebase o salvataggi di Anima Machinae
+//   (Kaori salva per conto suo con la chiave vibraniam_anime_monsters_v1).
+(() => {
+  const a = window.__am || {};
+  const EN = a.LANG === "en", T = (it, en) => EN ? en : it, $ = id => document.getElementById(id);
+  const b = document.createElement("button"); b.id = "b-kaori"; b.type = "button"; b.textContent = "K";
+  b.setAttribute("aria-label", "Monsters Kaori"); b.title = T("Monsters Kaori — Demo Beta", "Monsters Kaori — Beta Demo");
+  b.style.cssText = "position:fixed;z-index:30;min-width:0;padding:0;border-radius:50%;font-weight:700;display:flex;align-items:center;justify-content:center;line-height:1;font-family:Georgia,serif;left:6px;top:250px";
+  document.body.appendChild(b);
+  const pop = document.createElement("div"); pop.id = "kaori-pop"; pop.hidden = true;
+  pop.innerHTML = `<div class="kp-card"><div class="kp-t">Monsters Kaori — ${T("Demo Beta", "Beta Demo")}</div>
+<p>${T("La storia di Kaori: 10 livelli in stile anime contro i mostri a inchiostro, con 10 video. È un gioco a parte: non cambia la tua partita, il Merito o la classifica.",
+    "Kaori's story: 10 anime-style levels against the ink monsters, with 10 videos. It is a separate game: it does not change your match, your Merit or the leaderboard.")}</p>
+<p class="kp-s">${T("Versione di prova: testi e video in italiano. Presto la parte 3D.", "Beta version: texts and videos in Italian. 3D part coming soon.")}</p>
+<button type="button" id="kp-go">▸ ${T("Gioca i 10 livelli", "Play the 10 levels")}</button>
+<button type="button" id="kp-x" class="kp-sec">${T("Chiudi", "Close")}</button></div>`;
+  document.body.appendChild(pop);
+  const css = document.createElement("style");
+  css.textContent = `#kaori-pop{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(40,20,8,.45);padding:16px}
+#kaori-pop[hidden]{display:none!important}
+#kaori-pop .kp-card{max-width:min(92vw,380px);background:#f3e6c4;color:#4a1d0c;border:2px solid #8b2b14;border-radius:14px;padding:16px 18px;box-shadow:0 6px 24px rgba(40,20,8,.45);font-family:Georgia,serif;text-align:center}
+#kaori-pop .kp-t{font-weight:700;font-size:1.25rem;color:#8b2b14;margin-bottom:8px}
+#kaori-pop p{margin:6px 0;font-size:.98rem;line-height:1.35}#kaori-pop .kp-s{font-size:.85rem;opacity:.8}
+#kaori-pop button{display:block;width:100%;margin:10px 0 0;padding:11px;font:600 1.05rem Georgia,serif;border-radius:10px;cursor:pointer;background:#8b2b14;color:#fff;border:0}
+#kaori-pop button.kp-sec{background:transparent;color:#8b2b14;border:2px solid #8b2b14}`;
+  document.head.appendChild(css);
+  // posto: sotto il pulsante piu' basso della colonna di sinistra (A, M, timer...), 8 px di stacco
+  const place = () => { const r = $("tab-rank"), rr = r && r.getBoundingClientRect(); if (!rr || !rr.height) return;
+    const cs = getComputedStyle(r);
+    b.style.width = b.style.height = Math.round(rr.width) + "px"; b.style.fontSize = Math.round(rr.width * 0.5) + "px";
+    b.style.background = cs.backgroundColor; b.style.color = cs.color; b.style.border = cs.border; b.style.boxShadow = cs.boxShadow;
+    let bottom = rr.bottom;
+    for (const id of ["b-autofix", "b-monsters", "g-timer"]) { const e = $(id), q = e && e.getBoundingClientRect();
+      if (q && q.height && !e.hidden && Math.abs(q.left - rr.left) < rr.width * 0.6) bottom = Math.max(bottom, q.bottom); }
+    b.style.left = Math.round(rr.left) + "px"; b.style.top = Math.round(bottom + 8) + "px"; };
+  place(); setTimeout(place, 300); setTimeout(place, 1500); setInterval(place, 2000); window.addEventListener("resize", place);
+  const click = () => { try { a.Snd && a.Snd.click && a.Snd.click(); } catch (x) {} };
+  b.onclick = e => { e.stopPropagation(); click(); pop.hidden = !pop.hidden; };
+  pop.onclick = e => { e.stopPropagation(); if (e.target === pop) pop.hidden = true; };
+  $("kp-x").onclick = e => { e.stopPropagation(); click(); pop.hidden = true; };
+  $("kp-go").onclick = e => { e.stopPropagation(); click(); try { a.saveGame && a.saveGame(); } catch (x) {}
+    setTimeout(() => { location.href = "kaori/"; }, 120); };
+})();
