@@ -646,17 +646,32 @@ function menu() { STATE = "menu"; G = null; setPlay(false); AU.stop(); buildArk(
     <button id="m-go">${cont ? "Continua · livello " + Math.min(10, SV.unl) : "Inizia la storia"}</button>${cont ? '<button class="sec" id="m-new">Ricomincia dal prologo</button>' : ""}
     <h2 style="margin-top:14px">Livelli</h2><div class="grid">${lv}</div><h2 style="margin-top:12px">Video</h2><div class="grid" style="grid-template-columns:repeat(5,1fr)">${vv}</div>
     <p class="sub" style="margin-top:12px">Trascina per muovere l'Arca, tieni premuto per sparare. PC: mouse oppure frecce + spazio.</p><p class="sub" style="font-size:12px;opacity:.75">Musica dei video: composizioni di Christian Brogi - depositate SIAE - 1992/2026</p><button class="sec" id="m-home">← Torna ad Anima Machinae</button>`);
-  $("m-home").onclick = () => { try { AU.stop(); } catch (e) {} location.href = "../"; };
+  $("m-home").onclick = leaveKaori;
   $("m-go").onclick = () => { AU.init(); if (!cont) prologue(); else intro(Math.min(10, SV.unl)); };
   if (cont) $("m-new").onclick = () => { AU.init(); prologue(); };
   document.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { AU.init(); intro(+b.dataset.l); });
   document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { AU.init(); closeCard(); CUT.start(+b.dataset.v, menu); }); }
+/* 12/12 (utente): uscendo da Kaori, OGNI TANTO l'invito a recensire / seguire (Instagram, TikTok, itch.io, Microsoft Store).
+   Solo dopo almeno un livello finito, alla 1a uscita e poi una volta ogni 4, mai due volte nello stesso giorno. */
+const REV_KEY = "vibraniam_kaori_recensione_v1";
+const REV_LINKS = [["Instagram", "https://www.instagram.com/vibraniamgames/"], ["TikTok", "https://www.tiktok.com/@vibraniamgames"], ["itch.io", "https://vibraniam.itch.io/vibraniam-anima-machinae"], ["Microsoft Store", "https://apps.microsoft.com/detail/9P8318G8ZPF9"]];
+function leaveKaori() { const go = () => { try { AU.stop(); } catch (e) {} location.href = "../"; };
+  let r; try { r = JSON.parse(localStorage.getItem(REV_KEY) || "{}"); } catch (e) { r = {}; } r.exits = (r.exits || 0) + 1;
+  const today = new Date().toISOString().slice(0, 10), show = Object.keys(SV.best).length > 0 && r.day !== today && (r.exits - 1) % 4 === 0;
+  if (show) r.day = today; try { localStorage.setItem(REV_KEY, JSON.stringify(r)); } catch (e) {} if (!show) return go();
+  card(`<h2>Ti piace Kaori?</h2><p>Lascia una recensione o seguici: ci aiuti a far crescere il gioco e la parte 3D.</p>${REV_LINKS.map(([t, u]) => `<a class="rv" href="${u}" target="_blank" rel="noopener" style="display:block;margin:8px 0 0;padding:10px;border:2px solid #9a3a20;border-radius:12px;color:#9a3a20;text-decoration:none;font:600 18px Georgia,serif">${t}</a>`).join("")}<button id="rv-x">Torna ad Anima Machinae</button>`);
+  $("rv-x").onclick = go; }
 function prologue() { STATE = "story"; narr("PROLOGO", PROLOGO, () => intro(1), "", "Entra nel mondo di carta ▸"); }
 function intro(n) { STATE = "story"; G = null; setPlay(false); buildArk(n); const d = LV[n - 1];
   narr(`LIVELLO ${n} · ${d.nome}`, d.intro, () => play(n), `<div class="mech"><b>Novità:</b> ${d.mech}</div>`, "Combatti ▸"); }
 function play(n) { closeCard(); STATE = "play"; setPlay(true); newLevel(n); }
-function levelDone() { const n = G.def.n, pts = Math.round(G.pts); SV.best[n] = Math.max(SV.best[n] || 0, pts); SV.unl = Math.max(SV.unl, n + 1); store(); setPlay(false); AU.stop(); STATE = "story";
-  narr(`FRAMMENTO ${n}/10 · ${pts.toLocaleString("it-IT")} punti`, LV[n - 1].outro, () => { closeCard(); CUT.start(n, () => n < 10 ? intro(n + 1) : finale()); }, "", "Guarda il video ▸"); }
+/* 12/12 (utente): premio per Anima Machinae. SOLO Semi di Spirito, alla PRIMA vittoria di ogni livello (2 semi, +5 se finisci tutti e 10: max 25 in tutto).
+   Niente Merito, pezzi d'Arca o classifica. Li consegna il gioco principale al ritorno (kaori-btn.js). */
+const PRIZE_KEY = "anima_machinae_kaori_premi_v1", PRIZE_LV = 2, PRIZE_ALL = 5;
+function prize(n) { SV.prize = SV.prize || {}; if (SV.prize[n]) return 0; SV.prize[n] = 1; let semi = PRIZE_LV; if (Object.keys(SV.prize).length >= 10) semi += PRIZE_ALL;
+  try { const q = JSON.parse(localStorage.getItem(PRIZE_KEY) || "{}"); q.pendSemi = (q.pendSemi || 0) + semi; q.tot = (q.tot || 0) + semi; localStorage.setItem(PRIZE_KEY, JSON.stringify(q)); } catch (e) {} return semi; }
+function levelDone() { const n = G.def.n, pts = Math.round(G.pts); SV.best[n] = Math.max(SV.best[n] || 0, pts); SV.unl = Math.max(SV.unl, n + 1); const won = prize(n); store(); setPlay(false); AU.stop(); STATE = "story";
+  narr(`FRAMMENTO ${n}/10 · ${pts.toLocaleString("it-IT")} punti`, LV[n - 1].outro, () => { closeCard(); CUT.start(n, () => n < 10 ? intro(n + 1) : finale()); }, won ? `<p style="margin:8px 0 0;color:#9a3a20;font-weight:600">🌱 +${won} Semi di Spirito per Anima Machinae</p>` : "", "Guarda il video ▸"); }
 function finale() { STATE = "end"; const tot = Object.values(SV.best).reduce((a, b) => a + b, 0);
   card(`<h1>FINE</h1><div class="sub">Kaori è tornata a casa.</div><img src="${IMG_KAORI}" style="width:120px;height:120px;border-radius:50%;border:2px solid #22d3ee"><p>Hai raccolto tutti e 10 i frammenti del Varco.</p><p><b>Punti totali: ${tot.toLocaleString("it-IT")}</b></p><button id="f-m">Menu</button>`); $("f-m").onclick = menu; }
 function showDead() { STATE = "dead"; AU.stop(); setPlay(false); const n = G.def.n;

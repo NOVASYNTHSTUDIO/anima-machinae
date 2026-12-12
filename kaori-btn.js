@@ -43,4 +43,17 @@
   $("kp-x").onclick = e => { e.stopPropagation(); click(); pop.hidden = true; };
   $("kp-go").onclick = e => { e.stopPropagation(); click(); try { a.saveGame && a.saveGame(); } catch (x) {}
     setTimeout(() => { location.href = "kaori/"; }, 120); };
+  // 12/12 (utente): premi di Kaori consegnati al ritorno. SOLO Semi di Spirito (2 per livello alla prima vittoria, +5 per tutti e 10).
+  // Niente Merito, pezzi d'Arca, grado o classifica.
+  const PRIZE_KEY = "anima_machinae_kaori_premi_v1", META_KEY = "anima_machinae_meta_v1";
+  function give() { if (!a.META) return; let s; try { s = JSON.parse(localStorage.getItem(PRIZE_KEY) || "null"); } catch (e) { s = null; }
+    const semi = s ? Math.max(0, Math.min(25, Math.floor(s.pendSemi || 0))) : 0; if (!semi) return;
+    a.META.seeds = (a.META.seeds || 0) + semi; s.pendSemi = 0;
+    try { localStorage.setItem(PRIZE_KEY, JSON.stringify(s)); localStorage.setItem(META_KEY, JSON.stringify(a.META)); } catch (e) {}
+    try { a.saveGame && a.saveGame(); } catch (e) {}
+    const t = document.createElement("div"); t.id = "kaori-toast";
+    t.textContent = T("Da Monsters Kaori: +" + semi + " semi", "From Monsters Kaori: +" + semi + " seeds");
+    t.style.cssText = "position:fixed;left:50%;top:24%;transform:translateX(-50%);z-index:40;background:#efe0bd;color:#9a3a20;border:1px solid #9a3a20;padding:10px 16px;border-radius:8px;font:600 1.1rem Georgia,serif;box-shadow:0 2px 12px rgba(60,30,10,.3)";
+    document.body.appendChild(t); setTimeout(() => t.remove(), 4500); }
+  setTimeout(give, 1500);
 })();
