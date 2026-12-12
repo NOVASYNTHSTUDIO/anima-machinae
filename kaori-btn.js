@@ -14,7 +14,8 @@
   pop.innerHTML = `<div class="kp-card"><div class="kp-t">Monsters Kaori — ${T("Demo Beta", "Beta Demo")}</div>
 <p>${T("La storia di Kaori: 10 livelli in stile anime contro i mostri a inchiostro, con 10 video. È un gioco a parte: non cambia la tua partita, il Merito o la classifica.",
     "Kaori's story: 10 anime-style levels against the ink monsters, with 10 videos. It is a separate game: it does not change your match, your Merit or the leaderboard.")}</p>
-<p class="kp-s">${T("Versione di prova: testi e video in italiano. Presto la parte 3D.", "Beta version: texts and videos in Italian. 3D part coming soon.")}</p>
+<p class="kp-s">${T("Versione di prova: testi e video in italiano.", "Beta version: texts and videos in Italian.")}</p>
+<div class="kp-en" lang="en"><b>Soon: 3D Games</b><br><b>Animated series: THE PAPER CITY</b><br>Kaori has her own animated series. Search 'The Paper City' on Instagram or YouTube.</div>
 <button type="button" id="kp-go">▸ ${T("Gioca i 10 livelli", "Play the 10 levels")}</button>
 <button type="button" id="kp-x" class="kp-sec">${T("Chiudi", "Close")}</button></div>`;
   document.body.appendChild(pop);
@@ -23,7 +24,7 @@
 #kaori-pop[hidden]{display:none!important}
 #kaori-pop .kp-card{max-width:min(92vw,380px);background:#f3e6c4;color:#4a1d0c;border:2px solid #8b2b14;border-radius:14px;padding:16px 18px;box-shadow:0 6px 24px rgba(40,20,8,.45);font-family:Georgia,serif;text-align:center}
 #kaori-pop .kp-t{font-weight:700;font-size:1.25rem;color:#8b2b14;margin-bottom:8px}
-#kaori-pop p{margin:6px 0;font-size:.98rem;line-height:1.35}#kaori-pop .kp-s{font-size:.85rem;opacity:.8}
+#kaori-pop p{margin:6px 0;font-size:.98rem;line-height:1.35}#kaori-pop .kp-s{font-size:.85rem;opacity:.8}#kaori-pop .kp-en{margin:10px 0 0;padding:8px 10px;border:1px dashed #8b2b14;border-radius:10px;font-size:.92rem;line-height:1.4;color:#5a1e0e}
 #kaori-pop button{display:block;width:100%;margin:10px 0 0;padding:11px;font:600 1.05rem Georgia,serif;border-radius:10px;cursor:pointer;background:#8b2b14;color:#fff;border:0}
 #kaori-pop button.kp-sec{background:transparent;color:#8b2b14;border:2px solid #8b2b14}`;
   document.head.appendChild(css);
