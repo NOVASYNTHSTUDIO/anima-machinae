@@ -2040,14 +2040,19 @@ function rivals() { const days = Math.max(0, (Date.now() - Date.UTC(2026, 11, 1)
   return RIVALS.map(([n, sp], i) => { const g = Math.min(ARK_PIECES * 100, Math.round(days * sp * 100) + 5 * (RIVALS.length - i)), lv = 1 + (Math.floor(days * 24 * sp * 7 + i * 13) % 100);
     return { nome: n, grado: g, obiettivo: lv, merito: Math.round(Math.sqrt(g + 1) * 40 + lv * 10), bot: true }; }).filter(x => RIVALS_ATTIVI.includes(x.nome)); }
 const rd = d => { const f = d.fields || {}, o = { id: (d.name || "").split("/").pop() }; for (const [k, x] of Object.entries(f)) o[k] = x.integerValue !== undefined ? +x.integerValue : x.stringValue ?? x.timestampValue ?? x.booleanValue; return o; };
-let RANK = lsGet(RANK_KEY, { list: [], at: 0 }), rankLive = false, rankBusy = false, rankAt = 0, myPos = 0;
-async function fetchRank() {
-  if (BOT || rankBusy) return; rankBusy = true;
+let RANK = lsGet(RANK_KEY, { list: [], at: 0 }), rankLive = false, rankBusy = false, rankAt = 0, myPos = 0, rankFullAt = 0;
+// 13/12 (utente): classifica fino a 200 giocatori. Per restare nella quota gratuita di Firebase i 200 si leggono SOLO
+// quando il giocatore apre la Classifica (trofeo) o preme Aggiorna, al massimo ogni 15 minuti; l'aggiornamento automatico ogni 10 minuti resta di 30.
+const RANK_MAX = 200, RANK_FULL_GAP = 15 * 60000;
+async function fetchRank(full) {
+  if (BOT || rankBusy) return;
+  if (!full && Date.now() - rankFullAt < RANK_FULL_GAP) return; // c'e' gia' la lista lunga recente: niente letture in piu'
+  rankBusy = true;
   try {
-    const q = { structuredQuery: { from: [{ collectionId: "giocatori" }], orderBy: [{ field: { fieldPath: "grado" }, direction: "DESCENDING" }], limit: 30 } }; // a parita' di grado ordina il gioco per Merito
+    const q = { structuredQuery: { from: [{ collectionId: "giocatori" }], orderBy: [{ field: { fieldPath: "grado" }, direction: "DESCENDING" }], limit: full ? RANK_MAX : 30 } }; // a parita' di grado ordina il gioco per Merito
     const r = await fetch(`${FB_DOCS}:runQuery?key=${FB.key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(q) });
     if (!r.ok) throw 0;
-    RANK = { list: (await r.json()).filter(x => x.document).map(x => rd(x.document)), at: Date.now() }; lsSet(RANK_KEY, RANK); rankLive = true;
+    RANK = { list: (await r.json()).filter(x => x.document).map(x => rd(x.document)), at: Date.now() }; lsSet(RANK_KEY, RANK); rankLive = true; if (full) rankFullAt = Date.now();
     // la mia posizione anche se non sono fra i primi 30: quanti hanno un grado piu' alto del mio (una sola lettura)
     const me = lsGet(AUTH_KEY, null);
     if (me && AV.pub !== false && AV.name && !RANK.list.some(x => x.id === me.uid)) {
@@ -2063,8 +2068,8 @@ function renderRank() {
   let rows = RANK.list.filter(x => x.nome).map(x => ({ ...x, me: x.id === uid }));
   // il mio punteggio sempre aggiornato in tempo reale (anche offline)
   if (AV.name && AV.pub !== false) { const mine = { nome: AV.name, grado: rankScore(), merito: myMerit(), piattaforma: PLATFORM, paese: COUNTRY, obiettivo: S.step, me: true };
-    const i = rows.findIndex(x => x.me); if (i >= 0) rows[i] = { ...rows[i], ...mine }; else if (!myPos || myPos <= 30) rows.push(mine); }
-  rows = rows.concat(rivals()).sort((a, b) => b.grado - a.grado || b.merito - a.merito).slice(0, 30);
+    const i = rows.findIndex(x => x.me); if (i >= 0) rows[i] = { ...rows[i], ...mine }; else if (!myPos || myPos <= Math.max(30, RANK.list.length)) rows.push(mine); }
+  rows = rows.concat(rivals()).sort((a, b) => b.grado - a.grado || b.merito - a.merito).slice(0, Math.max(30, RANK.list.length + 2));
   $("rank").innerHTML = rows.map((x, i) => `<li class="${x.me ? "me" : ""}${x.bot ? " bot" : ""}"><span>${i + 1}.</span><span class="n">${x.bot ? "" : flagOf(x.paese) + " "}${esc(x.nome)}${x.me ? " (" + TR("tu") + ")" : ""}<small>${x.bot ? TR("🤖 Automa rivale") : (APPLE_APP ? (x.obiettivo ? TR("Obiettivo") + " " + x.obiettivo : "") : esc(PLAT_ICON[x.piattaforma] || "") + (x.obiettivo ? " · " + TR("Obiettivo") + " " + x.obiettivo : ""))}</small></span><span class="g">${esc(levelName(x.grado, x.bot ? x.obiettivo : x.obiettivo || 1))}<small>${TR("Merito")} ${x.merito}</small></span></li>`).join("");
   const inList = rows.some(x => x.me);
   $("rank-me").textContent = AV.pub === false ? TR("Non sei nella classifica online (scelta tua). Puoi cambiarlo da Nome avatar.")
@@ -2072,7 +2077,9 @@ function renderRank() {
   const t = RANK.at ? new Date(RANK.at).toLocaleTimeString(LANG === "en" ? "en-GB" : "it-IT", { hour: "2-digit", minute: "2-digit" }) : "";
   $("rank-note").textContent = (rankLive ? TR("Aggiornata alle") + " " + t : RANK.at ? TR("Offline: classifica salvata l'ultima volta") + " (" + t + ")" : TR("Classifica online non raggiungibile.")) + " · " + TR("Gli Automi rivali sono avversari del gioco, non persone: servono a farti compagnia finché la classifica si riempie.");
 }
-$("b-rank").onclick = () => { if (Date.now() - rankAt < 20000) { renderRank(); return; } pushScore(true).then(fetchRank); };
+$("b-rank").onclick = () => { if (Date.now() - rankAt < 20000 || Date.now() - rankFullAt < 2 * 60000) { renderRank(); return; } pushScore(true).then(() => fetchRank(true)); };
+// apertura della Classifica dal trofeo: lista lunga (200), al massimo ogni 15 minuti
+document.addEventListener("click", e => { if (!e.target.closest || !e.target.closest("#tab-rank")) return; if (Date.now() - rankFullAt < RANK_FULL_GAP) { renderRank(); return; } pushScore(true).then(() => fetchRank(true)); });
 // EVENTI E SFIDE: documenti {tipo: "evento"|"sfida", titolo_it, titolo_en, testo_it, testo_en, inizio, fine}
 let EVS = lsGet(EV_KEY, []);
 async function fetchEvents() {
@@ -2098,11 +2105,11 @@ function showEvents(tipo) {
 $("b-eventi").onclick = () => showEvents("evento"); $("b-sfide").onclick = () => { try { Snd.click(); } catch (e) {} location.href = "torre/" + (window.__torre && window.__torre.attackReady() ? "?difesa" : ""); }; $("ev-close").onclick = () => $("evdlg").hidden = true;
 // ritmo leggero per restare nella quota gratuita: punteggio al massimo ogni 5 minuti, classifica ed eventi ogni 10
 renderRank(); renderEvents();
-if (!BOT) { setTimeout(() => { pushScore(true).then(fetchRank); fetchEvents(); }, 4000);
+if (!BOT) { setTimeout(() => { pushScore(true).then(() => fetchRank()); fetchEvents(); }, 4000);
   setInterval(() => { if (document.hidden) return; pushScore(false); }, 60000);
   setInterval(() => { if (document.hidden) return; fetchRank(); fetchEvents(); }, 10 * 60000);
   setInterval(() => { renderEvents(); if (!UIST.dockOff && !UIST.off.includes("rank")) renderRank(); }, 30000);
-  window.addEventListener("online", () => { pushScore(true).then(fetchRank); fetchEvents(); }); }
+  window.addEventListener("online", () => { pushScore(true).then(() => fetchRank()); fetchEvents(); }); }
 
 {
 // ---------------- EVENTI SETTIMANALI (prova privata) ----------------
