@@ -1,3 +1,4 @@
+// 15/12 (utente): nel riquadro inglese "3D Games" ora e' un pulsante ATTIVO che apre KAORI 3D (nuova scheda); sotto, link alla serie su YouTube @kaori.cartaluce.
 // 12/12 (utente): MONSTERS KAORI — Demo Beta (pagina kaori/, 10 livelli anime + 10 video).
 // - Tondino "K" a SINISTRA, SOTTO tutti gli altri della colonna (A, M, timer): stessa misura e aspetto, non sposta nulla.
 // - Tocco = popup "Monsters Kaori — Demo Beta" con pulsante per entrare nei 10 livelli; ritocco o "Chiudi" = chiude.
@@ -15,7 +16,7 @@
 <p>${T("La storia di Kaori: 10 livelli in stile anime contro i mostri a inchiostro, con 10 video. È un gioco a parte: non cambia la tua partita, il Merito o la classifica.",
     "Kaori's story: 10 anime-style levels against the ink monsters, with 10 videos. It is a separate game: it does not change your match, your Merit or the leaderboard.")}</p>
 <p class="kp-s">${T("Versione di prova: testi e video in italiano.", "Beta version: texts and videos in Italian.")}</p>
-<div class="kp-en" lang="en"><b>Soon: 3D Games</b><br><b>Animated series: THE PAPER CITY</b><br>Kaori has her own animated series. Search 'The Paper City' on Instagram or YouTube.</div>
+<div class="kp-en" lang="en"><a id="kp-3d" href="https://kaori3d-demo-2a0035f7.vibraniam.workers.dev/" target="_blank" rel="noopener">▸ ACTIVE: 3D Games — KAORI 3D</a><b>Animated series: THE PAPER CITY</b><br>Kaori has her own animated series. Search 'The Paper City' on Instagram or YouTube.<a id="kp-yt" href="https://www.youtube.com/@kaori.cartaluce" target="_blank" rel="noopener">▶ Watch on YouTube</a></div>
 <button type="button" id="kp-go">▸ ${T("Gioca i 10 livelli", "Play the 10 levels")}</button>
 <button type="button" id="kp-x" class="kp-sec">${T("Chiudi", "Close")}</button></div>`;
   document.body.appendChild(pop);
@@ -25,6 +26,7 @@
 #kaori-pop .kp-card{max-width:min(92vw,380px);background:#f3e6c4;color:#4a1d0c;border:2px solid #8b2b14;border-radius:14px;padding:16px 18px;box-shadow:0 6px 24px rgba(40,20,8,.45);font-family:Georgia,serif;text-align:center}
 #kaori-pop .kp-t{font-weight:700;font-size:1.25rem;color:#8b2b14;margin-bottom:8px}
 #kaori-pop p{margin:6px 0;font-size:.98rem;line-height:1.35}#kaori-pop .kp-s{font-size:.85rem;opacity:.8}#kaori-pop .kp-en{margin:10px 0 0;padding:8px 10px;border:1px dashed #8b2b14;border-radius:10px;font-size:.92rem;line-height:1.4;color:#5a1e0e}
+#kaori-pop .kp-en a{display:block;margin:6px 0;padding:9px;border-radius:10px;background:#8b2b14;color:#fff;font-weight:700;text-decoration:none}
 #kaori-pop button{display:block;width:100%;margin:10px 0 0;padding:11px;font:600 1.05rem Georgia,serif;border-radius:10px;cursor:pointer;background:#8b2b14;color:#fff;border:0}
 #kaori-pop button.kp-sec{background:transparent;color:#8b2b14;border:2px solid #8b2b14}`;
   document.head.appendChild(css);
@@ -41,6 +43,8 @@
   const click = () => { try { a.Snd && a.Snd.click && a.Snd.click(); } catch (x) {} };
   b.onclick = e => { e.stopPropagation(); click(); pop.hidden = !pop.hidden; };
   pop.onclick = e => { e.stopPropagation(); if (e.target === pop) pop.hidden = true; };
+  $("kp-3d").onclick = e => { e.stopPropagation(); click(); try { a.saveGame && a.saveGame(); } catch (x) {} };
+  $("kp-yt").onclick = e => { e.stopPropagation(); click(); try { a.saveGame && a.saveGame(); } catch (x) {} };
   $("kp-x").onclick = e => { e.stopPropagation(); click(); pop.hidden = true; };
   $("kp-go").onclick = e => { e.stopPropagation(); click(); try { a.saveGame && a.saveGame(); } catch (x) {}
     setTimeout(() => { location.href = "kaori/"; }, 120); };
