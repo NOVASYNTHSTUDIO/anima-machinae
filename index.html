@@ -911,6 +911,7 @@ function checkGoal() {
   (u.ui || []).forEach(id => S.unlocked.ui.add(id));
   META.ark ||= []; META.ark[META.rebirths] = Math.max(META.ark[META.rebirths] || 0, S.step + 1); saveMeta();
   S.step++; S.stepT = S.simT || 0;
+  stepPush(); // classifica: il nuovo obiettivo arriva subito, non dopo 5 minuti (prima molti risultavano fermi a 0)
   if (META.chal && S.step >= SFIDA_GOAL && !(META.chalDone || {})[META.chal]) { (META.chalDone ||= {})[META.chal] = 1; saveMeta(); setTimeout(() => flash(LANG === "en" ? "⚔ Challenge won! +10% production forever." : "⚔ Sfida vinta! +10% di produzione per sempre."), 2500); } S.stepBase = { ...S.counts }; S.stepBaseU = { ...(S.countsU || {}) };
   const nx = PROG.steps[S.step]; if (nx) S.era = nx.era;
   if (u.machines && u.machines.length === 1) S.selectedType = u.machines[0];
@@ -2009,6 +2010,9 @@ async function fbAuth() {
 const SCORE_JUMP = { merito: 5000, grado: 20, rinascite: 5 }, SCORE_RATE = { merito: 40, grado: 0.5, rinascite: 0.1 }, SCORE_NEW = { merito: 5000, grado: 30, rinascite: 5 };
 const myMerit = () => Math.max(META.bestMerit || 0, meritNow());
 let lastPush = 0, lastSent = "";
+var stepPushT = 0;
+function stepPush() { try { if (BOT || stepPushT) return; stepPushT = setTimeout(() => { stepPushT = 0; pushScore(true); }, Math.max(1500, 20000 - (Date.now() - lastPush))); } catch (e) {} }
+document.addEventListener("visibilitychange", () => { if (document.hidden && lastSent && !lastSent.includes('"obiettivo":' + Math.min(100, S.step) + ',')) pushScore(true); });
 async function pushScore(force) {
   if (BOT || !AV.name || !navigator.onLine) return;
   const a = await fbAuth(); if (!a) return;
