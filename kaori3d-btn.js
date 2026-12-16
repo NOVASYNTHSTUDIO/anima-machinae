@@ -3,6 +3,7 @@
 // - Tocco = popup di conferma "Vuoi andare a vedere il gioco 3D...?"; "Vai" apre il gioco 3D, "Chiudi" o ritocco = chiude.
 // - Con Anima Machinae Premium il gioco 3D e' completo: prima di partire si chiede un pass al servizio della classifica
 //   (kaori-classifica) e lo si passa al gioco 3D, che lo controlla e lo tiene sul dispositivo. Senza Premium: livelli 1 e 2.
+// - 15/12: prima di aprire il 3D Anima Machinae va in pausa completa (pausa-3d.js): musica spenta, gioco fermo; al ritorno riparte dal salvataggio.
 // - NON tocca Merito, classifica, premi o salvataggi di Anima Machinae.
 (() => {
   const a = window.__am || {};
@@ -55,5 +56,6 @@
       try { const r = await fetch(PASS_URL, { method: "POST" }); const d = await r.json();
         if (d && d.pass) url += "?pass=" + encodeURIComponent(d.pass); } catch (x) {}
     }
+    try { window.__amPausa && window.__amPausa(); } catch (x) {} // 15/12: Anima Machinae si ferma (musica, suoni, gioco)
     location.href = url; };
 })();
