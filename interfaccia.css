@@ -75,7 +75,7 @@ body.ui2.coach-on #hint { visibility: hidden; }
 @keyframes ctoast { 0% { opacity: 0; transform: translate(-50%, -40%) scale(0.9); } 10% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
 
 /* ---- primo giro dell'interfaccia (solo la prima volta) ---- */
-#c-tour { position: fixed; inset: 0; z-index: 8; pointer-events: none; }
+#c-tour { position: fixed; inset: 0; z-index: 35; pointer-events: none; } /* 17/12 sopra i tondini a sinistra */
 #c-tour[hidden] { display: none; }
 #c-tour .hole { position: fixed; border: 3px solid var(--sanguine); border-radius: 14px; box-shadow: 0 0 0 9999px rgba(40, 20, 8, 0.45); transition: all 0.35s; }
 #c-tour .box { position: fixed; left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 28px)); pointer-events: auto; background: rgba(250, 242, 222, 0.99); border: 2px solid var(--sanguine); border-radius: 16px; padding: 12px 14px; color: #5a1e0e; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 6px 26px rgba(60, 30, 10, 0.4); }

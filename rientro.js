@@ -83,7 +83,7 @@
     if (a.saveGame(false) === false) return; // non e' la scheda che gioca
     const M = a.META, S = a.S, now = Date.now();
     M.rientro ||= {};
-    const R = M.rientro, lines = [];
+    const R = M.rientro, lines = [], firstTime = !R.day; // 17/12 PrimeTestLab: la prima volta "Benvenuto", non "Bentornato"
     // dono del giorno
     const today = dayKey(new Date()), y = new Date(); y.setDate(y.getDate() - 1);
     let gift = 0;
@@ -117,8 +117,8 @@
     const prem = !!(M.premium && M.premium.raddoppio_permanente);
     const d = document.createElement("div"); d.id = "rt-dlg";
     d.innerHTML = `<div class="pp" role="dialog" aria-modal="true">
-<h2>${T("Bentornato", "Welcome back")}${name ? ", " + name.replace(/[<>&"]/g, "") : ""}!</h2>
-<p class="sub">${awayShown ? T("Sei stato via ", "You were away for ") + hm(away) + T(". Le macchine hanno lavorato piano:", ". Your machines kept working slowly:") : T("Le macchine ti aspettavano.", "Your machines were waiting for you.")}</p>
+<h2>${firstTime ? T("Benvenuto", "Welcome") : T("Bentornato", "Welcome back")}${name ? ", " + name.replace(/[<>&"]/g, "") : ""}!</h2>
+<p class="sub">${awayShown ? T("Sei stato via ", "You were away for ") + hm(away) + T(". Le macchine hanno lavorato piano:", ". Your machines kept working slowly:") : firstTime ? T("Ecco un dono per cominciare.", "Here is a gift to get you started.") : T("Le macchine ti aspettavano.", "Your machines were waiting for you.")}</p>
 <ul>${lines.map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join("")}</ul>
 ${awayShown ? `<p class="note">${T("Senza di te le macchine vanno a ", "Without you the machines run at ")}${prem ? "1/12 (Premium)" : "1/24"}${T(" del ritmo, al massimo ", " of the pace, for up to ")}${MAX_H} ${T("ore", "hours")}.${away > MAX_H * 3600 ? T(" Il resto del tempo è andato perso.", " The rest of the time was lost.") : ""}</p>` : ""}
 ${window.AM_VIDEO_PREMIO ? `<button id="rt-x2" style="margin-bottom:8px">▶ ${T("Raddoppia con un video", "Double with a video")}</button><br>` : ""}<button id="rt-ok">${T("Al lavoro!", "Back to work!")}</button>
