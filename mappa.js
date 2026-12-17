@@ -20,18 +20,18 @@
 #mp-btn { position: absolute; left: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); z-index: 3; width: 30px; height: 30px; min-width: 0; padding: 0;
   border-radius: 50%; display: grid; place-items: center; opacity: 0.8; box-shadow: 0 1px 6px rgba(60, 30, 10, 0.25); }
 #mp-btn:hover { opacity: 1; } #mp-btn svg { width: 20px; height: 20px; display: block; }
-#mappa { position: fixed; inset: 0; z-index: 30; background: #e8d6b0; touch-action: none; overscroll-behavior: contain; }
+#mappa { position: fixed; inset: 0; z-index: 50; background: #e8d6b0; touch-action: none; overscroll-behavior: contain; }
 #mappa canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
 #mappa canvas:active { cursor: grabbing; }
 #mappa .mp-top { position: absolute; left: 10px; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 8px); display: flex; gap: 8px; align-items: flex-start; pointer-events: none; }
 #mappa .mp-title, #mappa .mp-note { text-shadow: 0 0 4px #ecdcb8, 0 0 10px #ecdcb8, 0 0 16px #ecdcb8; }
-#mappa .mp-title { flex: 1; font-family: var(--display); color: var(--sanguine); line-height: 1.1; }
+#mappa .mp-title { flex: 0 1 auto; margin-right: auto; background: rgba(232, 214, 176, 0.95); border-radius: 12px; padding: 4px 12px 6px; box-shadow: 0 1px 6px rgba(60, 30, 10, 0.18); font-family: var(--display); color: var(--sanguine); line-height: 1.1; }
 #mappa .mp-title b { display: block; font-size: clamp(1.3rem, 5vw, 1.9rem); letter-spacing: 0.04em; }
 #mappa .mp-title small { font-style: italic; font-size: 0.95rem; opacity: 0.85; }
 #mappa .mp-tools { position: absolute; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); display: flex; flex-direction: column; gap: 6px; }
 #mappa button { pointer-events: auto; min-width: 44px; min-height: 40px; font-size: 1rem; }
 #mappa .mp-note { position: absolute; left: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); right: 84px; font-family: var(--display); font-style: italic;
-  font-size: 0.85rem; color: var(--sanguine); opacity: 0.8; pointer-events: none; }
+  font-size: 0.85rem; color: var(--sanguine); pointer-events: none; background: rgba(232, 214, 176, 0.95); border-radius: 10px; padding: 4px 10px; box-shadow: 0 1px 6px rgba(60, 30, 10, 0.18); }
 `;
   const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
 
@@ -185,7 +185,7 @@
       if (!mid) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X, Y, p.me ? 5 : Math.max(0.7, Math.min(4, z * 12)) * (1 + p.grado / 4000), 0, 7); ctx.fill();
         if (p.me) { ctx.strokeStyle = BLUE; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X, Y, 12, 0, 7); ctx.stroke(); } continue; }
       const f = z, lvl = Math.max(1, Math.min(100, p.obiettivo || 1)), prest = ORDERS[Math.min(7, Math.floor(p.grado / 1000))] + " " + lvl;
-      const name = p.nome + (p.me ? " (" + T("tu", "you") + ")" : "");
+      const name = (p.me || p.bot || !window.__shownName ? p.nome : window.__shownName(p.nome)) + (p.me ? " (" + T("tu", "you") + ")" : "");
       // sopra, piu' grande delle scritte: l'Arca con tante linee quanto il livello
       arkLines(X, Y - 78 * f, 78 * f, lvl, col);
       ctx.fillStyle = col; ctx.textAlign = "center";

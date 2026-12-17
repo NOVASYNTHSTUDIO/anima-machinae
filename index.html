@@ -114,7 +114,7 @@ button .f { font-style: italic; opacity: 0.75; margin-left: 6px; font-size: 0.85
   background: rgba(240, 226, 196, 0.97); border: 2px solid var(--sanguine); border-radius: 18px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 6px 30px rgba(60, 30, 10, 0.35); }
 #reborn[hidden], #shop[hidden] { display: none; }
 #avatar, #evdlg { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100% - 32px)); max-height: calc(100% - 40px); overflow: auto; z-index: 9;
-  background: rgba(240, 226, 196, 0.98); border: 2px solid var(--sanguine); border-radius: 18px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 6px 30px rgba(60, 30, 10, 0.35); }
+  background: #f0e2c4; border: 2px solid var(--sanguine); border-radius: 18px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 6px 30px rgba(60, 30, 10, 0.35); }
 #avatar[hidden], #evdlg[hidden] { display: none; }
 #avatar h2, #evdlg h2 { margin: 0; font-family: var(--display); font-size: 1.5rem; } #avatar p, #evdlg p { margin: 0; font-size: 0.95rem; line-height: 1.4; }
 #av-name { font: inherit; font-size: 1.2rem; padding: 8px 10px; border: 1.5px solid var(--sanguine-soft); border-radius: 10px; background: #f7ecd4; color: inherit; }
@@ -123,7 +123,7 @@ button .f { font-style: italic; opacity: 0.75; margin-left: 6px; font-size: 0.85
 #rank li { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 6px; align-items: baseline; padding: 3px 6px; border-radius: 8px; }
 #rank li.me { background: rgba(154, 58, 32, 0.14); font-weight: 600; } #rank li.bot { opacity: 0.8; }
 #rank li .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #rank li small { display: block; font-size: 0.78rem; opacity: 0.75; font-weight: 400; }
-#rank li .g { font-size: 0.8rem; text-align: right; } .rank-note { font-size: 0.8rem; font-style: italic; opacity: 0.8; }
+#rank li .g { font-size: 0.8rem; text-align: right; } .rank-note { font-size: 0.8rem; font-style: italic; opacity: 0.8; } #rank-how { font-size: 0.8rem; font-style: italic; opacity: 0.85; }
 .card.compact #rank li:nth-child(n+6):not(.me), .card.compact .rank-note { display: none; }
 #ev-row button.live { background: var(--sanguine); color: var(--paper); border-color: var(--sanguine); }
 #ark-mini { display: block; width: 100%; height: 190px; }
@@ -150,7 +150,9 @@ button .f { font-style: italic; opacity: 0.75; margin-left: 6px; font-size: 0.85
 #intro h1 span { display: block; font-size: 0.62em; letter-spacing: 0.22em; opacity: 0.85; }
 #in-text { font-family: var(--display); font-weight: 600; color: #6e2412; font-size: clamp(1.45rem, 6vw, 1.9rem); line-height: 1.35; min-height: 3em; }
 #in-text p { margin: 0 0 10px; opacity: 0; animation: inFade 1.6s forwards; } #in-text p.lead { opacity: 1; animation: none; font-style: italic; }
-#in-go { font-size: 1.35rem; font-weight: 600; padding: 12px 26px; } #in-go.later { opacity: 0; animation: inFade 1s 6s forwards; }
+#in-go { font-size: 1.35rem; font-weight: 600; padding: 12px 26px; }
+#in-go.loading { opacity: 0.6; pointer-events: none; } #in-go.loading::before { content: ""; display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.45em; vertical-align: -0.05em; border: 3px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: inSpin 0.8s linear infinite; }
+@keyframes inSpin { to { transform: rotate(360deg); } } #in-go.later { opacity: 0; animation: inFade 1s 6s forwards; }
 @keyframes inFade { to { opacity: 1; } }
 #in-legal { margin: 0; font-size: 0.9rem; opacity: 0.85; } #in-legal a { color: #8a2d16; }
 @media (prefers-reduced-motion: reduce) { #in-text p, #in-go.later { animation-duration: 0.01s; animation-delay: 0s !important; } }
@@ -257,7 +259,7 @@ body.verso #dock { background: #2e2123; } body.verso .card { background: rgba(58
     </section>
     <section class="card" data-k="rank" data-name="Classifica"><header><h3>Classifica</h3><span class="hb"><button class="zoom">⤢ Ingrandisci</button><button class="x">✕</button></span></header>
       <div class="grid" id="ev-row"><button id="b-eventi">🎉 Eventi · SOON</button><button id="b-sfide">🗼 Torre di Vibraniam</button></div>
-      <div id="rank-me"></div><ol id="rank" aria-live="off"></ol>
+      <div id="rank-me"></div><div id="rank-how"></div><ol id="rank" aria-live="off"></ol>
       <div class="rank-note" id="rank-note"></div><div class="grid"><button id="b-rank">↻ Aggiorna classifica</button></div>
     </section>
     <section class="card" data-k="arca" data-name="Arca"><header><h3>L'Arca</h3><button class="x">✕</button></header>
@@ -274,7 +276,7 @@ body.verso #dock { background: #2e2123; } body.verso .card { background: rgba(58
   <div class="av-cap"><h2 id="av-title">L'Arca</h2><p id="av-text"></p><button id="av-close" class="pill">Torna al foglio</button></div></div>
 <div id="intro" role="dialog" aria-label="Introduzione"><div class="in-box">
   <h1>VIBRANIAM<span>ANIMA MACHINAE</span></h1><div id="in-text"><p class="lead">Una missione per l'evoluzione della specie.</p></div>
-  <button id="in-go" class="pill">▶ Tocca per iniziare</button><p id="in-legal"></p></div></div>
+  <button id="in-go" class="pill loading" disabled>▶ Tocca per iniziare</button><p id="in-legal"></p></div></div>
 <button id="in-skip" type="button" aria-label="Skip">Skip</button>
 <button id="b-autofix" type="button" aria-label="Autoripara">🔧 Auto</button>
 <div id="shop" class="dlg" hidden role="dialog" aria-labelledby="shop-title">
@@ -287,7 +289,7 @@ body.verso #dock { background: #2e2123; } body.verso .card { background: rgba(58
   <p>Comparirà nella classifica pubblica, accanto al tuo grado e a dove giochi (Windows, Android o web). Non usare il tuo nome vero.</p>
   <input id="av-name" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Nome avatar">
   <p id="av-err"></p>
-  <label style="font-size:0.9rem"><input type="checkbox" id="av-pub" checked> Mostrami nella classifica online</label>
+  <label style="font-size:0.9rem"><input type="checkbox" id="av-pub"> Mostrami nella classifica online</label>
   <div class="grid"><button id="av-ok">Conferma</button></div>
 </div>
 <div id="evdlg" hidden role="dialog" aria-labelledby="ev-h">
@@ -1857,6 +1859,8 @@ function arkFrame(now) { const t = now / 1000; if (arkOpen) ARK.draw($("ark-big"
 // ---------------- INTRO ----------------
 const INTRO = ["Sei stato reclutato.", "Non per combattere: per pensare.", "La specie deve evolvere, e l'evoluzione passa da te. Ogni schema che risolvi accende un poco di più la tua intelligenza.", "Con il vento, il carbone, il Tempo e lo Spirito costruirai le macchine. Foglio dopo foglio monterai l'Arca che ci porterà oltre questo mondo.", "Non tutto ti sarà spiegato. In certi momenti nessuno ti indicherà la strada: dovrai trovarla da solo.", "Il papiro è pronto. La missione comincia."];
 function startIntro(hasSave) {
+  { const g = $("in-go"), ready = () => { g.classList.remove("loading"); g.disabled = false; }; // 17/12 PrimeTestLab: rotellina finche' il gioco non e' pronto, cosi' nessun tocco va perso
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready, { once: true }); else ready(); }
   if (BOT) { $("intro").hidden = true; $("in-skip").hidden = true; return; }
   const box = $("in-text"), go = $("in-go"); let stage = 0;
   const enter = () => { $("intro").classList.add("out"); setTimeout(() => $("intro").hidden = true, 1200); Snd.wake(); setTimeout(soundLabel, 150); Music.fade(8); }; // il gioco comincia: la musica sfuma piano piano
@@ -1971,8 +1975,11 @@ function nameProblem(n) {
   if (/^automa/i.test(n.trim())) return "I nomi che iniziano con \"Automa\" sono riservati agli Automi rivali.";
   return "";
 }
+// 17/12 PrimeTestLab: i nomi degli altri passano dalle stesse regole prima di essere mostrati (classifica e mappa)
+function shownName(n) { return nameProblem(String(n || "").replace(/\s+/g, " ").trim()) ? (LANG === "en" ? "Player" : "Giocatore") : n; }
+window.__shownName = shownName;
 function askAvatar(then) {
-  $("av-name").value = AV.name || ""; $("av-pub").checked = AV.pub !== false; $("av-err").textContent = ""; $("avatar").hidden = false;
+  $("av-name").value = AV.name || ""; $("av-pub").checked = AV.name ? AV.pub !== false : false; /* 17/12 PrimeTestLab: la prima volta la casella e' vuota */ $("av-err").textContent = ""; $("avatar").hidden = false;
   setTimeout(() => $("av-name").focus(), 50);
   const ok = () => { const n = $("av-name").value.replace(/\s+/g, " ").trim(), e = nameProblem(n); if (e) { $("av-err").textContent = TR(e); return; }
     AV = { name: n, pub: $("av-pub").checked }; lsSet(AV_KEY, AV); $("avatar").hidden = true; pushScore(true); if (then) then(); };
@@ -2075,7 +2082,8 @@ function renderRank() {
   if (AV.name && AV.pub !== false) { const mine = { nome: AV.name, grado: rankScore(), merito: myMerit(), piattaforma: PLATFORM, paese: COUNTRY, obiettivo: S.step, me: true };
     const i = rows.findIndex(x => x.me); if (i >= 0) rows[i] = { ...rows[i], ...mine }; else if (!myPos || myPos <= Math.max(30, RANK.list.length)) rows.push(mine); }
   rows = rows.concat(rivals()).sort((a, b) => b.grado - a.grado || b.merito - a.merito).slice(0, Math.max(30, RANK.list.length + 2));
-  $("rank").innerHTML = rows.map((x, i) => `<li class="${x.me ? "me" : ""}${x.bot ? " bot" : ""}"><span>${i + 1}.</span><span class="n">${x.bot ? "" : flagOf(x.paese) + " "}${esc(x.nome)}${x.me ? " (" + TR("tu") + ")" : ""}<small>${x.bot ? TR("🤖 Automa rivale") : (APPLE_APP ? (x.obiettivo ? TR("Obiettivo") + " " + x.obiettivo : "") : esc(PLAT_ICON[x.piattaforma] || "") + (x.obiettivo ? " · " + TR("Obiettivo") + " " + x.obiettivo : ""))}</small></span><span class="g">${esc(levelName(x.grado, x.bot ? x.obiettivo : x.obiettivo || 1))}<small>${TR("Merito")} ${x.merito}</small></span></li>`).join("");
+  $("rank").innerHTML = rows.map((x, i) => `<li class="${x.me ? "me" : ""}${x.bot ? " bot" : ""}"><span>${i + 1}.</span><span class="n">${x.bot ? "" : flagOf(x.paese) + " "}${esc(x.bot || x.me ? x.nome : shownName(x.nome))}${x.me ? " (" + TR("tu") + ")" : ""}<small>${x.bot ? TR("🤖 Automa rivale") : (APPLE_APP ? (x.obiettivo ? TR("Obiettivo") + " " + x.obiettivo : "") : esc(PLAT_ICON[x.piattaforma] || "") + (x.obiettivo ? " · " + TR("Obiettivo") + " " + x.obiettivo : ""))}</small></span><span class="g">${esc(levelName(x.grado, x.bot ? x.obiettivo : x.obiettivo || 1))}<small>${TR("Merito")} ${x.merito}</small></span></li>`).join("");
+  $("rank-how").textContent = LANG === "en" ? "Order: first who has built the most Ark (rank), then Merit." : "Ordine: prima chi ha costruito più Arca (grado), poi il Merito.";
   const inList = rows.some(x => x.me);
   $("rank-me").textContent = AV.pub === false ? TR("Non sei nella classifica online (scelta tua). Puoi cambiarlo da Nome avatar.")
     : !inList && myPos ? TR("La tua posizione") + ": " + myPos + " · " + AV.name : "";
@@ -2535,8 +2543,11 @@ window.__am = { machineImg, fastK, novOn, rebuild, NOVITA, Snd, markOf, spentOf,
 const resumed = loadGame(); if (!resumed) scaleStart(); setTimeout(updateRebuildBtn, 300); updateSheet(); layoutUi(); startIntro(resumed);
 resize(); if (W < 640 && !resumed) { cam.z = 0.6; cam.x = 0; cam.y = 0; } buildPalette(); applyUi(); updateHud();
 let acc = 0, lastT = performance.now(), hudT = 0;
+function starHold() { const v = id => { const e = document.getElementById(id); return !!e && !e.hidden; };
+  return v("intro") || v("avatar") || v("rt-dlg") || v("c-tour") || (S.step === 0 && v("gp")); }
 function frame(now) {
   const dt = Math.min(0.25, (now - lastT) / 1000); lastT = now; acc += dt * fastK();
+  if (starHold()) S.stepT = (S.stepT || 0) + dt * fastK(); // 17/12 PrimeTestLab: intro, nome avatar, benvenuto e primo giro non consumano il tempo delle stelle
   while (acc >= TICK) { acc -= TICK; tick(TICK); }
   camStep(); observe(); draw(now); Snd.frame(); arkFrame(now); if (undo) undoPos();
   if (now - hudT > 200) { hudT = now; updateHud(); }
